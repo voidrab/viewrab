@@ -131,6 +131,10 @@ func (v *View) HandlePointer(ev platform.PointerEvent) bool {
 			v.dragBar(p)
 			return true
 		}
+		if v.pressSignature(p) {
+			v.clearSelection()
+			return true
+		}
 		return v.pressText(p)
 	case platform.Release:
 		if ev.Button != platform.Left && ev.Button != platform.Middle {
@@ -141,6 +145,9 @@ func (v *View) HandlePointer(ev platform.PointerEvent) bool {
 			changed = s.drag != noAxis
 			s.drag = noAxis
 			if v.releaseText() {
+				changed = true
+			}
+			if v.releaseSignature(p) {
 				changed = true
 			}
 		}

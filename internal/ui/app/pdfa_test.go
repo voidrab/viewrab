@@ -36,8 +36,8 @@ func TestThePDFAButtonTogglesThePanel(t *testing.T) {
 	f.clickButton(widget.ButtonPDFA)
 	f.a.Handle(platform.FrameEvent{})
 	pr := f.a.panelRect()
-	if !f.a.panelOpen || !f.a.toolbar.On[widget.ButtonPDFA] || pr.Dx() != widget.PanelWidth || pr.Max.X != winW {
-		t.Fatalf("open %v, button on %v, panel %v", f.a.panelOpen, f.a.toolbar.On[widget.ButtonPDFA], pr)
+	if f.a.side != sidePDFA || !f.a.toolbar.On[widget.ButtonPDFA] || pr.Dx() != widget.PanelWidth || pr.Max.X != winW {
+		t.Fatalf("side panel %v, button on %v, panel %v", f.a.side, f.a.toolbar.On[widget.ButtonPDFA], pr)
 	}
 	// The pages make room for it.
 	if vp := f.a.current().view.Layout().Viewport(); vp.X != before.X-widget.PanelWidth {
@@ -50,17 +50,17 @@ func TestThePDFAButtonTogglesThePanel(t *testing.T) {
 	}
 	// Its close button, Escape and the toolbar button each close it.
 	f.panelClick(widget.PanelAction{Kind: widget.PanelClose})
-	if f.a.panelOpen {
+	if f.a.side == sidePDFA {
 		t.Error("the close button left the panel open")
 	}
 	f.clickButton(widget.ButtonPDFA)
 	f.special(platform.KeyEscape, 0)
-	if f.a.panelOpen {
+	if f.a.side == sidePDFA {
 		t.Error("Escape left the panel open")
 	}
 	f.clickButton(widget.ButtonPDFA)
 	f.clickButton(widget.ButtonPDFA)
-	if f.a.panelOpen {
+	if f.a.side == sidePDFA {
 		t.Error("the toolbar button left the panel open")
 	}
 	// Escape with nothing to close does nothing.
@@ -76,14 +76,14 @@ func TestThePDFAButtonTogglesThePanel(t *testing.T) {
 
 func TestEscapeClearsTheSelectionBeforeClosingThePanel(t *testing.T) {
 	f := textFixture(t)
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	f.key('a', platform.Ctrl) // select all
 	f.special(platform.KeyEscape, 0)
-	if !f.a.panelOpen {
+	if f.a.side != sidePDFA {
 		t.Error("the Escape that cleared the selection closed the panel")
 	}
 	f.special(platform.KeyEscape, 0)
-	if f.a.panelOpen {
+	if f.a.side == sidePDFA {
 		t.Error("the next Escape left the panel open")
 	}
 }
@@ -91,7 +91,7 @@ func TestEscapeClearsTheSelectionBeforeClosingThePanel(t *testing.T) {
 func TestTheWheelOverThePanelScrollsIt(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 12))
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	d := f.a.current()
 	d.result = &widget.PanelResult{Label: "PDF/A-1b", Report: &pdfa.Report{Total: 40, Issues: manyIssues(40)}}
 	f.a.Handle(platform.FrameEvent{})
@@ -136,7 +136,7 @@ func TestVerifyShowsTheReportInThePanel(t *testing.T) {
 		return pdfa.Report{Total: 2, Issues: []pdfa.Issue{{Clause: "6.3.4/1", Count: 2, Pages: []int{3}}}}, nil
 	}
 	f.open(f.pdf("a.pdf", 4))
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	f.a.panel.Profile = 1 // PDF/A-2b
 	f.panelClick(widget.PanelAction{Kind: widget.PanelVerify})
 	d := f.a.current()
@@ -183,7 +183,7 @@ func TestAResultThePanelDoesNotShowIsReportedInTheStatusLine(t *testing.T) {
 			f.a.opts.Verify = func(context.Context, string, string) (pdfa.Report, error) { return tc.report, tc.err }
 			f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1))
 			f.a.selectTab(0)
-			f.a.setPanel(true)
+			f.a.setSide(sidePDFA)
 			f.a.verify()
 			f.a.selectTab(1) // the result is for a tab no longer shown
 			f.drain()
@@ -204,7 +204,7 @@ func TestCancelStopsTheCheck(t *testing.T) {
 		return pdfa.Report{}, &pdfa.Error{Msg: "Cancelled.", Err: ctx.Err()}
 	}
 	f.open(f.pdf("a.pdf", 1))
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	f.panelClick(widget.PanelAction{Kind: widget.PanelVerify})
 	f.panelClick(widget.PanelAction{Kind: widget.PanelCancel})
 	f.drain()
@@ -251,7 +251,7 @@ func TestConvertSavesWhereTheUserChooses(t *testing.T) {
 	}
 	in := f.pdf("a.pdf", 1)
 	f.open(in)
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	f.panelClick(widget.PanelAction{Kind: widget.PanelConvert})
 	f.drain() // the choice made: converting
 	if got := f.a.current().result.Busy; got != "Converting to PDF/A-1b…" {
@@ -325,7 +325,7 @@ func TestOpenConvertedOpensOrReloadsTheCopy(t *testing.T) {
 	f := newFixture(t)
 	a, b := f.pdf("a.pdf", 1), f.pdf("b.pdf", 2)
 	f.open(a)
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	// A copy not open yet opens in a new tab.
 	f.a.panelAction(widget.PanelAction{Kind: widget.PanelOpen, Path: b})
 	if got := f.names(); len(got) != 2 || f.a.active != 1 {
@@ -391,7 +391,7 @@ func TestAPanScrollsWhatItIsOver(t *testing.T) {
 		t.Errorf("a pan of 37 pixels scrolled the pages from %v to %v", scroll, got)
 	}
 
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	d.result = &widget.PanelResult{Label: "PDF/A-1b", Report: &pdfa.Report{Total: 40, Issues: manyIssues(40)}}
 	f.a.Handle(platform.FrameEvent{})
 	pr := f.a.panelRect()

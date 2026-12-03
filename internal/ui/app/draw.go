@@ -86,10 +86,11 @@ func (a *App) chrome() {
 	a.syncFind()
 	tb.On[widget.ButtonZoomMode] = a.menu.Open && a.menuKind == menuZoom
 	tb.On[widget.ButtonMenu] = a.menu.Open && a.menuKind == menuApp
-	tb.On[widget.ButtonPDFA] = a.panelOpen
+	tb.On[widget.ButtonPDFA] = a.side == sidePDFA
 	tb.Controls, tb.Maximized = !a.decorated, a.maximized
-	tb.Layout(a.size.W)
 	a.panelChrome(d)
+	a.sigChrome(d) // which shows or hides a control, before the layout
+	tb.Layout(a.size.W)
 	a.tabs.Layout(a.size.W)
 
 	if a.message != "" && !a.opts.Now().Before(a.messageUntil) {
@@ -145,7 +146,11 @@ func (a *App) draw() {
 		a.findBar.Draw(c, a.findRect())
 		a.tabs.Draw(c, tabs.Min)
 		d.view.DrawIn(c, content)
-		if r := a.panelRect(); !r.Empty() {
+		switch r := a.panelRect(); {
+		case r.Empty():
+		case a.side == sideSignatures:
+			a.sigPanel.Draw(c, r)
+		default:
 			a.panel.Draw(c, r)
 		}
 	} else {
@@ -156,6 +161,7 @@ func (a *App) draw() {
 	}
 	a.status.Draw(c, status)
 	a.menu.Draw(c)
+	a.certs.Draw(c, a.bounds())
 	a.about.Draw(c, a.bounds())
 	a.win.Present(c.Img)
 }

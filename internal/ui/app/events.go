@@ -67,6 +67,12 @@ func (a *App) pointer(ev platform.PointerEvent) {
 		a.win.Invalidate()
 		return
 	}
+	// So does a signature's dialog.
+	if a.certs.HandlePointer(ev, a.bounds()) {
+		a.showLinkCursor(sectionNone)
+		a.win.Invalidate()
+		return
+	}
 	p := image.Pt(int(ev.X), int(ev.Y))
 	// A press outside the page field ends the typing of a page number, which
 	// then goes to that page, as an input does when it loses the focus.
@@ -126,6 +132,10 @@ func (a *App) deliver(s section, ev platform.PointerEvent) {
 	case sectionFrame:
 		a.frameAction(ev)
 	case sectionPanel:
+		if a.side == sideSignatures {
+			a.sigPanelAction(a.sigPanel.HandlePointer(ev, a.panelRect().Size()))
+			return
+		}
 		a.panelAction(a.panel.HandlePointer(ev, a.panelRect().Size()))
 	case sectionToolbar:
 		// The find field lies on the toolbar but takes its own events.
@@ -195,7 +205,10 @@ func (a *App) toolbarAction(act widget.Action) {
 		a.openFind()
 		return
 	case widget.ButtonPDFA:
-		a.setPanel(!a.panelOpen)
+		a.toggleSide(sidePDFA)
+		return
+	case widget.ButtonSignatures:
+		a.toggleSide(sideSignatures)
 		return
 	case widget.ButtonTheme:
 		a.toggleTheme()
@@ -391,6 +404,11 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 		a.win.Invalidate()
 		return false
 	}
+	if a.certs.Open {
+		a.certs.HandleKey(ev, a.bounds())
+		a.win.Invalidate()
+		return false
+	}
 	if a.toolbar.EditingPage && a.pageKey(ev) {
 		a.win.Invalidate()
 		return false
@@ -413,8 +431,8 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 		return false
 	}
 	// Escape that clears no selection closes the panel.
-	if ev.Key == platform.KeyEscape && a.panelOpen {
-		a.setPanel(false)
+	if ev.Key == platform.KeyEscape && a.side != sideNone {
+		a.setSide(sideNone)
 	}
 	return false
 }

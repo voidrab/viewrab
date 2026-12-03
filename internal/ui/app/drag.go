@@ -230,6 +230,7 @@ func (a *App) adopt(docs []*document, at int) {
 	for _, d := range docs {
 		d.owner.Store(a)
 		d.view.SetColors(p.Canvas, p.Selection)
+		d.view.SetSignatures(a.signatureMarks(d)) // in this window's colours
 	}
 	at = min(max(at, 0), len(a.docs))
 	a.docs = slices.Insert(a.docs, at, docs...)

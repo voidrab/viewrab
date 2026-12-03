@@ -152,6 +152,11 @@ var (
 	FitWidth = Icon{line(3, 5, 3, 19), line(21, 5, 21, 19), line(6, 12, 18, 12), line(9, 9, 6, 12, 9, 15), line(15, 9, 18, 12, 15, 15)}
 	Menu     = Icon{line(4, 7, 20, 7), line(4, 12, 20, 12), line(4, 17, 20, 17)}
 	Check    = Icon{line(5, 12.5, 10, 17.5, 19, 7.5)}
+	// Sign is a pen over a line: the document's signatures.
+	Sign = Icon{shape(16.5, 3.5, 20.5, 7.5, 8, 20, 4, 20, 4, 16), line(14, 6, 18, 10), line(12, 20, 21, 20)}
+	// Alert is an exclamation mark: a signature that verifies with a
+	// warning.
+	Alert = Icon{line(12, 4.5, 12, 14.5), line(12, 19, 12, 19.5)}
 )
 
 // The window controls: hairline glyphs, drawn smaller than the toolbar icons.

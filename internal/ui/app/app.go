@@ -56,6 +56,9 @@ type Options struct {
 	Verify  func(ctx context.Context, path, profile string) (pdfa.Report, error)
 	Convert func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error)
 	Inspect func(doc *gopdfrab.Document) pdfa.Info
+	// Signatures reads and checks a document's signatures; it defaults to
+	// gopdfrab's, against the system's trusted roots.
+	Signatures func(ctx context.Context, doc *gopdfrab.Document) ([]gopdfrab.Signature, error)
 	// Now and AfterFunc default to the time package's.
 	Now       func() time.Time
 	AfterFunc func(d time.Duration, f func())
@@ -98,6 +101,9 @@ func (opts Options) withDefaults() Options {
 	if opts.Inspect == nil {
 		opts.Inspect = pdfa.Inspect
 	}
+	if opts.Signatures == nil {
+		opts.Signatures = readSignatures
+	}
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
@@ -109,6 +115,7 @@ func (opts Options) withDefaults() Options {
 
 // close releases the document's view and file.
 func (d *document) close() {
+	d.stopSignatures()
 	d.view.Close()
 	d.doc.Close()
 }
@@ -132,6 +139,13 @@ type document struct {
 	// result is what the PDF/A panel shows for the document, or nil before
 	// its first check.
 	result *widget.PanelResult
+	// sigs are the document's signatures once sigsReady is set, or sigErr
+	// says why they could not be read. sigCheck is their check, which runs
+	// from when the document opens.
+	sigs      []gopdfrab.Signature
+	sigsReady bool
+	sigErr    string
+	sigCheck  *sigCheck
 }
 
 // section is the part of the window the pointer works on.
@@ -171,6 +185,7 @@ type App struct {
 	menu     *widget.Menu // the zoom, profile or application drop-down's list
 	menuKind menuKind     // which of them it is
 	about    *widget.About
+	certs    *widget.CertDialog // the details of a signature
 
 	docs   []*document
 	active int
@@ -197,11 +212,15 @@ type App struct {
 	pageDoc   *document // the document whose page number is being typed
 	hintHover bool      // the pointer is over the empty state's open button
 
-	panel     *widget.Panel
-	panelOpen bool      // the PDF/A panel is wanted; it shows with a document
-	panelDoc  *document // the document it showed last
-	profiles  []pdfa.Profile
-	job       *job // the verification or conversion running, or nil
+	side sidePanel // the side panel wanted; it shows with a document
+
+	panel    *widget.Panel
+	panelDoc *document // the document it showed last
+	profiles []pdfa.Profile
+	job      *job // the verification or conversion running, or nil
+
+	sigPanel    *widget.SignaturePanel
+	sigPanelDoc *document // the document it showed last
 
 	// The window as the compositor shows it: decorated by it, or with the
 	// toolbar as its title bar; maximised or not.
@@ -255,6 +274,8 @@ func newApp(s *session, win platform.Window) (*App, error) {
 	a.panel = widget.NewPanel(opts.Palette, face, labels)
 	a.about = widget.NewAbout(opts.Palette, face, small, bold)
 	a.about.Version = opts.Version
+	a.sigPanel = widget.NewSignaturePanel(opts.Palette, face)
+	a.certs = widget.NewCertDialog(opts.Palette, face, small, bold)
 	return a, nil
 }
 
@@ -350,8 +371,9 @@ func (a *App) panelRect() image.Rectangle {
 	return image.Rect(content.Max.X, content.Min.Y, a.size.W, content.Max.Y)
 }
 
-// showsPanel reports whether the panel shows, with documents open or not.
-func (a *App) showsPanel(docs bool) bool { return a.panelOpen && docs }
+// showsPanel reports whether a panel shows, the PDF/A or the signature
+// panel, with documents open or not.
+func (a *App) showsPanel(docs bool) bool { return a.side != sideNone && docs }
 
 // layoutFor returns the rectangles of the parts of the window, with documents
 // open or not. The tab bar appears with the first document, as does the panel
@@ -427,14 +449,21 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 	return a.quitting
 }
 
-// scrollPanel scrolls the PDF/A panel by dy pixels if (x, y) is on it, and
-// reports whether it is.
+// scrollPanel scrolls the certificate dialog by dy pixels if it is open, or
+// else the side panel if (x, y) is on it, and reports whether it scrolled
+// either.
 func (a *App) scrollPanel(x, y, dy float64) bool {
 	r := a.panelRect()
-	if !image.Pt(int(x), int(y)).In(r) {
+	switch {
+	case a.certs.Open:
+		a.certs.Scroll(dy, a.bounds())
+	case !image.Pt(int(x), int(y)).In(r):
 		return false
+	case a.side == sideSignatures:
+		a.sigPanel.Scroll(dy, r.Size())
+	default:
+		a.panel.Scroll(dy, r.Size())
 	}
-	a.panel.Scroll(dy, r.Size())
 	a.win.Invalidate()
 	return true
 }
@@ -543,6 +572,12 @@ func (a *App) load(path string) (*document, error) {
 	d.version, d.claimed = info.Version, info.Claimed
 	opts := pageview.Options{
 		Pool: a.pool, OpenURI: a.opts.OpenURI, Gap: theme.PageGap, Margin: theme.PageMargin,
+		// The view calls it on the event loop of the window that shows d.
+		OpenSignature: func(i int) {
+			if owner := d.owner.Load(); owner != nil {
+				owner.openSignature(d, i)
+			}
+		},
 		Background: pal.Canvas, Selection: pal.Selection, Zoom: pageview.DefaultZoom,
 	}
 	if render := a.opts.Render; render != nil {
@@ -559,6 +594,7 @@ func (a *App) load(path string) (*document, error) {
 	// The first pages are rendered in the background, so that the tab is ready
 	// when it is shown.
 	d.view.Prefetch()
+	a.checkSignatures(d)
 	return d, nil
 }
 
@@ -667,8 +703,10 @@ func (a *App) setTheme(dark bool) {
 	a.opts.Palette = p
 	a.toolbar.Palette, a.tabs.Palette, a.status.Palette = p, p, p
 	a.findBar.Palette, a.panel.Palette, a.menu.Palette, a.about.Palette = p, p, p, p
+	a.sigPanel.Palette, a.certs.Palette = p, p
 	for _, d := range a.docs {
 		d.view.SetColors(p.Canvas, p.Selection)
+		d.view.SetSignatures(a.signatureMarks(d))
 	}
 	a.win.Invalidate()
 }

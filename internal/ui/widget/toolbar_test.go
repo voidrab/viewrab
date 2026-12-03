@@ -497,6 +497,7 @@ func TestToolbarButtonRect(t *testing.T) {
 func TestToolbarCompactsToFitNarrowBars(t *testing.T) {
 	tb := newToolbar(t)
 	tb.Controls = false
+	tb.Hidden[ButtonSignatures] = true // an unsigned document's bar
 	for _, c := range []struct{ width, steps int }{{900, 0}, {560, 1}, {480, 2}, {393, 3}, {320, 4}, {200, 4}} {
 		tb.Layout(c.width)
 		gone := map[ButtonID]bool{}
@@ -506,7 +507,7 @@ func TestToolbarCompactsToFitNarrowBars(t *testing.T) {
 			}
 		}
 		for id := range buttonCount {
-			if !isControl(id) && tb.shown(id) == gone[id] {
+			if !isControl(id) && !tb.Hidden[id] && tb.shown(id) == gone[id] {
 				t.Errorf("width %d: control %d shown %v, want %v", c.width, id, tb.shown(id), !gone[id])
 			}
 		}
@@ -526,5 +527,54 @@ func TestToolbarCompactsToFitNarrowBars(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestSignaturesButtonShowsOnlyWhenNotHidden verifies that the Signatures
+// control takes its place left of PDF/A when shown, and that its bar still
+// fits without overlaps at every width.
+func TestSignaturesButtonShowsOnlyWhenNotHidden(t *testing.T) {
+	tb := newToolbar(t)
+	tb.Hidden[ButtonSignatures] = true
+	tb.Layout(900)
+	if tb.shown(ButtonSignatures) {
+		t.Error("a hidden Signatures control is shown")
+	}
+	tb.Hidden[ButtonSignatures] = false
+	tb.Layout(900)
+	sig, pdfa := tb.rects[ButtonSignatures], tb.rects[ButtonPDFA]
+	if !tb.shown(ButtonSignatures) || sig.Max.X > pdfa.Min.X {
+		t.Fatalf("Signatures at %v, PDF/A at %v", sig, pdfa)
+	}
+	tb.NoDocument = true
+	tb.Layout(900)
+	if tb.shown(ButtonSignatures) {
+		t.Error("Signatures is shown with no document")
+	}
+	tb.NoDocument, tb.Controls = false, false
+	for _, w := range []int{900, 560, 480, 393, 320} {
+		tb.Layout(w)
+		for a := range buttonCount {
+			for b := a + 1; b < buttonCount; b++ {
+				if tb.shown(a) && tb.shown(b) && tb.rects[a].Overlaps(tb.rects[b]) {
+					t.Errorf("width %d: controls %d %v and %d %v overlap", w, a, tb.rects[a], b, tb.rects[b])
+				}
+			}
+		}
+	}
+}
+
+func TestToolbarDrawsBadges(t *testing.T) {
+	tb := newToolbar(t)
+	tb.Layout(900)
+	c := paint.New(900, theme.ToolbarHeight)
+	r := tb.rects[ButtonSignatures]
+	dot := image.Pt(r.Max.X-2-badgeSize/2, r.Min.Y+2+badgeSize/2)
+	tb.Draw(c, image.Point{})
+	plain := c.Img.RGBAAt(dot.X, dot.Y)
+	tb.Badges[ButtonSignatures] = color.NRGBA{0, 200, 0, 255}
+	tb.Draw(c, image.Point{})
+	if got := c.Img.RGBAAt(dot.X, dot.Y); got == plain || got.G < 150 {
+		t.Errorf("badge pixel %v, plain %v", got, plain)
 	}
 }
