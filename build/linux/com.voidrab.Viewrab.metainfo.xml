@@ -59,6 +59,19 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.4.0" date="2026-12-03">
+      <description>
+        <p>New in this release:</p>
+        <ul>
+          <li>A new look: the pages fill the window below a bar with the document's status, the page and zoom controls float in a dock, and the PDF/A check and the signatures show in floating cards</li>
+          <li>Documents are checked against PDF/A-1b as soon as they open</li>
+          <li>Clicking a PDF/A issue goes through the pages it is on, and a scrubber at the right edge marks the pages with issues or signatures</li>
+          <li>Signature details open beside the signature they belong to</li>
+          <li>Each document opens in a window of its own</li>
+          <li>Much faster drawing, most of all on high-density displays</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-03">
       <description>
         <p>New in this release:</p>
