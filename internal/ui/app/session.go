@@ -192,7 +192,7 @@ func (s *session) launch(req instance.Request) {
 // openApart opens each of paths in a window of its own, which comes forward
 // with the activation token, unless a window other than except shows it
 // already, which then comes forward instead. A window that cannot open is
-// reported in the status line of report. It waits on the event loops of the
+// reported in a message of report. It waits on the event loops of the
 // windows it asks, so it must not run on one of theirs.
 func (s *session) openApart(paths []string, token string, report, except *App) {
 	for _, p := range paths {

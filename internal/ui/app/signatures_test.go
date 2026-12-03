@@ -102,7 +102,7 @@ func TestTheSignaturePanelTakesThePlaceOfThePDFAPanel(t *testing.T) {
 	if f.a.side != sideSignatures || !f.a.toolbar.On[widget.ButtonSignatures] {
 		t.Fatalf("side panel %v, button on %v", f.a.side, f.a.toolbar.On[widget.ButtonSignatures])
 	}
-	if r := f.a.panelRect(); r.Dx() != widget.PanelWidth {
+	if r := f.a.panelRect(); r.Dx() != cardWidth {
 		t.Errorf("panel at %v", r)
 	}
 	if got := f.a.sigPanel.Signatures; len(got) != 2 || f.a.sigPanel.Name != "signed.pdf" {
@@ -246,5 +246,62 @@ func TestTheDialogAndThePanelTakeTheWheel(t *testing.T) {
 	f.a.openSignature(f.a.current(), 9)
 	if f.a.certs.Open {
 		t.Error("a missing signature opened the dialog")
+	}
+}
+
+func TestSignatureDetailsOpenBesideWhatOpenedThem(t *testing.T) {
+	f := newFixture(t)
+	d := f.openSigned()
+	// From its field on the page: beside the field, with no scrim.
+	field, ok := d.view.SignatureRect(0)
+	if !ok {
+		t.Fatal("no field on the page")
+	}
+	field = field.Add(f.content().Min)
+	f.a.openSignature(d, 0)
+	if !f.a.certs.Open || f.a.certs.Anchor != field || f.a.certSig != 0 {
+		t.Fatalf("open %v, anchored to %v, want the field %v", f.a.certs.Open, f.a.certs.Anchor, field)
+	}
+	if card := f.a.certs.CardRect(f.a.bounds()); card.Overlaps(field) {
+		t.Errorf("the details at %v cover the field at %v", card, field)
+	}
+	f.a.certs.Close()
+	// A signature with no field shows in the middle.
+	f.a.openSignature(d, 1)
+	if !f.a.certs.Anchor.Empty() {
+		t.Errorf("a signature with no field anchored to %v", f.a.certs.Anchor)
+	}
+	f.a.certs.Close()
+	// From its card: beside the card, left of it.
+	f.a.setSide(sideSignatures)
+	f.a.Handle(platform.FrameEvent{})
+	f.a.sigPanelAction(widget.SignaturePanelAction{Kind: widget.SignaturePanelOpen, Index: 1})
+	pr := f.a.panelRect()
+	if card := f.a.certs.CardRect(f.a.bounds()); !f.a.certs.Open || card.Max.X > pr.Min.X {
+		t.Errorf("the details at %v, the card at %v", card, pr)
+	}
+}
+
+func TestTheScrubberMarksSignedPagesAndMakesRoomForTheCard(t *testing.T) {
+	f := newFixture(t)
+	f.openSigned()
+	s := f.a.scrub
+	if s.Pages != 2 || s.Marks[0] != f.a.opts.Palette.OK || s.Note(0) != "signed by Alice" {
+		t.Errorf("pages %d, marks %v, note %q", s.Pages, s.Marks, s.Note(0))
+	}
+	if s.Rect().Max.X != winW-cardMargin {
+		t.Errorf("scrubber at %v", s.Rect())
+	}
+	f.a.setSide(sideSignatures)
+	f.a.Handle(platform.FrameEvent{})
+	if s.Rect().Max.X > f.a.panelRect().Min.X {
+		t.Errorf("scrubber at %v, card at %v", s.Rect(), f.a.panelRect())
+	}
+	// A window with no document has none.
+	empty := newFixture(t)
+	empty.start()
+	empty.a.Handle(platform.FrameEvent{})
+	if r := empty.a.scrub.Rect(); !r.Empty() {
+		t.Errorf("a scrubber with no document at %v", r)
 	}
 }

@@ -18,20 +18,20 @@ import (
 // pages while files are over it.
 func (a *App) dragOver(ev platform.DragEvent) {
 	a.dropTint = ev.Kind != platform.DragLeave
-	a.win.Invalidate()
+	a.invalidate()
 }
 
 // dropped carries out a drop of files.
 func (a *App) dropped(ev platform.DropEvent) {
 	a.dropTint = false
-	a.win.Invalidate()
+	a.invalidate()
 	a.s.focus(a)
 	a.dropFiles(ev.Paths)
 }
 
 // dropFiles opens the PDFs among paths: the first in place of the window's
 // document, and the others in windows of their own. When there are none, the
-// status line says so.
+// a message says so.
 func (a *App) dropFiles(paths []string) {
 	var pdfs []string
 	for _, p := range paths {

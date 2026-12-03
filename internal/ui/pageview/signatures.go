@@ -31,6 +31,7 @@ type sigState struct {
 	hovered int // the index of the mark under the pointer, or -1
 	pressed int // the mark a left press began on, or -1
 	flashed int // the mark RevealSignature showed, until the pointer moves, or -1
+	active  int // the ID of the mark kept lit, such as the one whose details show, or -1
 }
 
 // Mark geometry and opacity.
@@ -40,6 +41,8 @@ const (
 	markRest    = 0x70
 	markWash    = 0x2c
 	markRadius  = 3
+	markHalo    = 6    // the width of the glow round a lit mark
+	markGlow    = 0x40 // its opacity next to the mark
 
 	revealMargin = 24 // pixels of the viewport edge a revealed mark leaves above it
 )
@@ -53,8 +56,12 @@ func (v *View) SetSignatures(marks []SignatureMark) {
 			s.marks = append(s.marks, m)
 		}
 	}
-	s.hovered, s.pressed, s.flashed = -1, -1, -1
+	s.hovered, s.pressed, s.flashed, s.active = -1, -1, -1, -1
 }
+
+// SetActiveSignature keeps the marks with id lit, as if under the pointer,
+// or none if id is negative.
+func (v *View) SetActiveSignature(id int) { v.sigs.active = id }
 
 // OverSignature reports whether the pointer is over a signature mark.
 func (v *View) OverSignature() bool { return v.sigs.hovered >= 0 }
@@ -150,7 +157,13 @@ func (v *View) drawSignatures(c *paint.Canvas, origin image.Point, i int) {
 		}
 		r := v.markRect(origin, i, m.Box)
 		col := m.Color
-		if k == s.hovered || k == s.flashed {
+		if k == s.hovered || k == s.flashed || m.ID == s.active && s.active >= 0 {
+			for j := markHalo; j >= 1; j-- {
+				glow := col
+				f := float64(markHalo-j+1) / markHalo
+				glow.A = uint8(markGlow * f * f)
+				c.StrokeRound(r.Inset(-j), markRadius+j, 1, glow)
+			}
 			wash := col
 			wash.A = markWash
 			c.FillRound(r, markRadius, wash)

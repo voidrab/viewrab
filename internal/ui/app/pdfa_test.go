@@ -6,6 +6,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,11 +37,11 @@ func TestThePDFAButtonTogglesThePanel(t *testing.T) {
 	f.clickButton(widget.ButtonPDFA)
 	f.a.Handle(platform.FrameEvent{})
 	pr := f.a.panelRect()
-	if f.a.side != sidePDFA || !f.a.toolbar.On[widget.ButtonPDFA] || pr.Dx() != widget.PanelWidth || pr.Max.X != winW {
+	if f.a.side != sidePDFA || !f.a.toolbar.On[widget.ButtonPDFA] || pr.Dx() != cardWidth || pr.Max.X != winW-cardMargin {
 		t.Fatalf("side panel %v, button on %v, panel %v", f.a.side, f.a.toolbar.On[widget.ButtonPDFA], pr)
 	}
-	// The pages make room for it.
-	if vp := f.a.current().view.Layout().Viewport(); vp.X != before.X-widget.PanelWidth {
+	// It floats over the pages, which keep their room.
+	if vp := f.a.current().view.Layout().Viewport(); vp != before {
 		t.Errorf("viewport %v, was %v", vp, before)
 	}
 	// It shows the document, with its facts.
@@ -411,5 +412,99 @@ func TestAPanScrollsWhatItIsOver(t *testing.T) {
 	f.a.Handle(platform.PanEvent{DY: 50, X: float64(pr.Min.X + 20), Y: float64(pr.Min.Y + 20)})
 	if d.view.Layout().Scroll() != scroll {
 		t.Error("a pan over the panel scrolled the pages")
+	}
+}
+
+func TestClickingAnIssueGoesThroughItsPages(t *testing.T) {
+	f := newFixture(t)
+	f.open(f.pdf("a.pdf", 5))
+	d := f.a.current()
+	d.result = &widget.PanelResult{Label: "PDF/A-1b", Report: &pdfa.Report{Total: 2, Issues: []pdfa.Issue{
+		{Clause: "6.2.3.3/2", Description: "Device colour", Count: 2, Pages: []int{2, 4}},
+	}}}
+	f.a.setSide(sidePDFA)
+	f.a.Handle(platform.FrameEvent{})
+	pr := f.a.panelRect()
+	issue := f.a.panel.IssueRect(0, pr.Dx()).Add(pr.Min)
+	for _, want := range []int{1, 3, 1} {
+		f.click(issue.Min.X+8, issue.Min.Y+8)
+		if got := d.view.Page(); got != want {
+			t.Errorf("after a click on the issue, page %d, want %d", got+1, want+1)
+		}
+	}
+	// The scrubber marks the pages with issues, and says how many.
+	f.a.Handle(platform.FrameEvent{})
+	s := f.a.scrub
+	if s.Marks[1] != f.a.opts.Palette.Bad || s.Marks[3] != f.a.opts.Palette.Bad || s.Note(1) != "1 issue" {
+		t.Errorf("marks %v, note %q", s.Marks, s.Note(1))
+	}
+	if _, ok := s.Marks[0]; ok {
+		t.Error("a page with no issue is marked")
+	}
+}
+
+// TestOpeningADocumentChecksIt verifies that a document is checked against
+// PDF/A-1b as it opens, which the card then has chosen, and that the outcome
+// shows on the PDF/A control without a message.
+func TestOpeningADocumentChecksIt(t *testing.T) {
+	f := newFixture(t)
+	f.a.opts.NoCheckOnOpen = false
+	var checked []string
+	f.a.opts.Verify = func(_ context.Context, path, profile string) (pdfa.Report, error) {
+		checked = append(checked, filepath.Base(path)+" "+profile)
+		return pdfa.Report{Total: 3, Issues: make([]pdfa.Issue, 2)}, nil
+	}
+	f.a.panel.Profile = 1 // the user chose another profile before
+	f.open(f.pdf("a.pdf", 1))
+	if f.a.job == nil || !f.a.job.auto || f.a.profile().Name != "pdfa1b" {
+		t.Fatalf("job %+v, profile %q", f.a.job, f.a.profile().Name)
+	}
+	f.drain()
+	if !slices.Equal(checked, []string{"a.pdf pdfa1b"}) {
+		t.Errorf("checked %q", checked)
+	}
+	if res := f.a.doc.result; res == nil || res.Report == nil || res.Report.Total != 3 || f.a.job != nil {
+		t.Errorf("result %+v, job %v", res, f.a.job)
+	}
+	if f.a.message != "" {
+		t.Errorf("the check on opening said %q", f.a.message)
+	}
+	f.a.Handle(platform.FrameEvent{})
+	if got := f.a.toolbar.Badges[widget.ButtonPDFA]; got != f.a.opts.Palette.Bad {
+		t.Errorf("the PDF/A control's dot is %v, want the colour of issues", got)
+	}
+	// A check the user asks for says how it went, as before.
+	f.a.verify()
+	f.drain()
+	if f.a.message == "" {
+		t.Error("a check asked for said nothing")
+	}
+}
+
+// TestReplacingADocumentChecksTheNewOne verifies that a document opened in
+// the place of one being checked is checked at once, and that what the
+// dropped check finds later is ignored.
+func TestReplacingADocumentChecksTheNewOne(t *testing.T) {
+	f := newFixture(t)
+	f.a.opts.NoCheckOnOpen = false
+	release := make(chan struct{})
+	f.a.opts.Verify = func(ctx context.Context, path, _ string) (pdfa.Report, error) {
+		if filepath.Base(path) == "a.pdf" {
+			<-release // finishes only after b.pdf opened
+			return pdfa.Report{Valid: true}, nil
+		}
+		return pdfa.Report{Total: 1, Issues: make([]pdfa.Issue, 1)}, nil
+	}
+	f.open(f.pdf("a.pdf", 1))
+	first := f.a.job
+	f.a.Open(f.pdf("b.pdf", 1))
+	if f.a.job == nil || f.a.job == first || f.a.job.doc != f.a.doc {
+		t.Fatalf("job %+v after replacing the document", f.a.job)
+	}
+	close(release)
+	f.drain()
+	f.drain()
+	if res := f.a.doc.result; f.a.doc.name != "b.pdf" || res == nil || res.Report == nil || res.Report.Valid || f.a.job != nil {
+		t.Errorf("%s shows %+v, job %v", f.a.doc.name, res, f.a.job)
 	}
 }

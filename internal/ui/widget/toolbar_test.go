@@ -11,84 +11,135 @@ import (
 	"viewrab/internal/ui/theme"
 )
 
+// win is the size of the window the tests lay the controls out in.
+var win = image.Pt(1000, 700)
+
 func newToolbar(t *testing.T) *Toolbar {
 	t.Helper()
-	face, err := text.Mono().Face(theme.FontSize, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tb := NewToolbar(palette, face)
-	tb.Page, tb.Pages, tb.ZoomText = 3, 12, "fit width"
-	tb.ZoomChoices = []string{"fit width", "fit page", "100%"}
+	f := newFaces(t)
+	tb := NewToolbar(palette, f.Text, f.Small)
+	tb.Title, tb.Facts = "report.pdf", "12 pages · 1.2 MB"
+	tb.Page, tb.Pages, tb.ZoomText = 3, 12, "125%"
+	tb.Labels[ButtonSignatures], tb.Labels[ButtonPDFA] = "2 signatures", "PDF/A-1b"
 	tb.Controls = true
-	tb.Layout(900)
+	tb.Layout(win)
 	return tb
 }
 
 func mid(r image.Rectangle) (int, int) { return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2 }
 
-// empty returns a point on the bar's empty part: between the zoom group and
-// the find field.
-func empty(tb *Toolbar) (int, int) {
-	return (tb.rects[ButtonZoomIn].Max.X + tb.rects[ButtonFind].Min.X) / 2, theme.ToolbarHeight / 2
+// draw paints the controls on a blank canvas the size of the window.
+func draw(tb *Toolbar) *paint.Canvas {
+	c := paint.New(win.X, win.Y)
+	tb.Draw(c)
+	return c
 }
 
-func TestToolbarLayoutOrdersControlsLeftToRight(t *testing.T) {
+// dockOrder is the order of the dock's controls, left to right.
+var dockOrder = []ButtonID{ButtonOpen, ButtonFind, ButtonPrev, ButtonPage, ButtonNext, ButtonZoomOut, ButtonZoomMode, ButtonZoomIn, ButtonFit}
+
+// topOrder is the order of the controls in the bar, right to left.
+var topOrder = []ButtonID{ButtonCloseWindow, ButtonMaximize, ButtonMinimize, ButtonMenu, ButtonTheme, ButtonPDFA, ButtonSignatures}
+
+func TestToolbarLayout(t *testing.T) {
 	tb := newToolbar(t)
-	if tb.Height() != theme.ToolbarHeight {
-		t.Errorf("height = %d", tb.Height())
+	// The bar runs along the top, the title at its left.
+	if bar := tb.BarRect(); bar != image.Rect(0, 0, win.X, BarHeight) {
+		t.Errorf("bar at %v", bar)
 	}
-	if tb.logo.Max.X > tb.rects[ButtonOpen].Min.X {
-		t.Errorf("logo %v runs into Open %v", tb.logo, tb.rects[ButtonOpen])
+	title := tb.TitleRect()
+	if title.Min.X != barPad+6 || title.Min.Y != 0 || title.Dy() != BarHeight {
+		t.Errorf("title at %v", title)
 	}
-	for id := ButtonID(1); id < buttonCount; id++ {
-		if tb.rects[id].Min.X < tb.rects[id-1].Max.X {
-			t.Errorf("control %d is not right of control %d: %v %v", id, id-1, tb.rects[id-1], tb.rects[id])
+	// Its controls run leftwards from its right end, apart, centred in it.
+	if r := tb.rects[ButtonCloseWindow]; r.Max.X != win.X-barPad {
+		t.Errorf("close at %v", r)
+	}
+	for _, id := range topOrder {
+		if r := tb.rects[id]; r.Min.Y+r.Max.Y != BarHeight {
+			t.Errorf("control %d at %v is not centred in the bar", id, r)
+		}
+	}
+	for i := 1; i < len(topOrder); i++ {
+		a, b := tb.rects[topOrder[i-1]], tb.rects[topOrder[i]]
+		if b.Max.X > a.Min.X {
+			t.Errorf("control %d at %v is not left of %d at %v", topOrder[i], b, topOrder[i-1], a)
+		}
+	}
+	if title.Max.X > tb.rects[ButtonSignatures].Min.X {
+		t.Errorf("the title %v runs into the controls", title)
+	}
+	// The dock is centred at the bottom, its controls in order inside it.
+	dock := tb.DockRect()
+	if dock.Max.Y != win.Y-dockMargin || dock.Dy() != dockHeight || abs(dock.Min.X+dock.Max.X-win.X) > 1 {
+		t.Errorf("dock at %v", dock)
+	}
+	for i, id := range dockOrder {
+		r := tb.rects[id]
+		if !r.In(dock) {
+			t.Errorf("control %d at %v is outside the dock %v", id, r, dock)
+		}
+		if i > 0 && r.Min.X < tb.rects[dockOrder[i-1]].Max.X {
+			t.Errorf("control %d at %v is not right of %d", id, r, dockOrder[i-1])
 		}
 	}
 	// The page count sits between the page field and Next.
 	if !(tb.pagesBox.Min.X >= tb.rects[ButtonPage].Max.X && tb.pagesBox.Max.X <= tb.rects[ButtonNext].Min.X) {
 		t.Errorf("page count %v is not between the field %v and next %v", tb.pagesBox, tb.rects[ButtonPage], tb.rects[ButtonNext])
 	}
-	// The zoom drop-down fits the widest of its choices, whatever it shows.
+	// The zoom fits any percentage, whatever it shows, and grows for wider
+	// text; the status controls grow with their labels.
 	w := tb.rects[ButtonZoomMode].Dx()
-	tb.ZoomText = "100%"
-	tb.Layout(900)
-	if tb.rects[ButtonZoomMode].Dx() != w || w < tb.Face.Width("fit width")+chevron {
-		t.Errorf("zoom drop-down is %d wide, then %d", w, tb.rects[ButtonZoomMode].Dx())
+	tb.ZoomText = "50%"
+	tb.Layout(win)
+	if tb.rects[ButtonZoomMode].Dx() != w {
+		t.Errorf("the zoom is %d wide for 50%%, %d for 125%%", tb.rects[ButtonZoomMode].Dx(), w)
 	}
-	// Text wider than every choice widens it, and a longer count pushes the
-	// later controls right.
-	before := tb.rects[ButtonZoomOut].Min.X
-	tb.ZoomText, tb.Pages = "a zoom wider than any choice", 12345
-	tb.Layout(900)
-	if tb.rects[ButtonZoomMode].Dx() <= w || tb.rects[ButtonZoomOut].Min.X <= before {
+	tb.ZoomText = "a zoom wider than any percentage"
+	sw := tb.rects[ButtonPDFA].Dx()
+	tb.Labels[ButtonPDFA] = "PDF/A-2b, and a long label"
+	tb.Layout(win)
+	if tb.rects[ButtonZoomMode].Dx() <= w || tb.rects[ButtonPDFA].Dx() <= sw {
 		t.Error("longer text did not make room for itself")
 	}
-	// The find field is FindWidth wide when there is room, and shrinks, but
-	// not below FindMinWidth, when there is not.
-	tb.ZoomText, tb.Pages = "fit width", 12
-	tb.Layout(900)
-	if tb.rects[ButtonFind].Dx() != FindWidth {
-		t.Errorf("find field is %d wide", tb.rects[ButtonFind].Dx())
+	// A long title is cut short of the controls at the top.
+	tb.Title = string(make([]byte, 400))
+	tb.Layout(win)
+	if tb.TitleRect().Max.X > tb.rects[ButtonSignatures].Min.X-barGap {
+		t.Errorf("a long title at %v", tb.TitleRect())
 	}
-	tb.Layout(640)
-	if w := tb.rects[ButtonFind].Dx(); w >= FindWidth || w < FindMinWidth {
-		t.Errorf("find field in a narrow bar is %d wide", w)
+}
+
+func TestToolbarFindingGivesTheDockToTheField(t *testing.T) {
+	tb := newToolbar(t)
+	if !tb.FindRect().Empty() {
+		t.Error("a find field with no search")
 	}
-	tb.Layout(300)
-	if tb.rects[ButtonFind].Dx() != FindMinWidth {
-		t.Errorf("find field in a tiny bar is %d wide", tb.rects[ButtonFind].Dx())
+	tb.Finding = true
+	tb.Layout(win)
+	find := tb.FindRect()
+	if find.Dx() != FindWidth || !find.In(tb.DockRect()) || find.Min.X < tb.rects[ButtonFind].Max.X {
+		t.Errorf("find field at %v in %v", find, tb.DockRect())
 	}
-	// Controls are vertically centred in the bar.
-	if r := tb.rects[ButtonOpen]; r.Min.Y != (theme.ToolbarHeight-toolButton)/2 || r.Dy() != toolButton {
-		t.Errorf("open button %v", r)
+	for _, id := range []ButtonID{ButtonPrev, ButtonPage, ButtonNext, ButtonZoomOut, ButtonZoomMode, ButtonZoomIn, ButtonFit} {
+		if tb.shown(id) {
+			t.Errorf("control %d shows during a search", id)
+		}
+	}
+	// In a narrow window it shrinks, but not below FindMinWidth.
+	tb.Layout(image.Pt(360, 700))
+	if w := tb.FindRect().Dx(); w >= FindWidth || w < FindMinWidth {
+		t.Errorf("find field in a narrow window is %d wide", w)
+	}
+	tb.Layout(image.Pt(150, 700))
+	if w := tb.FindRect().Dx(); w != FindMinWidth {
+		t.Errorf("find field in a tiny window is %d wide", w)
 	}
 }
 
 func TestToolbarClicksFireOnRelease(t *testing.T) {
 	tb := newToolbar(t)
-	for id := ButtonID(0); id < buttonCount; id++ {
+	for id := range buttonCount {
 		x, y := mid(tb.rects[id])
 		press := tb.HandleEvent(ptr(platform.Press, platform.Left, x, y))
 		release := tb.HandleEvent(ptr(platform.Release, platform.Left, x, y))
@@ -104,7 +155,8 @@ func TestToolbarClicksFireOnRelease(t *testing.T) {
 			t.Errorf("control %d: press %+v release %+v", id, press, release)
 		}
 	}
-	// Pressing one button and releasing over another, or off the bar, fires nothing.
+	// Pressing one button and releasing over another, or off the controls,
+	// fires nothing.
 	x, y := mid(tb.rects[ButtonOpen])
 	tb.HandleEvent(ptr(platform.Press, platform.Left, x, y))
 	nx, ny := mid(tb.rects[ButtonNext])
@@ -112,35 +164,37 @@ func TestToolbarClicksFireOnRelease(t *testing.T) {
 		t.Errorf("drag from one button to another fired %+v", a)
 	}
 	tb.HandleEvent(ptr(platform.Press, platform.Left, x, y))
-	if a := tb.HandleEvent(ptr(platform.Release, platform.Left, 5, 5)); a != (Action{}) {
+	if a := tb.HandleEvent(ptr(platform.Release, platform.Left, 500, 300)); a != (Action{}) {
 		t.Errorf("release off the button fired %+v", a)
 	}
-	// Other mouse buttons, and a release on empty space, fire nothing.
+	// Other mouse buttons fire nothing.
 	tb.HandleEvent(ptr(platform.Press, platform.Right, x, y))
 	if a := tb.HandleEvent(ptr(platform.Release, platform.Right, x, y)); a != (Action{}) {
 		t.Errorf("right click fired %+v", a)
 	}
-	ex, ey := empty(tb)
-	tb.HandleEvent(ptr(platform.Press, platform.Left, ex, ey))
-	if a := tb.HandleEvent(ptr(platform.Release, platform.Left, ex, ey)); a != (Action{}) {
-		t.Errorf("click on empty space fired %+v", a)
+}
+
+func TestToolbarOverCoversOnlyTheControls(t *testing.T) {
+	tb := newToolbar(t)
+	// The whole bar is the toolbar's, between its controls too.
+	for _, p := range []image.Point{{2, 2}, {win.X / 2, BarHeight / 2}, {win.X - 2, BarHeight - 1}, mid2(tb.DockRect()), mid2(tb.rects[ButtonPDFA])} {
+		if !tb.Over(p) {
+			t.Errorf("%v is not over the controls", p)
+		}
+	}
+	// Below it the pages show, and take the pointer, beside the dock too.
+	for _, p := range []image.Point{{win.X / 2, win.Y / 2}, {win.X / 2, BarHeight}, {2, win.Y - 30}, {win.X - 2, win.Y - 2}} {
+		if tb.Over(p) {
+			t.Errorf("%v is over the controls", p)
+		}
 	}
 }
 
-func TestToolbarLogoMovesTheWindow(t *testing.T) {
+func TestToolbarTitleMovesTheWindow(t *testing.T) {
 	tb := newToolbar(t)
-	x, y := mid(tb.logo)
-	tb.HandleEvent(ptr(platform.Press, platform.Left, x, y))
-	if a := tb.HandleEvent(ptr(platform.Move, platform.None, x+10, y)); a != (Action{Kind: ActionMove, At: image.Pt(x+10, y)}) {
-		t.Errorf("drag of the logo = %+v", a)
-	}
-}
-
-func TestToolbarEmptySpaceIsATitleBar(t *testing.T) {
-	tb := newToolbar(t)
-	x, y := empty(tb)
-	// A left press on empty space is reported, and moving past the slop
-	// starts a move, once.
+	x, y := mid(tb.TitleRect())
+	// A left press on the title is reported, and moving past the slop starts
+	// a move, once.
 	if a := tb.HandleEvent(ptr(platform.Press, platform.Left, x, y)); a != (Action{Kind: ActionTitlePress, At: image.Pt(x, y)}) {
 		t.Errorf("press = %+v", a)
 	}
@@ -164,15 +218,17 @@ func TestToolbarEmptySpaceIsATitleBar(t *testing.T) {
 	if a := tb.HandleEvent(ptr(platform.Press, platform.Right, x, y)); a != (Action{Kind: ActionMenu, At: image.Pt(x, y)}) {
 		t.Errorf("right press = %+v", a)
 	}
-	// The logo is part of the title bar too.
-	lx, ly := mid(tb.logo)
-	if a := tb.HandleEvent(ptr(platform.Press, platform.Left, lx, ly)); a.Kind != ActionTitlePress {
-		t.Errorf("press on the logo = %+v", a)
+	// The rest of the bar moves the window too, between the title and the
+	// controls.
+	gap := image.Pt((tb.TitleRect().Max.X+tb.rects[ButtonSignatures].Min.X)/2, BarHeight/2)
+	if a := tb.HandleEvent(ptr(platform.Press, platform.Left, gap.X, gap.Y)); a.Kind != ActionTitlePress {
+		t.Errorf("press between the title and the controls = %+v", a)
 	}
-	tb.HandleEvent(ptr(platform.Release, platform.Left, lx, ly))
-	// Controls, disabled ones and the find field are not empty space.
+	tb.HandleEvent(ptr(platform.Release, platform.Left, gap.X, gap.Y))
+	// The controls are not the title, disabled ones neither.
+	tb.Disabled[ButtonPDFA] = true
 	tb.Disabled[ButtonPrev] = true
-	for _, id := range []ButtonID{ButtonOpen, ButtonPrev, ButtonPage, ButtonFind} {
+	for _, id := range []ButtonID{ButtonOpen, ButtonPrev, ButtonPage, ButtonPDFA, ButtonTheme, ButtonMinimize} {
 		x, y := mid(tb.rects[id])
 		if a := tb.HandleEvent(ptr(platform.Press, platform.Right, x, y)); a != (Action{}) {
 			t.Errorf("right press on %d = %+v", id, a)
@@ -184,81 +240,59 @@ func TestToolbarEmptySpaceIsATitleBar(t *testing.T) {
 	}
 }
 
-func TestToolbarWithoutADocumentShowsOnlyOpenAndTheme(t *testing.T) {
+func TestToolbarWithoutADocument(t *testing.T) {
 	tb := newToolbar(t)
 	tb.NoDocument = true
-	c := paint.New(900, 40)
-	tb.Draw(c, image.Point{})
+	tb.Title, tb.Facts = "Viewrab", ""
+	tb.Layout(win)
+	c := draw(tb)
 	for id := range buttonCount {
-		x, y := mid(tb.rects[id])
-		drawn := !anyInk(c, tb.rects[id].Inset(3)).Empty()
 		if docOnly[id] {
-			if drawn {
-				t.Errorf("control %d is drawn with no document", id)
+			if tb.shown(id) || !tb.ButtonRect(id).Empty() {
+				t.Errorf("control %d shows with no document", id)
 			}
-			// Its place is the title bar's.
-			if a := tb.HandleEvent(ptr(platform.Press, platform.Left, x, y)); a.Kind != ActionTitlePress {
-				t.Errorf("press where control %d would be = %+v", id, a)
-			}
-			tb.HandleEvent(ptr(platform.Release, platform.Left, x, y))
-		} else if !drawn {
+			continue
+		}
+		if anyInk(c, tb.rects[id].Inset(8)).Empty() {
 			t.Errorf("control %d is not drawn", id)
 		}
 	}
-	if anyInk(c, tb.pagesBox).Empty() == false {
-		t.Error("the page count is drawn with no document")
+	// The dock holds only Open, and the page count is not drawn.
+	if dock := tb.DockRect(); dock.Dx() != 2*dockPad+dockButton {
+		t.Errorf("an empty window's dock is %v", dock)
+	}
+	if !tb.pagesBox.Empty() {
+		t.Errorf("a page count at %v", tb.pagesBox)
 	}
 }
 
 func TestToolbarWindowControls(t *testing.T) {
 	tb := newToolbar(t)
-	// The controls sit against the right edge.
-	if r := tb.rects[ButtonCloseWindow]; r.Max.X != 900-winPad || r.Dx() != winButton {
-		t.Errorf("close control at %v", r)
-	}
 	// Hovering the close control fills it with red.
 	x, y := mid(tb.rects[ButtonCloseWindow])
 	tb.HandleEvent(ptr(platform.Move, platform.None, x, y))
-	c := paint.New(900, 40)
-	tb.Draw(c, image.Point{})
-	if got := c.Img.RGBAAt(tb.rects[ButtonCloseWindow].Min.X+4, y); got != nrgba(theme.CloseHover) {
+	c := draw(tb)
+	if got := c.Img.RGBAAt(tb.rects[ButtonCloseWindow].Min.X+6, y); got != nrgba(theme.CloseHover) {
 		t.Errorf("hovered close control = %v, want red", got)
 	}
 	// Maximised, the maximise control shows the restore glyph instead.
-	normal := paint.New(900, 40)
-	tb.Draw(normal, image.Point{})
+	normal := draw(tb)
 	tb.Maximized = true
-	restore := paint.New(900, 40)
-	tb.Draw(restore, image.Point{})
-	if sumAlpha(normal, tb.rects[ButtonMaximize]) == sumAlpha(restore, tb.rects[ButtonMaximize]) {
+	restore := draw(tb)
+	if sameIn(normal, restore, tb.rects[ButtonMaximize]) {
 		t.Error("the maximise control looks the same when maximised")
 	}
-	// Without Controls, there are none to see or click, and the theme switch
-	// moves to the right edge.
-	minimize := tb.rects[ButtonMinimize]
+	// Without Controls there are none to see or click, and the menu takes
+	// the right edge.
 	tb.Controls = false
-	tb.Layout(900)
+	tb.Layout(win)
 	for id := ButtonMinimize; id <= ButtonCloseWindow; id++ {
 		if !tb.rects[id].Empty() {
 			t.Errorf("hidden control %d at %v", id, tb.rects[id])
 		}
 	}
-	// The menu button is then rightmost, with the theme switch left of it.
-	if r := tb.rects[ButtonMenu]; r.Max.X != 900-winPad {
+	if r := tb.rects[ButtonMenu]; r.Max.X != win.X-barPad {
 		t.Errorf("menu button at %v", r)
-	}
-	if r := tb.rects[ButtonTheme]; r.Max.X != tb.rects[ButtonMenu].Min.X-toolGap {
-		t.Errorf("theme switch at %v", r)
-	}
-	// The menu button is shown with no document open.
-	tb.NoDocument = true
-	if !tb.shown(ButtonMenu) {
-		t.Error("the menu button is hidden with no document")
-	}
-	tb.NoDocument = false
-	// The space they left goes to the other controls on the right.
-	if tb.rects[ButtonPDFA].Min.X <= minimize.Min.X {
-		t.Errorf("PDF/A button at %v, left of where minimise was, %v", tb.rects[ButtonPDFA], minimize)
 	}
 }
 
@@ -294,105 +328,89 @@ func TestToolbarHover(t *testing.T) {
 	}
 }
 
-// buttonPixel returns the pixel a few pixels inside the top-left corner of
-// button id: past its rounded corner, and short of its icon, so it shows only
-// the button's background.
-func buttonPixel(c *paint.Canvas, tb *Toolbar, id ButtonID) (r, g, b, a uint8) {
-	p := c.Img.RGBAAt(tb.rects[id].Min.X+3, tb.rects[id].Min.Y+3)
-	return p.R, p.G, p.B, p.A
+// inside returns the pixel just inside button id's left end, level with its
+// middle: past its rounded end and short of its icon or dot, so it shows the
+// button's background.
+func inside(c *paint.Canvas, tb *Toolbar, id ButtonID) color.RGBA {
+	r := tb.rects[id]
+	return c.Img.RGBAAt(r.Min.X+r.Dy()/2-4, r.Min.Y+3)
 }
 
-func TestToolbarDrawStatesAndContent(t *testing.T) {
+func TestToolbarDrawsItsStates(t *testing.T) {
 	tb := newToolbar(t)
-	c := paint.New(900, 60)
-	tb.Draw(c, image.Pt(0, 10))
-	ex, _ := empty(tb)
-	if got := c.Img.RGBAAt(ex, 10+3); got != nrgba(palette.Chrome) {
-		t.Errorf("background = %v, want chrome", got)
-	}
-	if got := c.Img.RGBAAt(ex, 10+theme.ToolbarHeight-1); got != nrgba(palette.Border) {
-		t.Errorf("bottom line = %v, want border", got)
-	}
-	if got := c.Img.RGBAAt(ex, 5); got.A != 0 {
-		t.Errorf("painted above the bar: %v", got)
-	}
-	// The logo, every control but the find field, and the page count ink
-	// their places; the find field's is left for its owner.
-	if anyInk(c, tb.logo.Add(image.Pt(0, 10))).Empty() {
-		t.Error("the logo was not drawn")
+	c := draw(tb)
+	// The title, every control and the page count ink their places, each on
+	// glass.
+	if anyInk(c, tb.TitleRect().Inset(8)).Empty() {
+		t.Error("the title was not drawn")
 	}
 	for id := range buttonCount {
-		r := tb.rects[id].Add(image.Pt(0, 10))
-		if drawn := !anyInk(c, r.Inset(3)).Empty(); drawn != (id != ButtonFind) {
-			t.Errorf("control %d drawn: %v", id, drawn)
+		if anyInk(c, tb.rects[id].Inset(8)).Empty() {
+			t.Errorf("control %d was not drawn", id)
 		}
 	}
-	if anyInk(c, tb.pagesBox.Add(image.Pt(0, 10))).Empty() {
+	if anyInk(c, tb.pagesBox).Empty() {
 		t.Error("the page count was not drawn")
 	}
-
-	idle := nrgba(palette.Chrome)
-	// A hovered button gets the Hover wash, a button that is pressed and
-	// hovered gets the Active wash, and so does a switched-on button.
+	if x, y := mid(tb.DockRect()); c.Img.RGBAAt(x, tb.DockRect().Min.Y+2) != blendOver(palette.Glass) {
+		t.Errorf("the dock is not glass: %v", c.Img.RGBAAt(x, y))
+	}
+	idle := inside(c, tb, ButtonNext)
+	// A hovered button is washed, more so pressed.
 	x, y := mid(tb.rects[ButtonNext])
 	tb.HandleEvent(ptr(platform.Move, platform.None, x, y))
-	c = paint.New(900, 60)
-	tb.Draw(c, image.Point{})
-	r1, g1, b1, _ := buttonPixel(c, tb, ButtonNext)
-	if (color4{r1, g1, b1}) == (color4{idle.R, idle.G, idle.B}) {
+	hovered := inside(draw(tb), tb, ButtonNext)
+	if hovered == idle {
 		t.Error("a hovered button is not washed")
 	}
 	tb.HandleEvent(ptr(platform.Press, platform.Left, x, y))
-	c = paint.New(900, 60)
-	tb.Draw(c, image.Point{})
-	r2, g2, b2, _ := buttonPixel(c, tb, ButtonNext)
-	if (color4{r2, g2, b2}) == (color4{r1, g1, b1}) {
+	if pressed := inside(draw(tb), tb, ButtonNext); pressed == hovered {
 		t.Error("a pressed button looks like a hovered one")
 	}
 	tb.HandleEvent(ptr(platform.Release, platform.Left, 3, 3))
-	tb.On[ButtonPDFA] = true
-	c = paint.New(900, 60)
-	tb.Draw(c, image.Point{})
-	if r, g, b, _ := buttonPixel(c, tb, ButtonPDFA); (color4{r, g, b}) == (color4{idle.R, idle.G, idle.B}) {
-		t.Error("a switched-on button is not highlighted")
+	tb.HandleEvent(ptr(platform.Leave, platform.None, 0, 0))
+	// A switched-on button is filled with the accent colour; a switched-on
+	// status control is outlined instead, its label in the text colour.
+	tb.On[ButtonFind], tb.On[ButtonPDFA] = true, true
+	c = draw(tb)
+	if got := inside(c, tb, ButtonFind); got != nrgba(palette.Accent) {
+		t.Errorf("a switched-on button is %v", got)
+	}
+	r := tb.rects[ButtonPDFA]
+	if inkIn(c, image.Rect(r.Min.X+r.Dy()/2, r.Min.Y, r.Max.X-r.Dy()/2, r.Min.Y+2), palette.Muted).Empty() {
+		t.Error("a switched-on status control is not outlined")
+	}
+	if inkIn(c, r, palette.Text).Empty() {
+		t.Error("a switched-on status control's label is not in the text colour")
 	}
 	// A disabled button still draws, dimmed.
-	enabled := paint.New(900, 60)
-	tb.Draw(enabled, image.Point{})
+	enabled := draw(tb)
 	tb.Disabled[ButtonOpen] = true
-	dimmed := paint.New(900, 60)
-	tb.Draw(dimmed, image.Point{})
-	for _, r := range []image.Rectangle{tb.rects[ButtonOpen]} {
-		if sumAlpha(dimmed, r) == 0 {
-			t.Errorf("disabled control at %v drew nothing", r)
-		}
-		if sumRed(dimmed, r) == sumRed(enabled, r) {
-			t.Errorf("disabled control at %v looks enabled", r)
-		}
+	dimmed := draw(tb)
+	if r := tb.rects[ButtonOpen]; anyInk(dimmed, r.Inset(8)).Empty() || sumRed(dimmed, r) == sumRed(enabled, r) {
+		t.Error("a disabled control looks enabled, or is not drawn")
 	}
 }
 
 func TestToolbarThemeSwitchShowsTheOtherTheme(t *testing.T) {
 	tb := newToolbar(t)
-	light := paint.New(900, 40)
-	tb.Draw(light, image.Point{})
+	light := draw(tb)
 	tb.Palette = theme.Dark()
-	dark := paint.New(900, 40)
-	tb.Draw(dark, image.Point{})
+	dark := draw(tb)
 	// The moon and the sun cover different pixels.
-	r := tb.rects[ButtonTheme]
-	if inkShape(light, r, palette.Chrome) == inkShape(dark, r, theme.Dark().Chrome) {
+	r := tb.rects[ButtonTheme].Inset(8)
+	if inkShape(light, r, light.Img.RGBAAt(r.Min.X, r.Min.Y)) == inkShape(dark, r, dark.Img.RGBAAt(r.Min.X, r.Min.Y)) {
 		t.Error("the theme switch shows the same icon in both themes")
 	}
 }
 
 // inkShape returns how many pixels in r differ from bg: the size of what is
 // drawn there, whatever its colour.
-func inkShape(c *paint.Canvas, r image.Rectangle, bg color.NRGBA) int {
+func inkShape(c *paint.Canvas, r image.Rectangle, bg color.RGBA) int {
 	n := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
-			if c.Img.RGBAAt(x, y) != nrgba(bg) {
+			if c.Img.RGBAAt(x, y) != bg {
 				n++
 			}
 		}
@@ -403,16 +421,14 @@ func inkShape(c *paint.Canvas, r image.Rectangle, bg color.NRGBA) int {
 func TestToolbarPageFieldWhileEditing(t *testing.T) {
 	tb := newToolbar(t)
 	r := tb.rects[ButtonPage]
-	shown := paint.New(900, 40)
-	tb.Draw(shown, image.Point{})
+	shown := draw(tb)
 	tb.EditingPage = true
 	tb.PageField.SetText("7")
 	tb.PageField.SelectAll()
-	editing := paint.New(900, 40)
-	tb.Draw(editing, image.Point{})
+	editing := draw(tb)
 	// A focus ring in the accent colour surrounds the field, and the text
 	// typed replaces the page number.
-	if inkIn(editing, r.Inset(-2), palette.Accent).Empty() {
+	if inkIn(editing, r, palette.Accent).Empty() {
 		t.Error("no focus ring around the page field")
 	}
 	if sumAlpha(editing, r) == sumAlpha(shown, r) {
@@ -426,7 +442,19 @@ func TestToolbarPageFieldWhileEditing(t *testing.T) {
 	}
 }
 
-type color4 struct{ r, g, b uint8 }
+func TestToolbarDrawsTheStatusDots(t *testing.T) {
+	tb := newToolbar(t)
+	r := tb.rects[ButtonSignatures]
+	dot := image.Pt(r.Min.X+16+dotSize/2, r.Min.Y+r.Dy()/2)
+	plain := draw(tb).Img.RGBAAt(dot.X, dot.Y)
+	if plain != nrgba(palette.Faint) {
+		t.Errorf("a dot with no badge is %v, want the faint colour", plain)
+	}
+	tb.Badges[ButtonSignatures] = color.NRGBA{0, 200, 0, 255}
+	if got := draw(tb).Img.RGBAAt(dot.X, dot.Y); got != (color.RGBA{0, 200, 0, 255}) {
+		t.Errorf("badge pixel %v", got)
+	}
+}
 
 // sumRed totals the red channel over r, which differs between two renderings
 // of the same text in different colours.
@@ -440,134 +468,114 @@ func sumRed(c *paint.Canvas, r image.Rectangle) int {
 	return n
 }
 
+// sumAlpha totals the opacity over r.
 func sumAlpha(c *paint.Canvas, r image.Rectangle) int {
 	n := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
-			if p := c.Img.RGBAAt(x, y); p != nrgba(palette.Chrome) {
-				n += int(p.A)
-			}
+			n += int(c.Img.RGBAAt(x, y).A)
 		}
 	}
 	return n
 }
 
 func TestToolbarLaysOutOnDemand(t *testing.T) {
-	face, _ := text.Mono().Face(theme.FontSize, false)
-	tb := NewToolbar(palette, face)
-	tb.Page, tb.Pages, tb.ZoomText = 1, 1, "100%"
-	// Events before any layout lay the bar out first.
-	x, y := mid(tb.ButtonRect(ButtonOpen))
-	fresh := NewToolbar(palette, face)
-	fresh.HandleEvent(ptr(platform.Press, platform.Left, x, y))
-	if a := fresh.HandleEvent(ptr(platform.Release, platform.Left, x, y)); a != (Action{Kind: ActionButton, Index: int(ButtonOpen)}) {
-		t.Errorf("click on an unlaid toolbar = %+v", a)
+	face, _ := text.Sans().Face(theme.FontSize, false)
+	// Before any layout the controls are laid out in an empty window, so
+	// asking for them, or drawing, works without one.
+	fresh := NewToolbar(palette, face, face)
+	if fresh.ButtonRect(ButtonOpen).Empty() || fresh.DockRect().Empty() {
+		t.Error("an unlaid toolbar has no controls")
 	}
-	// Drawing an unlaid bar does the same.
-	unlaid := NewToolbar(palette, face)
-	unlaid.ZoomText = "100%"
-	c := paint.New(400, 40)
-	unlaid.Draw(c, image.Point{})
-	if anyInk(c, image.Rect(0, 0, 400, 35)).Empty() {
+	unlaid := NewToolbar(palette, face, face)
+	c := paint.New(400, 100)
+	unlaid.Draw(c)
+	if anyInk(c, c.Bounds()).Empty() {
 		t.Error("an unlaid toolbar drew nothing")
 	}
-}
-
-func TestToolbarButtonRect(t *testing.T) {
-	tb := newToolbar(t)
-	if tb.ButtonRect(ButtonNext) != tb.rects[ButtonNext] {
+	if tb := newToolbar(t); tb.ButtonRect(ButtonNext) != tb.rects[ButtonNext] {
 		t.Error("ButtonRect disagrees with the layout")
 	}
-	fresh := NewToolbar(palette, tb.Face)
-	if fresh.ButtonRect(ButtonOpen).Empty() {
-		t.Error("an unlaid toolbar has no button rectangle")
-	}
 }
 
-// TestToolbarCompactsToFitNarrowBars verifies that a narrow bar leaves out
-// the steps of compact in order until the find field fits, and never lets
+// TestToolbarCompactsToFitNarrowWindows verifies that a narrow window leaves
+// out the steps of compact in order until the dock fits, and never lets
 // controls overlap.
-func TestToolbarCompactsToFitNarrowBars(t *testing.T) {
+func TestToolbarCompactsToFitNarrowWindows(t *testing.T) {
 	tb := newToolbar(t)
 	tb.Controls = false
-	tb.Hidden[ButtonSignatures] = true // an unsigned document's bar
-	for _, c := range []struct{ width, steps int }{{900, 0}, {560, 1}, {480, 2}, {393, 3}, {320, 4}, {200, 4}} {
-		tb.Layout(c.width)
-		gone := map[ButtonID]bool{}
-		for _, step := range compact[:c.steps] {
+	steps := -1
+	for w := 700; w >= 200; w -= 5 {
+		tb.Layout(image.Pt(w, 700))
+		// The steps gone are a prefix of compact, and only as many as needed.
+		gone := 0
+		for _, step := range compact {
+			if tb.shown(step[0]) {
+				break
+			}
+			gone++
+		}
+		for i, step := range compact {
 			for _, id := range step {
-				gone[id] = true
-			}
-		}
-		for id := range buttonCount {
-			if !isControl(id) && !tb.Hidden[id] && tb.shown(id) == gone[id] {
-				t.Errorf("width %d: control %d shown %v, want %v", c.width, id, tb.shown(id), !gone[id])
-			}
-		}
-		if tb.pagesBox.Empty() != gone[pageCount] {
-			t.Errorf("width %d: page count box %v, want it left out %v", c.width, tb.pagesBox, gone[pageCount])
-		}
-		if c.width < 300 {
-			continue // too narrow for anything to fit
-		}
-		if w := tb.rects[ButtonFind].Dx(); w < FindMinWidth {
-			t.Errorf("width %d: find field %d wide, want at least %d", c.width, w, FindMinWidth)
-		}
-		for a := range buttonCount {
-			for b := a + 1; b < buttonCount; b++ {
-				if tb.shown(a) && tb.shown(b) && tb.rects[a].Overlaps(tb.rects[b]) {
-					t.Errorf("width %d: controls %d %v and %d %v overlap", c.width, a, tb.rects[a], b, tb.rects[b])
+				if tb.shown(id) == (i < gone) {
+					t.Errorf("width %d: control %d shown %v with %d steps gone", w, id, tb.shown(id), gone)
 				}
 			}
 		}
-	}
-}
-
-// TestSignaturesButtonShowsOnlyWhenNotHidden verifies that the Signatures
-// control takes its place left of PDF/A when shown, and that its bar still
-// fits without overlaps at every width.
-func TestSignaturesButtonShowsOnlyWhenNotHidden(t *testing.T) {
-	tb := newToolbar(t)
-	tb.Hidden[ButtonSignatures] = true
-	tb.Layout(900)
-	if tb.shown(ButtonSignatures) {
-		t.Error("a hidden Signatures control is shown")
-	}
-	tb.Hidden[ButtonSignatures] = false
-	tb.Layout(900)
-	sig, pdfa := tb.rects[ButtonSignatures], tb.rects[ButtonPDFA]
-	if !tb.shown(ButtonSignatures) || sig.Max.X > pdfa.Min.X {
-		t.Fatalf("Signatures at %v, PDF/A at %v", sig, pdfa)
-	}
-	tb.NoDocument = true
-	tb.Layout(900)
-	if tb.shown(ButtonSignatures) {
-		t.Error("Signatures is shown with no document")
-	}
-	tb.NoDocument, tb.Controls = false, false
-	for _, w := range []int{900, 560, 480, 393, 320} {
-		tb.Layout(w)
-		for a := range buttonCount {
-			for b := a + 1; b < buttonCount; b++ {
+		if gone < steps {
+			t.Errorf("width %d: a narrower window shows more (%d steps gone, was %d)", w, gone, steps)
+		}
+		steps = gone
+		if dock := tb.DockRect(); gone < len(compact) && (dock.Min.X < hudMargin || dock.Max.X > w-hudMargin) {
+			t.Errorf("width %d: dock %v does not fit, with %d steps gone", w, dock, gone)
+		}
+		for i, a := range dockOrder {
+			for _, b := range dockOrder[i+1:] {
 				if tb.shown(a) && tb.shown(b) && tb.rects[a].Overlaps(tb.rects[b]) {
 					t.Errorf("width %d: controls %d %v and %d %v overlap", w, a, tb.rects[a], b, tb.rects[b])
 				}
 			}
 		}
 	}
+	if steps != len(compact) {
+		t.Errorf("the narrowest window left out %d steps of %d", steps, len(compact))
+	}
 }
 
-func TestToolbarDrawsBadges(t *testing.T) {
+func TestSignaturesButtonShowsOnlyWhenNotHidden(t *testing.T) {
 	tb := newToolbar(t)
-	tb.Layout(900)
-	c := paint.New(900, theme.ToolbarHeight)
-	r := tb.rects[ButtonSignatures]
-	dot := image.Pt(r.Max.X-2-badgeSize/2, r.Min.Y+2+badgeSize/2)
-	tb.Draw(c, image.Point{})
-	plain := c.Img.RGBAAt(dot.X, dot.Y)
-	tb.Badges[ButtonSignatures] = color.NRGBA{0, 200, 0, 255}
-	tb.Draw(c, image.Point{})
-	if got := c.Img.RGBAAt(dot.X, dot.Y); got == plain || got.G < 150 {
-		t.Errorf("badge pixel %v, plain %v", got, plain)
+	tb.Hidden[ButtonSignatures] = true
+	tb.Layout(win)
+	if tb.shown(ButtonSignatures) {
+		t.Error("a hidden Signatures control is shown")
 	}
+	// The title gets the room.
+	tb.Title = string(make([]byte, 400))
+	tb.Layout(win)
+	wide := tb.TitleRect()
+	tb.Hidden[ButtonSignatures] = false
+	tb.Layout(win)
+	sig, pdfa := tb.rects[ButtonSignatures], tb.rects[ButtonPDFA]
+	if !tb.shown(ButtonSignatures) || sig.Max.X > pdfa.Min.X || tb.TitleRect().Dx() >= wide.Dx() {
+		t.Fatalf("Signatures at %v, PDF/A at %v, title %v", sig, pdfa, tb.TitleRect())
+	}
+	tb.NoDocument = true
+	tb.Layout(win)
+	if tb.shown(ButtonSignatures) || tb.shown(ButtonPDFA) {
+		t.Error("the status controls show with no document")
+	}
+}
+
+func mid2(r image.Rectangle) image.Point { x, y := mid(r); return image.Pt(x, y) }
+
+// sameIn reports whether a and b are alike, pixel for pixel, within r.
+func sameIn(a, b *paint.Canvas, r image.Rectangle) bool {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if a.Img.RGBAAt(x, y) != b.Img.RGBAAt(x, y) {
+				return false
+			}
+		}
+	}
+	return true
 }

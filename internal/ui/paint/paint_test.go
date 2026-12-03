@@ -3,6 +3,7 @@ package paint
 import (
 	"image"
 	"image/color"
+	"math"
 	"testing"
 )
 
@@ -262,7 +263,98 @@ func TestShadowFadesOutwards(t *testing.T) {
 	r := image.Rect(10, 10, 20, 20)
 	c.Shadow(r, 0, 1, []uint8{80, 40})
 	inner, outer := at(c, 15, 21).A, at(c, 15, 22).A // below r, dropped a pixel
-	if inner == 0 || outer == 0 || outer >= inner || at(c, 15, 15).A != 0 {
-		t.Errorf("shadow: inner ring %d outer ring %d inside %d", inner, outer, at(c, 15, 15).A)
+	if inner == 0 || outer == 0 || outer >= inner {
+		t.Errorf("shadow: inner ring %d outer ring %d", inner, outer)
+	}
+	// A dropped shadow is filled, so that the backdrop does not show between
+	// r and the shadow below it; but not inside r, which what casts it
+	// covers.
+	if at(c, 15, 20).A != 80 || at(c, 15, 15).A != 0 {
+		t.Errorf("shadow core: below r %d inside %d", at(c, 15, 20).A, at(c, 15, 15).A)
+	}
+	// One that is not dropped leaves r alone.
+	c = New(30, 30)
+	c.Shadow(r, 0, 0, []uint8{80, 40})
+	if at(c, 15, 15).A != 0 {
+		t.Errorf("an undropped shadow filled r: %d", at(c, 15, 15).A)
+	}
+}
+
+// TestShadowTemplatesStretchExactly verifies that a shadow drawn from its
+// stretched template is the one drawn ring by ring, pixel for pixel, outside
+// what casts it, whatever its size, corners, drop and scale.
+func TestShadowTemplatesStretchExactly(t *testing.T) {
+	rings := []uint8{60, 40, 25, 12, 5}
+	for _, scale := range []float64{1, 1.25, 2} {
+		for _, tc := range []struct {
+			r            image.Rectangle
+			radius, drop int
+		}{
+			{image.Rect(20, 20, 60, 40), 10, 3},   // a pill: no straight sides
+			{image.Rect(20, 20, 300, 64), 22, 7},  // a long pill
+			{image.Rect(20, 20, 200, 260), 22, 7}, // a card
+			{image.Rect(20, 20, 23, 23), 8, 0},    // smaller than its corners
+			{image.Rect(20, 20, 220, 120), 0, 10}, // square, as a page
+		} {
+			w, h := tc.r.Max.X+30, tc.r.Max.Y+30
+			fast, slow := NewScaled(w, h, scale), NewScaled(w, h, scale)
+			for _, c := range []*Canvas{fast, slow} {
+				c.Fill(c.Bounds(), color.NRGBA{200, 210, 220, 255})
+			}
+			fast.Shadow(tc.r, tc.radius, tc.drop, rings)
+			slow.drawShadow(tc.r, min(tc.radius, tc.r.Dx()/2, tc.r.Dy()/2), tc.drop, rings)
+			// At a whole scale the two agree but for rounding. At a fractional
+			// one the rings land on device pixels by where they are, so a
+			// template drawn elsewhere lies a pixel apart here and there: the
+			// two must then be as dark as each other overall.
+			inside := fast.Device(tc.r)
+			worst, dark := 0, [2]int{}
+			for y := 0; y < fast.Img.Rect.Dy(); y++ {
+				for x := 0; x < fast.Img.Rect.Dx(); x++ {
+					if image.Pt(x, y).In(inside) {
+						continue
+					}
+					f, s := fast.Img.RGBAAt(x, y), slow.Img.RGBAAt(x, y)
+					worst = max(worst, abs(int(f.R)-int(s.R)))
+					dark[0] += 200 - int(f.R)
+					dark[1] += 200 - int(s.R)
+				}
+			}
+			tolerance := 1 // blending the rings at once rounds a little differently
+			if scale != math.Trunc(scale) {
+				tolerance = 255
+				// A shadow round a box smaller than its corners is mostly that
+				// jitter, so the bound is loose.
+				if abs(dark[0]-dark[1]) > dark[1]/4 {
+					t.Errorf("scale %v, %v radius %d drop %d: darkness %d, want about %d", scale, tc.r, tc.radius, tc.drop, dark[0], dark[1])
+				}
+			}
+			if worst > tolerance {
+				t.Errorf("scale %v, %v radius %d drop %d: a pixel differs by %d", scale, tc.r, tc.radius, tc.drop, worst)
+			}
+		}
+	}
+}
+
+func abs(v int) int { return max(v, -v) }
+
+// TestResizeReusesTheBitmap verifies that a canvas resized no larger than
+// it was keeps its bitmap's memory, and one resized larger gets more.
+func TestResizeReusesTheBitmap(t *testing.T) {
+	c := NewScaled(100, 80, 2)
+	small := c.Resize(60, 70, 2)
+	if small.Img.Rect != image.Rect(0, 0, 120, 140) || &small.Img.Pix[0] != &c.Img.Pix[0] || len(small.Img.Pix) != 4*120*140 {
+		t.Errorf("a smaller canvas is %v over %d bytes", small.Img.Rect, len(small.Img.Pix))
+	}
+	small.Fill(small.Bounds(), color.NRGBA{1, 2, 3, 255})
+	if got := small.Img.RGBAAt(119, 139); got != (color.RGBA{1, 2, 3, 255}) {
+		t.Errorf("the last pixel of a reused bitmap = %v", got)
+	}
+	if big := small.Resize(200, 80, 1); big.Img.Rect.Dx() != 200 || len(big.Img.Pix) != 4*200*80 {
+		t.Errorf("a larger canvas is %v over %d bytes", big.Img.Rect, len(big.Img.Pix))
+	}
+	var none *Canvas
+	if c := none.Resize(10, 10, 1); c.Img.Rect.Dx() != 10 {
+		t.Errorf("resizing no canvas gave %v", c.Img.Rect)
 	}
 }

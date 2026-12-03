@@ -7,33 +7,45 @@ import (
 
 func TestPalettes(t *testing.T) {
 	light, dark := Light(), Dark()
-	if light.Chrome != (color.NRGBA{0xf3, 0xf3, 0xf4, 255}) || light.Accent != (color.NRGBA{0x3b, 0x72, 0xd9, 255}) {
-		t.Errorf("light palette: chrome %v accent %v", light.Chrome, light.Accent)
+	if light.Accent != (color.NRGBA{0x4e, 0x8a, 0x0c, 255}) || dark.Accent != (color.NRGBA{0xb9, 0xf2, 0x6b, 255}) {
+		t.Errorf("accents: light %v dark %v", light.Accent, dark.Accent)
 	}
-	if dark.Canvas != (color.NRGBA{0x12, 0x13, 0x15, 255}) || dark.Text != (color.NRGBA{0xe2, 0xe4, 0xe9, 255}) {
-		t.Errorf("dark palette: canvas %v text %v", dark.Canvas, dark.Text)
-	}
-	// Every colour is set, and the washes are translucent.
 	for name, p := range map[string]Palette{"light": light, "dark": dark} {
+		// The backdrop, the cards and the text are opaque.
 		for field, c := range map[string]color.NRGBA{
-			"Chrome": p.Chrome, "Canvas": p.Canvas, "Raised": p.Raised, "Border": p.Border, "Text": p.Text,
-			"Muted": p.Muted, "Faint": p.Faint, "Accent": p.Accent, "OK": p.OK, "Bad": p.Bad, "Warn": p.Warn,
+			"Canvas": p.Canvas, "Glow": p.Glow, "Sheet": p.Sheet, "Text": p.Text, "Muted": p.Muted, "Faint": p.Faint,
+			"Accent": p.Accent, "OnAccent": p.OnAccent, "OK": p.OK, "Bad": p.Bad, "Warn": p.Warn,
 		} {
 			if c.A != 255 {
 				t.Errorf("%s %s = %v, want opaque", name, field, c)
 			}
 		}
-		for field, c := range map[string]color.NRGBA{"Hover": p.Hover, "Active": p.Active, "Selection": p.Selection} {
+		// The glass lets a little through, and the washes and lines more.
+		for field, c := range map[string]color.NRGBA{
+			"Glass": p.Glass, "Edge": p.Edge, "Border": p.Border, "Hover": p.Hover, "Active": p.Active,
+			"Card": p.Card, "CardHover": p.CardHover, "Chip": p.Chip, "ChipHover": p.ChipHover, "Selection": p.Selection,
+		} {
 			if c.A == 0 || c.A == 255 {
 				t.Errorf("%s %s = %v, want translucent", name, field, c)
 			}
 		}
+		if p.Hover.A >= p.Active.A || p.Card.A >= p.CardHover.A || p.Chip.A >= p.ChipHover.A {
+			t.Errorf("%s: a hovered or pressed wash is no stronger than at rest", name)
+		}
 	}
-	// Light text is darker than the chrome, and dark text is lighter, when
-	// their RGB channels are summed.
+	// Light text is darker than its glass, and dark text lighter, when their
+	// channels are summed; so is the accent's text on the accent.
 	lum := func(c color.NRGBA) int { return int(c.R) + int(c.G) + int(c.B) }
-	if lum(light.Text) >= lum(light.Chrome) || lum(dark.Text) <= lum(dark.Chrome) {
-		t.Error("text does not contrast with the chrome")
+	if lum(light.Text) >= lum(light.Sheet) || lum(dark.Text) <= lum(dark.Sheet) {
+		t.Error("text does not contrast with the cards")
+	}
+	if lum(light.OnAccent) <= lum(light.Accent) || lum(dark.OnAccent) >= lum(dark.Accent) {
+		t.Error("text on the accent does not contrast with it")
+	}
+	// The glow is brighter than the canvas in the light palette, and in the
+	// dark one.
+	if lum(light.Glow) <= lum(light.Canvas) || lum(dark.Glow) <= lum(dark.Canvas) {
+		t.Error("the backdrop does not glow")
 	}
 }
 

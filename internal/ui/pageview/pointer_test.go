@@ -268,3 +268,13 @@ func TestDraggingABarThatDisappearsOrHasNoRoom(t *testing.T) {
 		t.Errorf("scrolled to %d with no room for the thumb to move", short.lay.Scroll().Y)
 	}
 }
+
+func TestTheVerticalBarCanBeLeftOut(t *testing.T) {
+	v, _ := newView(t, openDoc(t, 10), image.Pt(124, 300), Options{NoVerticalBar: true})
+	if _, ok := v.bar(vertical); ok {
+		t.Error("a vertical bar with NoVerticalBar set")
+	}
+	if v.barAt(image.Pt(120, 100)) != noAxis {
+		t.Error("the right edge takes clicks as a bar")
+	}
+}

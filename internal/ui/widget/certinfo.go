@@ -20,24 +20,33 @@ import (
 	"viewrab/internal/ui/theme"
 )
 
-// Certificate dialog geometry, in pixels.
+// Certificate popover geometry, in pixels.
 const (
-	certWidth  = 560 // the card, at most
+	certWidth  = 420 // the card, at most
 	certNarrow = 280 // the card, at least
 	certPad    = 20
-	certLabel  = 116 // the column of a detail's label
-	certMark   = 22  // the status mark beside the headline
-	certGap    = 14  // above a section's heading
+	certLabel  = 96             // the column of a detail's label
+	certGap    = 18             // above a section's heading
+	certBeside = 14             // between the card and what it is anchored to
+	certTop    = BarHeight + 12 // the least room above the card, clear of the bar
+	certMargin = 16             // the least room around it otherwise
+	certDot    = 8              // the status dot of the headline
 )
 
-// CertDialog is the dialog that shows one signature: its status, who signed
+// CertDialog is the popover that shows one signature: its status, who signed
 // and when, the checks the status rests on, and the certificates of its
-// chain, each of which opens to show its fields. While it is open it is drawn
-// over everything else, on a dimmed window, and takes every pointer and key
-// event. Its coordinates are the window's.
+// chain, each of which opens to show its fields. It opens beside its anchor,
+// such as the signature's field, and while it is open it is drawn over
+// everything else and takes every pointer and key event. Its coordinates are
+// the window's.
 type CertDialog struct {
-	Palette           theme.Palette
-	Face, Small, Bold *text.Face
+	Palette theme.Palette
+	// Face sets the body text, and Faces the rest.
+	Face  *text.Face
+	Faces Faces
+	// Anchor is what the card opens beside, or empty for the middle of the
+	// window.
+	Anchor image.Rectangle
 	// Open is set while the dialog shows.
 	Open bool
 	// Signature is the signature shown.
@@ -52,15 +61,15 @@ type CertDialog struct {
 	swallow      bool // the release of the press that closed the dialog is still to come
 }
 
-// NewCertDialog returns a closed dialog drawing its text with face, small and
-// bold.
-func NewCertDialog(palette theme.Palette, face, small, bold *text.Face) *CertDialog {
-	return &CertDialog{Palette: palette, Face: face, Small: small, Bold: bold, cert: -1}
+// NewCertDialog returns a closed dialog drawing its text with faces.
+func NewCertDialog(palette theme.Palette, faces Faces) *CertDialog {
+	return &CertDialog{Palette: palette, Face: faces.Text, Faces: faces, cert: -1}
 }
 
-// Show opens the dialog on s, with the signer's certificate open.
-func (d *CertDialog) Show(s gopdfrab.Signature) {
-	d.Open, d.Signature, d.cert, d.scroll = true, s, 0, 0
+// Show opens the dialog on s beside anchor, or in the middle of the window
+// if anchor is empty, with the chain's certificates closed.
+func (d *CertDialog) Show(s gopdfrab.Signature, anchor image.Rectangle) {
+	d.Open, d.Signature, d.Anchor, d.cert, d.scroll = true, s, anchor, -1, 0
 	d.hover, d.press = target{}, target{}
 }
 
@@ -72,43 +81,80 @@ func (d *CertDialog) Close() { d.Open, d.hover, d.press = false, target{}, targe
 func (d *CertDialog) OverLink() bool { return d.Open && d.hover.kind == toCert }
 
 // card returns where the card goes in window, and the height of its content.
+// Beside its anchor, it goes right of it if there is room and left of it if
+// not, its top level with the anchor's, as far as the window allows; with no
+// room either side, below it or above it; with no room there either, or no
+// anchor, it goes in the middle.
 func (d *CertDialog) card(window image.Rectangle) (card image.Rectangle, items []item, h int) {
-	w := max(min(certWidth, window.Dx()-2*aboutMargin), certNarrow)
+	w := max(min(certWidth, window.Dx()-2*certMargin), certNarrow)
 	items, h = d.layout(w)
-	ch := min(h, max(window.Dy()-2*aboutMargin, 120))
+	top := window.Min.Y + certTop
+	if window.Dy() < 2*certTop+120 {
+		top = window.Min.Y + certMargin
+	}
+	ch := min(h, max(window.Max.Y-certMargin-top, 120))
 	x := window.Min.X + max((window.Dx()-w)/2, 0)
-	y := window.Min.Y + max((window.Dy()-ch)/2, 0)
+	y := top + max((window.Max.Y-certMargin-top-ch)/2, 0)
+	if a := d.Anchor; !a.Empty() {
+		switch {
+		case a.Max.X+certBeside+w <= window.Max.X-certMargin:
+			x = a.Max.X + certBeside
+		case a.Min.X-certBeside-w >= window.Min.X+certMargin:
+			x = a.Min.X - certBeside - w
+		default:
+			// No room beside it: below it, or above it, centred on it and
+			// kept in the window.
+			x = max(window.Min.X+certMargin, min((a.Min.X+a.Max.X-w)/2, window.Max.X-certMargin-w))
+			switch {
+			case a.Max.Y+certBeside+ch <= window.Max.Y-certMargin:
+				y = a.Max.Y + certBeside
+			case a.Min.Y-certBeside-ch >= top:
+				y = a.Min.Y - certBeside - ch
+			default:
+				x = window.Min.X + max((window.Dx()-w)/2, 0)
+			}
+			return image.Rect(x, y, x+w, y+ch), items, h
+		}
+		y = max(top, min(a.Min.Y, window.Max.Y-certMargin-ch))
+	}
 	return image.Rect(x, y, x+w, y+ch), items, h
 }
 
 // certCloseRect returns where the close button is on card.
 func certCloseRect(card image.Rectangle) image.Rectangle {
-	return image.Rect(card.Max.X-8-aboutClose, card.Min.Y+8, card.Max.X-8, card.Min.Y+8+aboutClose)
+	return image.Rect(card.Max.X-14-panelClose, card.Min.Y+14, card.Max.X-14, card.Min.Y+14+panelClose)
 }
 
 // layout lays the content out on a card of width w and returns its items, in
 // the card's coordinates scrolled to its top, and the content's height.
 func (d *CertDialog) layout(w int) ([]item, int) {
 	pal, s := d.Palette, d.Signature
-	b := &builder{face: d.Face, pal: pal, x0: certPad, x1: w - certPad, y: certPad}
+	f := d.Faces
+	b := &builder{face: d.Face, faces: f, pal: pal, x0: certPad, x1: w - certPad, y: certPad}
 	col := StatusColor(pal, s.Status)
 
-	// The headline: the status, beside its mark, in its colour and bold.
-	bh := d.Bold.Height()
-	b.mark(statusIcon(s.Status), col, certMark, bh)
-	hx := b.x0 + certMark + 10
-	b.add(item{r: image.Rect(hx, b.y, hx+d.Bold.Width(StatusLabel(s)), b.y+bh), text: StatusLabel(s), col: col, style: styleBold})
-	b.y += bh + 6
-	b.text(hx, b.y, d.Face.Fit(SignerName(s), b.x1-hx), pal.Text)
-	b.y += b.lineHeight()
-	if c := s.Signer; c != nil && len(c.Subject.Organization) > 0 && c.Subject.Organization[0] != SignerName(s) {
-		b.text(hx, b.y, d.Face.Fit(c.Subject.Organization[0], b.x1-hx), pal.Muted)
-		b.y += b.lineHeight()
+	// The headline: the status after its dot, in its colour; the signer,
+	// large, and their organisation; and what the status means.
+	sh := f.Small.Height()
+	dy := b.y + (sh-certDot)/2
+	b.add(item{r: image.Rect(b.x0, dy, b.x0+certDot, dy+certDot), style: styleDot, col: col})
+	b.textIn(f.Bold, b.x0+certDot+8, b.y+(sh-f.Bold.Height())/2, StatusLabel(s), col)
+	b.y += sh + 8
+	title := f.Title
+	b.textIn(title, b.x0, b.y, title.Fit(SignerName(s), b.x1-b.x0-panelClose), pal.Text)
+	b.y += title.Height() + 2
+	if c := s.Signer; c != nil && len(c.Subject.Organization) > 0 && c.Subject.Organization[0] != "" && c.Subject.Organization[0] != SignerName(s) {
+		b.textIn(f.Small, b.x0, b.y, f.Small.Fit(c.Subject.Organization[0], b.x1-b.x0), pal.Muted)
+		b.y += sh + 2
 	}
-	b.y += 4
-	for _, line := range wrap(d.Face, statusSentence(s), b.x1-hx) {
-		b.text(hx, b.y, line, pal.Muted)
-		b.y += b.lineHeight()
+	b.y += 6
+	b.paragraphIn(f.Small, statusSentence(s), pal.Muted, b.x0, 2)
+
+	if len(s.Checks) > 0 {
+		b.heading("Checks")
+		for _, c := range s.Checks {
+			b.check(c)
+		}
 	}
 
 	b.heading("Signature")
@@ -128,23 +174,14 @@ func (d *CertDialog) layout(w int) ([]item, int) {
 	}
 	b.detail("Format", s.SubFilter)
 
-	if len(s.Checks) > 0 {
-		b.heading("Checks")
-		for _, c := range s.Checks {
-			b.check(c)
-		}
-	}
-
 	chain := s.Chain
 	if len(chain) == 0 && s.Signer != nil {
 		chain = []*x509.Certificate{s.Signer}
 	}
 	if len(chain) > 0 {
-		b.heading("Certificates")
-		b.rule()
+		b.heading("Certificate chain")
 		for i, c := range chain {
 			d.certRow(b, i, c, len(chain))
-			b.rule()
 		}
 	}
 	return b.items, b.y + certPad
@@ -153,8 +190,8 @@ func (d *CertDialog) layout(w int) ([]item, int) {
 // heading adds a section's heading.
 func (b *builder) heading(s string) {
 	b.y += certGap
-	b.text(b.x0, b.y, s, b.pal.Text)
-	b.y += b.lineHeight() + 4
+	b.textIn(b.faces.Small, b.x0, b.y, strings.ToUpper(s), b.pal.Faint)
+	b.y += b.faces.Small.Height() + 8
 }
 
 // detail adds a labelled value, wrapped beside its label, unless the value
@@ -163,12 +200,13 @@ func (b *builder) detail(label, value string) {
 	if value == "" {
 		return
 	}
-	b.text(b.x0, b.y, label, b.pal.Muted)
-	for _, line := range wrap(b.face, value, b.x1-b.x0-certLabel) {
-		b.text(b.x0+certLabel, b.y, line, b.pal.Text)
-		b.y += b.lineHeight()
+	f := b.faces.Small
+	b.textIn(f, b.x0, b.y, label, b.pal.Muted)
+	for _, line := range wrap(f, value, b.x1-b.x0-certLabel) {
+		b.textIn(f, b.x0+certLabel, b.y, line, b.pal.Text)
+		b.y += f.Height() + 3
 	}
-	b.y += 2
+	b.y += 3
 }
 
 // check adds one of the checks: its result's mark, its name and its detail.
@@ -180,15 +218,21 @@ func (b *builder) check(c gopdfrab.SignatureCheck) {
 	case gopdfrab.SignatureSkipped:
 		mark, col = icon.Minus, b.pal.Muted
 	}
-	b.mark(mark, col, panelMark, b.face.Height())
-	x := b.x0 + panelMark + 8
-	b.text(x, b.y, c.Name, b.pal.Text)
-	b.y += b.lineHeight()
-	for _, line := range wrap(b.face, c.Detail, b.x1-x) {
-		b.text(x, b.y, line, b.pal.Muted)
+	const m = 14
+	b.mark(mark, col, m, b.face.Height())
+	x := b.x0 + m + 10
+	for _, line := range wrap(b.face, c.Name, b.x1-x) {
+		b.text(x, b.y, line, b.pal.Text)
 		b.y += b.lineHeight()
 	}
-	b.y += 4
+	for _, line := range wrap(b.faces.Small, c.Detail, b.x1-x) {
+		if line == "" {
+			continue
+		}
+		b.textIn(b.faces.Small, x, b.y, line, b.pal.Muted)
+		b.y += b.faces.Small.Height() + 2
+	}
+	b.y += 6
 }
 
 // certRow adds certificate i of a chain of n: a row naming it and its role,
@@ -197,23 +241,37 @@ func (d *CertDialog) certRow(b *builder, i int, c *x509.Certificate, n int) {
 	pal, f := d.Palette, d.Face
 	top := b.y
 	row := len(b.items)
-	b.add(item{style: styleRow, target: target{kind: toCert, n: i}})
-	b.y += issuePad
+	b.add(item{style: styleCard, target: target{kind: toCert, n: i}, on: d.cert == i})
+	b.y += 10
 	chevron := icon.Next
 	if d.cert == i {
 		chevron = icon.Down
 	}
+	// The chain reads down from the signer to the root, each step towards
+	// the root indented a little further.
+	in := min(i, 3) * 12
+	x0, x1 := b.x0+12+in, b.x1-12
 	cy := b.y + (f.Height()-chevronSize)/2
-	b.add(item{r: image.Rect(b.x0, cy, b.x0+chevronSize, cy+chevronSize), style: styleIcon, icon: chevron, col: pal.Faint})
-	x := b.x0 + chevronSize + 8
+	b.add(item{r: image.Rect(x0, cy, x0+chevronSize, cy+chevronSize), style: styleIcon, icon: chevron, col: pal.Faint})
+	x := x0 + chevronSize + 8
 	role := certRole(i, n, c)
-	b.text(x, b.y, f.Fit(certName(c), b.x1-x-f.Width(role)-12), pal.Text)
-	b.text(b.x1-f.Width(role), b.y, role, pal.Muted)
-	b.y += f.Height() + issuePad
-	b.items[row].r = image.Rect(b.x0-6, top, b.x1+6, b.y)
+	sw := d.Faces.Small.Width(role)
+	b.text(x, b.y, f.Fit(certName(c), x1-x-sw-12), pal.Text)
+	b.textIn(d.Faces.Small, x1-sw, b.y+(f.Height()-d.Faces.Small.Height())/2, role, pal.Faint)
+	b.y += f.Height() + 10
 	if d.cert != i {
+		b.items[row].r = image.Rect(b.x0, top, b.x1, b.y)
+		b.y += cardGap
 		return
 	}
+	save0, save1 := b.x0, b.x1
+	b.x0, b.x1 = x0, x1
+	defer func() {
+		b.x0, b.x1 = save0, save1
+		b.y += 6
+		b.items[row].r = image.Rect(b.x0, top, b.x1, b.y)
+		b.y += cardGap
+	}()
 	now := d.Now
 	if now.IsZero() {
 		now = time.Now()
@@ -342,29 +400,24 @@ func (d *CertDialog) Draw(c *paint.Canvas, window image.Rectangle) {
 	pal := d.Palette
 	card, items, h := d.card(window)
 	d.scroll = min(d.scroll, maxScroll(h, card.Dy()))
-	c.Fill(window, aboutScrim)
-	c.Shadow(card, aboutRadius, 2, menuShadow)
-	c.FillRound(card, aboutRadius, pal.Raised)
-	c.StrokeRound(card, aboutRadius, 1, pal.Border)
-	c.PushClip(card.Inset(1))
+	if d.Anchor.Empty() {
+		c.Fill(window, aboutScrim)
+	}
+	Sheet(c, card, CardRadius, pal)
+	c.PushClip(card.Inset(CardRadius / 3))
 	off := card.Min.Sub(image.Pt(0, d.scroll))
 	for _, it := range items {
-		r := it.r.Add(off)
-		if it.style == styleBold {
-			d.Bold.Draw(c, r.Min.X, r.Min.Y, it.text, it.col)
-			continue
-		}
-		drawItem(c, pal, d.Face, it, r, d.hover, d.press)
+		drawItem(c, pal, d.Face, it, it.r.Add(off), d.hover, d.press)
 	}
 	c.PopClip()
 	// The close button stays put while the content scrolls.
 	cr := certCloseRect(card)
 	fg := pal.Muted
 	if d.hover.kind == toClose {
-		c.FillRound(cr, theme.Radius, pal.Hover)
+		c.FillRound(cr, cr.Dy()/2, pal.Hover)
 		fg = pal.Text
 	}
-	icon.Draw(c, cr.Inset((aboutClose-toolIcon)/2), icon.Close, fg, 1.6)
+	icon.Draw(c, cr.Inset((panelClose-toolIcon)/2), icon.Close, fg, 1.6)
 }
 
 // hit returns the target at p, in window coordinates.

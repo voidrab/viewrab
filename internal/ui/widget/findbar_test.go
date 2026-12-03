@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image"
+	"image/color"
 	"testing"
 
 	"viewrab/internal/ui/paint"
@@ -104,30 +105,35 @@ func TestFindBarPaste(t *testing.T) {
 	}
 }
 
-// findRect is where the tests put the field.
-var findRect = image.Rect(300, 5, 300+FindWidth, 31)
+// findRect is where the tests put the field: in the dock, as tall as a dock
+// button.
+var findRect = image.Rect(300, 8, 300+FindWidth, 8+dockButton)
 
 func TestFindBarGeometry(t *testing.T) {
 	b := newFind(t)
 	r := findRect
-	// Closed, or open with no query, the field has no buttons and the text
-	// takes the room right of the icon.
-	if ta := b.textArea(r); ta.Min.X <= r.Min.X+findIcon || ta.Max.X != r.Max.X-findPad {
+	// With no query, only the close button sits at the right end, and the
+	// text takes the room left of it.
+	cl := b.button(r, partClose)
+	if cl.Max.X != r.Max.X || b.partAt(r, image.Pt(mid(cl))) != partClose {
+		t.Errorf("close at %v in %v", cl, r)
+	}
+	if ta := b.textArea(r); ta.Min.X != r.Min.X+findPad || ta.Max.X > cl.Min.X {
 		t.Errorf("text area %v in %v", ta, r)
 	}
-	if b.partAt(r, image.Pt(r.Max.X-5, r.Min.Y+13)) != partText {
-		t.Error("a closed field has buttons")
+	if b.partAt(r, image.Pt(mid(b.button(r, partNext)))) != partText {
+		t.Error("the step buttons show with nothing found")
 	}
-	// During a search the buttons sit in a row at the right end, in order,
-	// with the count and then the text left of them.
+	// During a search that found something the step buttons join it, in
+	// order, with the count and then the text left of them.
 	b.Open = true
 	b.SetText("x")
 	b.Current, b.Total = 1, 3
 	prev, next := b.button(r, partPrev), b.button(r, partNext)
-	if !(prev.Max.X <= next.Min.X && next.Max.X <= r.Max.X) {
-		t.Errorf("buttons overlap or leave the field: %v %v in %v", prev, next, r)
+	if !(prev.Max.X <= next.Min.X && next.Max.X <= cl.Min.X) || b.NextRect(r) != next {
+		t.Errorf("buttons overlap or leave the field: %v %v %v in %v", prev, next, cl, r)
 	}
-	if ta := b.textArea(r); ta.Max.X > prev.Min.X-b.Face.Width("1 / 3") {
+	if ta := b.textArea(r); ta.Max.X > prev.Min.X-b.Face.Width("1 of 3") {
 		t.Errorf("text area %v runs into the count", ta)
 	}
 	// A field too narrow for its parts still has a text area.
@@ -149,7 +155,7 @@ func TestFindBarCountText(t *testing.T) {
 		{false, "x", 3, 12, false, ""},
 		{true, "x", 0, 0, true, "…"},
 		{true, "x", 0, 0, false, "No matches"},
-		{true, "x", 3, 12, true, "3 / 12"},
+		{true, "x", 3, 12, true, "3 of 12"},
 	} {
 		b.Open = tc.open
 		b.SetText(tc.text)
@@ -164,31 +170,23 @@ func TestFindBarDrawsPlaceholderTextCountAndCaret(t *testing.T) {
 	b := newFind(t)
 	c := paint.New(600, 40)
 	r := findRect
-	// Closed and empty: the icon and a faint placeholder, on the chrome.
-	c.Fill(c.Bounds(), palette.Chrome)
+	// Empty: a faint placeholder, on the dock's glass, which the field leaves
+	// as it is.
+	glass := func() { c.Fill(c.Bounds(), color.NRGBA{}); c.Fill(c.Bounds(), palette.Glass) }
+	glass()
+	b.Open = true
 	b.Draw(c, r)
 	if ink := inkIn(c, b.textArea(r), palette.Faint); ink.Empty() {
 		t.Error("the placeholder was not drawn")
 	}
-	if got := c.Img.RGBAAt(r.Min.X+2, r.Min.Y+13); got != nrgba(palette.Chrome) {
-		t.Error("a closed field has a background")
+	if got := c.Img.RGBAAt(r.Min.X+2, r.Min.Y+3); got != blendOver(palette.Glass) {
+		t.Errorf("the field painted a background: %v", got)
 	}
-	// Hovered, it is washed.
-	b.hover = partText
-	b.Draw(c, r)
-	if got := c.Img.RGBAAt(r.Min.X+2, r.Min.Y+13); got == nrgba(palette.Chrome) {
-		t.Error("a hovered field was not highlighted")
-	}
-	b.hover = partNone
 
-	b.Open = true
 	b.SetText("needle")
 	b.Current, b.Total = 2, 9
-	c.Fill(c.Bounds(), palette.Chrome)
+	glass()
 	b.Draw(c, r)
-	if got := c.Img.RGBAAt(r.Min.X+findPad+findIcon+2, r.Min.Y+4); got != nrgba(palette.Raised) {
-		t.Errorf("an open field is %v, want the raised colour", got)
-	}
 	ta := b.textArea(r)
 	if ink := inkIn(c, ta, palette.Text); ink.Empty() {
 		t.Error("the query was not drawn")
@@ -196,8 +194,11 @@ func TestFindBarDrawsPlaceholderTextCountAndCaret(t *testing.T) {
 	if ink := inkIn(c, ta, palette.Accent); ink.Empty() || ink.Dx() != 1 {
 		t.Errorf("the caret is %v, want a one-pixel line", ink)
 	}
-	if ink := inkIn(c, image.Rect(ta.Max.X, r.Min.Y, r.Max.X, r.Max.Y), palette.Muted); ink.Empty() {
-		t.Error("the count and buttons were not drawn")
+	if ink := inkIn(c, image.Rect(ta.Max.X, r.Min.Y, b.countRight(r), r.Max.Y), palette.Accent); ink.Empty() {
+		t.Error("the count was not drawn in the accent colour")
+	}
+	if ink := inkIn(c, b.button(r, partNext), palette.Muted); ink.Empty() {
+		t.Error("the buttons were not drawn")
 	}
 	// "No matches" is drawn in the bad colour.
 	b.Total = 0
@@ -207,7 +208,7 @@ func TestFindBarDrawsPlaceholderTextCountAndCaret(t *testing.T) {
 	}
 	// A query longer than the field scrolls so that the caret stays in it.
 	b.SetText("a very long query that cannot possibly fit in the field of the bar")
-	c.Fill(c.Bounds(), palette.Chrome)
+	glass()
 	b.Draw(c, r)
 	ta = b.textArea(r)
 	if ink := inkIn(c, ta, palette.Accent); ink.Empty() || !ink.In(ta) {
@@ -216,7 +217,7 @@ func TestFindBarDrawsPlaceholderTextCountAndCaret(t *testing.T) {
 	// A hovered button is drawn in the hover colour, its arrow in the text one.
 	b.Total = 9
 	b.hover = partNext
-	c.Fill(c.Bounds(), palette.Chrome)
+	glass()
 	b.Draw(c, r)
 	if ink := inkIn(c, b.button(r, partNext), palette.Text); ink.Empty() {
 		t.Error("a hovered button was not highlighted")
@@ -253,7 +254,7 @@ func TestFindBarPointer(t *testing.T) {
 		b.HandlePointer(ev(platform.Press, platform.Left, x, y), r)
 		return b.HandlePointer(ev(platform.Release, platform.Left, x, y), r)
 	}
-	for part, want := range map[findPart]FindAction{partPrev: FindPrev, partNext: FindNext} {
+	for part, want := range map[findPart]FindAction{partPrev: FindPrev, partNext: FindNext, partClose: FindClose} {
 		if act, over := click(part); act != want || !over {
 			t.Errorf("clicking part %v = %v, %v, want %v", part, act, over, want)
 		}

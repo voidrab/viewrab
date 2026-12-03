@@ -154,6 +154,10 @@ var (
 	Check    = Icon{line(5, 12.5, 10, 17.5, 19, 7.5)}
 	// Sign is a pen over a line: the document's signatures.
 	Sign = Icon{shape(16.5, 3.5, 20.5, 7.5, 8, 20, 4, 20, 4, 16), line(14, 6, 18, 10), line(12, 20, 21, 20)}
+	// Fit is four corner brackets: fit the page to the window.
+	Fit = Icon{line(4, 9, 4, 4, 9, 4), line(15, 4, 20, 4, 20, 9), line(4, 15, 4, 20, 9, 20), line(15, 20, 20, 20, 20, 15)}
+	// More is three dots in a row: a menu of more commands.
+	More = Icon{circle(5.5, 12, 0.6), circle(12, 12, 0.6), circle(18.5, 12, 0.6)}
 	// Alert is an exclamation mark: a signature that verifies with a
 	// warning.
 	Alert = Icon{line(12, 4.5, 12, 14.5), line(12, 19, 12, 19.5)}

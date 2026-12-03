@@ -68,7 +68,7 @@ func TestFieldDrawAndCaretAt(t *testing.T) {
 	face := newFind(t).Face
 	r := image.Rect(10, 0, 110, 20)
 	c := paint.New(120, 20)
-	c.Fill(c.Bounds(), palette.Raised)
+	c.Fill(c.Bounds(), palette.Sheet)
 	f := Field{Right: true}
 	f.SetText("42")
 	f.SelectAll()
@@ -77,7 +77,7 @@ func TestFieldDrawAndCaretAt(t *testing.T) {
 	if ink.Empty() || ink.Max.X < r.Max.X-4 {
 		t.Errorf("right-aligned text drawn at %v in %v", ink, r)
 	}
-	if got := c.Img.RGBAAt(r.Max.X-face.Width("42")+1, 1+face.Height()/2); got == nrgba(palette.Raised) {
+	if got := c.Img.RGBAAt(r.Max.X-face.Width("42")+1, 1+face.Height()/2); got == nrgba(palette.Sheet) {
 		t.Error("the selection was not drawn")
 	}
 	if caret := inkIn(c, r, palette.Accent); caret.Empty() {
@@ -92,7 +92,7 @@ func TestFieldDrawAndCaretAt(t *testing.T) {
 		t.Errorf("caret at the far right = %d", f.Cursor)
 	}
 	// Without the caret, none is drawn.
-	c.Fill(c.Bounds(), palette.Raised)
+	c.Fill(c.Bounds(), palette.Sheet)
 	f.Draw(c, r, face, palette, palette.Text, false)
 	if caret := inkIn(c, r, palette.Accent); !caret.Empty() {
 		t.Error("a caret was drawn")

@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"net"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -40,6 +41,9 @@ type fakeWM struct {
 	bufSize    map[uint32][3]int32
 	attached   uint32
 	destroyed  []string
+	// damage is the damage_buffer requests since the last commit, and
+	// committed those of the last commit.
+	damage, committed []image.Rectangle
 
 	// decoration is the object made by get_toplevel_decoration, and
 	// decorationMode the mode the client last asked for.
@@ -228,7 +232,11 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 		case surfaceSetBufferScale:
 			f.bufferScale = d.Int()
 			f.log <- "set_buffer_scale"
+		case surfaceDamageBuffer:
+			x, y, w, h := d.Int(), d.Int(), d.Int(), d.Int()
+			f.damage = append(f.damage, image.Rect(int(x), int(y), int(x+w), int(y+h)))
 		case surfaceCommit:
+			f.committed, f.damage = f.damage, nil
 			f.log <- "commit"
 		case surfaceDestroy:
 			f.destroyed = append(f.destroyed, "surface")
@@ -607,4 +615,61 @@ func TestShutdownIsIdempotent(t *testing.T) {
 type activation struct {
 	token   string
 	surface uint32
+}
+
+// TestPresentReportsWhatChanged verifies that a frame reports to the
+// compositor only what changed since the frame shown before it: all of a new
+// buffer, and of a reused one what changed since the frame it held.
+func TestPresentReportsWhatChanged(t *testing.T) {
+	_, f, srv, win := openWindow(t, 8, 8)
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	present := func() (uint32, []image.Rectangle) {
+		t.Helper()
+		win.Present(img)
+		f.wait("commit")
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.attached, f.committed
+	}
+	whole := []image.Rectangle{image.Rect(0, 0, 8, 8)}
+	// Frame 1, in a new buffer A: all of it.
+	a, got := present()
+	if !slices.Equal(got, whole) {
+		t.Errorf("frame 1 damaged %v, want %v", got, whole)
+	}
+	// Frame 2 changes a pixel; A is held, so it goes in a new buffer B: all.
+	img.SetRGBA(1, 1, color.RGBA{255, 0, 0, 255})
+	b, got := present()
+	if b == a || !slices.Equal(got, whole) {
+		t.Errorf("frame 2 in %d damaged %v, want all of a new buffer", b, got)
+	}
+	srv.send(a, bufferRelease, nil)
+	time.Sleep(50 * time.Millisecond)
+	// Frame 3 changes another pixel and reuses A, which holds frame 1: it
+	// reports only the new pixel, which is all the compositor lacks, but
+	// brings A up to date with frame 2's too.
+	img.SetRGBA(5, 6, color.RGBA{0, 255, 0, 255})
+	again, got := present()
+	if want := []image.Rectangle{image.Rect(5, 6, 6, 7)}; again != a || !slices.Equal(got, want) {
+		t.Errorf("frame 3 in %d damaged %v, want %v in %d", again, got, want, a)
+	}
+	f.mu.Lock()
+	mem := f.bufMem[a]
+	if p := mem[1*32+1*4:][:4]; p[2] != 255 || p[3] != 255 {
+		t.Errorf("buffer A lacks frame 2's pixel: %v", p)
+	}
+	if p := mem[6*32+5*4:][:4]; p[1] != 255 {
+		t.Errorf("buffer A lacks frame 3's pixel: %v", p)
+	}
+	f.mu.Unlock()
+	srv.send(b, bufferRelease, nil)
+	time.Sleep(50 * time.Millisecond)
+	// Frame 4 changes nothing, in B: nothing to report.
+	win.Present(img)
+	f.wait("commit")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.committed) != 0 {
+		t.Errorf("an unchanged frame damaged %v", f.committed)
+	}
 }

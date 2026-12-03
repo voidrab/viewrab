@@ -134,9 +134,7 @@ func TestTheZoomDropDownOffersThePresets(t *testing.T) {
 		t.Fatalf("menu open %v, items %v, checked %d", m.Open, m.Items, m.Checked)
 	}
 	// Clicking an item applies it.
-	r := m.Rect()
-	row := func(i int) (int, int) { return r.Min.X + 20, r.Min.Y + 4 + i*26 + 13 }
-	x, y := row(4) // 100%
+	x, y := mid(m.ItemRect(4)) // 100%
 	f.click(x, y)
 	if m.Open || view.ZoomLabel() != "100%" {
 		t.Errorf("after choosing 100%%: open %v, zoom %q", m.Open, view.ZoomLabel())
@@ -161,30 +159,25 @@ func TestTheZoomDropDownOffersThePresets(t *testing.T) {
 	f.a.choose(5) // not an item
 }
 
-func TestTheProfileDropDownChoosesTheProfile(t *testing.T) {
+func TestTheProfileChipsChooseTheProfile(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 1))
 	f.a.setSide(sidePDFA)
-	f.panelClick(widget.PanelAction{Kind: widget.PanelProfiles})
-	m := f.a.menu
-	if !m.Open || len(m.Items) != len(f.a.profiles) || m.Checked != 0 {
-		t.Fatalf("menu open %v, items %v, checked %d", m.Open, m.Items, m.Checked)
-	}
-	// It drops from the drop-down, and the zoom drop-down is not shown as open.
-	pr := f.a.panelRect()
-	drop := f.a.panel.ItemRect(widget.PanelAction{Kind: widget.PanelProfiles}, pr.Dx()).Add(pr.Min)
-	if r := m.Rect(); r.Min.Y < drop.Max.Y || r.Max.X > winW {
-		t.Errorf("menu at %v below the drop-down at %v", r, drop)
-	}
 	f.a.Handle(platform.FrameEvent{})
-	if f.a.toolbar.On[widget.ButtonZoomMode] {
-		t.Error("the zoom drop-down looks open")
+	if f.a.panel.Profile != 0 {
+		t.Fatalf("profile %d at first", f.a.panel.Profile)
 	}
-	f.special(platform.KeyDown, 0)
-	f.special(platform.KeyEnter, 0)
+	f.panelClick(widget.PanelAction{Kind: widget.PanelProfile, Profile: 1})
+	if f.a.panel.Profile != 1 || f.a.menu.Open {
+		t.Errorf("profile %d, menu open %v", f.a.panel.Profile, f.a.menu.Open)
+	}
+	// While a check runs, the profile stays.
+	f.a.job = &job{doc: f.a.current(), cancel: func() {}}
+	f.a.panelAction(widget.PanelAction{Kind: widget.PanelProfile, Profile: 0})
 	if f.a.panel.Profile != 1 {
-		t.Errorf("profile %d, want 1", f.a.panel.Profile)
+		t.Errorf("profile %d changed during a check", f.a.panel.Profile)
 	}
+	f.a.job = nil
 }
 
 func TestTheThemeSwitch(t *testing.T) {
@@ -196,7 +189,7 @@ func TestTheThemeSwitch(t *testing.T) {
 	// passes the choice to SaveTheme.
 	f.clickButton(widget.ButtonTheme)
 	dark := theme.Dark()
-	if !f.a.opts.Palette.Dark || f.a.toolbar.Palette != dark || f.a.status.Palette != dark ||
+	if !f.a.opts.Palette.Dark || f.a.toolbar.Palette != dark || f.a.toast.Palette != dark ||
 		f.a.findBar.Palette != dark || f.a.panel.Palette != dark || f.a.menu.Palette != dark {
 		t.Error("the switch did not make every part dark")
 	}
@@ -206,8 +199,8 @@ func TestTheThemeSwitch(t *testing.T) {
 	f.a.Handle(platform.FrameEvent{})
 	img := f.win.Presented()[len(f.win.Presented())-1]
 	c := f.content()
-	if got := img.RGBAAt(c.Min.X+2, c.Min.Y+2); got != nrgbaOf(dark.Canvas) {
-		t.Errorf("backdrop %v, want the dark canvas", got)
+	if got := img.RGBAAt(c.Min.X+2, c.Min.Y+2); !isDark(got) {
+		t.Errorf("backdrop %v, want the dark one", got)
 	}
 	// Without SaveTheme, switching back still works.
 	f.a.opts.SaveTheme = nil
@@ -262,7 +255,7 @@ func TestRunFollowsTheDesktopTheme(t *testing.T) {
 		if len(shots) == 0 {
 			return false
 		}
-		return shots[len(shots)-1].RGBAAt(5, winH/2) == nrgbaOf(theme.Dark().Canvas)
+		return isDark(shots[len(shots)-1].RGBAAt(5, winH/2))
 	})
 	fw.Send(platform.CloseEvent{})
 	if err := <-done; err != nil {
@@ -290,3 +283,8 @@ func TestRunIgnoresAClosedThemeChannel(t *testing.T) {
 
 // nrgbaOf returns the opaque colour c as the canvas stores it.
 func nrgbaOf(c color.NRGBA) color.RGBA { return color.RGBA{c.R, c.G, c.B, 255} }
+
+// isDark reports whether c is a colour of the dark backdrop, and isLight
+// whether it is one of the light one: the backdrop's glow shades both.
+func isDark(c color.RGBA) bool  { return int(c.R)+int(c.G)+int(c.B) < 3*48 }
+func isLight(c color.RGBA) bool { return int(c.R)+int(c.G)+int(c.B) > 3*200 }

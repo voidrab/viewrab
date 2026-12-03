@@ -3,32 +3,28 @@ package widget
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"viewrab/internal/pdfa"
-	"viewrab/internal/ui/icon"
 	"viewrab/internal/ui/paint"
 	"viewrab/internal/ui/platform"
 	"viewrab/internal/ui/text"
 	"viewrab/internal/ui/theme"
 )
 
-// PanelWidth is the width of the PDF/A panel in a window wide enough for it.
-const PanelWidth = 340
-
 // Panel geometry, in pixels.
 const (
-	panelPad     = 14
-	panelTop     = 10
-	panelControl = 26 // the height of buttons and the profile drop-down
-	panelClose   = 24
-	panelMark    = 16 // the verdict's tick or cross
-	panelIndent  = 16 // of an issue's pages and messages
-	panelLead    = 2  // between the lines of a paragraph
-	issuePad     = 6  // above and below an issue's summary
-	chevronSize  = 12
+	panelPad    = 20
+	panelTop    = 20
+	panelClose  = 30
+	panelMark   = 16 // the verdict's tick or cross
+	panelIndent = 16 // of a paragraph set off from the one above
+	panelLead   = 3  // between the lines of a paragraph
+	chevronSize = 12
 	// MaxPageLinks is how many pages an issue links to before the rest are
 	// only counted.
 	MaxPageLinks = 12
@@ -39,21 +35,22 @@ type PanelActionKind int
 
 // Panel actions.
 const (
-	PanelNone     PanelActionKind = iota
-	PanelClose                    // close the panel
-	PanelVerify                   // verify the document against the chosen profile
-	PanelConvert                  // convert it to the chosen profile
-	PanelCancel                   // stop the verification or conversion running
-	PanelPage                     // go to page Page, counting from 1
-	PanelOpen                     // open the file at Path
-	PanelProfiles                 // show the profiles to choose from
+	PanelNone    PanelActionKind = iota
+	PanelClose                   // close the panel
+	PanelVerify                  // verify the document against the chosen profile
+	PanelConvert                 // convert it to the chosen profile
+	PanelCancel                  // stop the verification or conversion running
+	PanelPage                    // go to page Page, counting from 1
+	PanelOpen                    // open the file at Path
+	PanelProfile                 // choose profile Profile
 )
 
 // PanelAction is the result of a pointer event handled by a Panel.
 type PanelAction struct {
-	Kind PanelActionKind
-	Page int
-	Path string
+	Kind    PanelActionKind
+	Page    int
+	Path    string
+	Profile int
 }
 
 // PanelResult is what the panel shows below its controls for one document:
@@ -72,15 +69,20 @@ type PanelResult struct {
 	Report     *pdfa.Report
 	Conversion *pdfa.ConvertReport
 
-	expanded map[int]bool // the issues opened to show their details
+	// active is the issue last clicked, counting from 1, or 0 for none, and
+	// cursor the place each issue has stepped to among its pages.
+	active int
+	cursor map[int]int
 }
 
-// Panel is the PDF/A panel at the right of the content: the document's name
-// and facts, a choice of profile, buttons to verify and convert, and the
-// result of the last run.
+// Panel is the PDF/A card: a choice of profile, buttons to verify and
+// convert, and the result of the last run, with the issues found. Clicking an
+// issue goes to the first page it is on, and each click after that to the
+// next.
 type Panel struct {
 	Palette theme.Palette
 	Face    *text.Face
+	Faces   Faces
 
 	// Name is the document's file name and Meta a line of facts about it.
 	Name, Meta string
@@ -98,225 +100,292 @@ type Panel struct {
 	hover, press target
 }
 
-// NewPanel returns a panel using palette and face, offering profiles.
-func NewPanel(palette theme.Palette, face *text.Face, profiles []string) *Panel {
-	return &Panel{Palette: palette, Face: face, Profiles: profiles}
+// NewPanel returns a panel using palette and faces, offering profiles.
+func NewPanel(palette theme.Palette, faces Faces, profiles []string) *Panel {
+	return &Panel{Palette: palette, Face: faces.Text, Faces: faces, Profiles: profiles}
 }
 
-// The labels of the panel's buttons, in lower case.
+// The labels of the panel's buttons.
 const (
-	verifyLabel  = "verify"
-	convertLabel = "convert…"
-	cancelLabel  = "cancel"
+	verifyLabel  = "Verify"
+	recheckLabel = "Check again"
+	convertLabel = "Convert…"
+	cancelLabel  = "Cancel"
 )
 
 // layout lays out the panel at width w and returns its items and the height
 // of its content.
 func (p *Panel) layout(w int) ([]item, int) {
 	pal := p.Palette
-	b := &builder{face: p.Face, pal: p.Palette, x0: panelPad, x1: w - panelPad, y: panelTop}
-	h := p.Face.Height()
-
-	b.text(b.x0, b.y+(panelClose-h)/2, "PDF/A", pal.Muted)
-	b.add(item{r: image.Rect(b.x1-panelClose+4, b.y, b.x1+4, b.y+panelClose), style: styleIcon, icon: icon.Close, col: pal.Muted, target: target{kind: toClose}})
-	b.y += panelClose + 6
-	if p.Name != "" {
-		b.text(b.x0, b.y, p.Face.Fit(p.Name, b.x1-b.x0), pal.Text)
-		b.y += b.lineHeight()
-	}
-	if p.Meta != "" {
-		b.paragraph(p.Meta, pal.Muted, 0)
-	}
-	b.y += 10
-
-	// The profile drop-down and the buttons share one row: the drop-down
-	// takes what the buttons leave.
+	b := &builder{face: p.Face, faces: p.Faces, pal: pal, x0: panelPad, x1: w - panelPad, y: panelTop}
 	res := p.Result
-	busy := res != nil && res.Busy != ""
-	right := b.buttonWidth(verifyLabel) + b.buttonWidth(convertLabel)
-	if busy {
-		right += b.buttonWidth(cancelLabel)
+	facts := p.Meta
+	if res != nil && res.Report != nil && res.Busy == "" {
+		facts = fmt.Sprintf("%s · checked in %d ms", res.Label, res.Report.Millis)
 	}
-	x := b.x0
-	if len(p.Profiles) > 0 {
-		r := image.Rect(x, b.y, max(b.x1-right, x+panelControl), b.y+panelControl)
-		label := p.Face.Fit(p.Profiles[min(max(p.Profile, 0), len(p.Profiles)-1)], r.Dx()-12-chevronSize-8)
-		b.add(item{r: r, style: styleSelect, text: label, target: target{kind: toProfile}, disabled: p.Running})
-		x = r.Max.X + 6
-	}
-	x = b.button(x, verifyLabel, stylePrimary, target{kind: toVerify}, p.Running)
-	x = b.button(x, convertLabel, styleButton, target{kind: toConvert}, p.Running)
-	if busy {
-		b.button(x, cancelLabel, styleButton, target{kind: toCancel}, false)
-	}
-	b.y += panelControl + 14
+	b.header("Archive readiness", facts)
+	b.profiles(p.Profiles, p.Profile, p.Running)
 
+	busy := res != nil && res.Busy != ""
 	switch {
 	case res == nil:
-	case res.Busy != "":
-		b.paragraph(res.Busy, pal.Muted, 0)
+		b.hero(pal.Faint, "", "Not checked yet", "Verify the document to see whether it conforms to the profile chosen.")
+	case busy:
+		b.hero(pal.Accent, "", "Checking…", res.Busy)
 	case res.Error != "":
-		b.verdict(false, res.Error)
+		b.hero(pal.Bad, "", "The check failed", res.Error)
 	case res.Conversion != nil:
 		b.conversion(res)
 	case res.Report != nil:
-		b.report(res)
+		b.reportHero(res)
+	}
+
+	// The actions: verify first, then convert once there is a result to
+	// act on; cancel while a run is going.
+	half := (b.x1 - b.x0 - 8) / 2
+	switch {
+	case busy:
+		b.pill(b.x0, b.x1, cancelLabel, false, target{kind: toCancel}, false)
+	case res == nil || res.Error != "":
+		b.pill(b.x0, b.x0+half, verifyLabel, true, target{kind: toVerify}, p.Running)
+		b.pill(b.x1-half, b.x1, convertLabel, false, target{kind: toConvert}, p.Running)
+	case res.Conversion != nil:
+		b.pill(b.x0, b.x0+half, "Open the copy", true, target{kind: toOpen, path: res.Conversion.Output}, false)
+		b.pill(b.x1-half, b.x1, recheckLabel, false, target{kind: toVerify}, p.Running)
+	case res.Report.Valid:
+		b.pill(b.x0, b.x1, recheckLabel, false, target{kind: toVerify}, p.Running)
+	default:
+		b.pill(b.x0, b.x0+half, "Convert to "+res.Label, true, target{kind: toConvert}, p.Running)
+		b.pill(b.x1-half, b.x1, recheckLabel, false, target{kind: toVerify}, p.Running)
+	}
+	b.y += pillHeight + 16
+
+	if res != nil && !busy {
+		switch {
+		case res.Conversion != nil:
+			b.notes(res.Conversion)
+			b.issues(res, res.Conversion.Report.Issues)
+		case res.Report != nil:
+			b.issues(res, res.Report.Issues)
+		}
 	}
 	return b.items, b.y + panelPad
 }
 
-// report adds the outcome of a verification.
-func (b *builder) report(res *PanelResult) {
+// profiles adds the profiles to choose from, flowed across the lines, with
+// chosen marked.
+func (b *builder) profiles(labels []string, chosen int, disabled bool) {
+	f := b.faces.Small
+	x := b.x0
+	for i, l := range labels {
+		w := f.Width(l) + 2*profilePad
+		if x > b.x0 && x+w > b.x1 {
+			x = b.x0
+			b.y += profileH + profileGapX
+		}
+		b.add(item{r: image.Rect(x, b.y, x+w, b.y+profileH), style: styleProfile, text: l, face: f,
+			target: target{kind: toProfile, n: i}, on: i == chosen, disabled: disabled && i != chosen})
+		x += w + profileGapX
+	}
+	b.y += profileH + 14
+}
+
+// hero adds the box that sums up a result, tinted col: a big figure, when
+// figure is not empty, beside a headline and a line below it.
+func (b *builder) hero(col color.NRGBA, figure, headline, line string) {
+	top := b.y
+	box := len(b.items)
+	b.add(item{style: styleHero, col: col}) // sized below
+	x := b.x0 + heroPad
+	y := top + heroPad
+	if figure != "" {
+		hf := b.faces.Hero
+		w := b.textIn(hf, x, y, figure, col)
+		x += w + 14
+	}
+	b.y = y
+	b.textIn(b.faces.Bold, x, b.y, headline, b.pal.Text)
+	b.y += b.faces.Bold.Height() + 2
+	if line != "" {
+		save := b.x1
+		b.x1 -= heroPad
+		b.paragraphIn(b.faces.Small, line, b.pal.Muted, x, 2)
+		b.x1 = save
+	}
+	bottom := b.y
+	if figure != "" {
+		bottom = max(bottom, y+b.faces.Hero.Height())
+	}
+	bottom += heroPad - 2
+	b.items[box].r = image.Rect(b.x0, top, b.x1, bottom)
+	b.y = bottom + 14
+}
+
+// figure is n as the hero shows it: in thousands with one decimal from 1000.
+func figure(n int) string {
+	if n < 1000 {
+		return fmt.Sprint(n)
+	}
+	return fmt.Sprintf("%.1fk", float64(n)/1000)
+}
+
+// pagesWith returns how many distinct pages the issues are on, not counting
+// the document as a whole.
+func pagesWith(issues []pdfa.Issue) int {
+	seen := map[int]bool{}
+	for _, is := range issues {
+		for _, p := range is.Pages {
+			if p > 0 {
+				seen[p] = true
+			}
+		}
+	}
+	return len(seen)
+}
+
+// reportHero adds the outcome of a verification.
+func (b *builder) reportHero(res *PanelResult) {
 	r := res.Report
 	if r.Valid {
-		b.verdict(true, "Conforms to "+res.Label)
-	} else {
-		b.verdict(false, plural(r.Total, "issue", "issues")+" in "+plural(len(r.Issues), "check", "checks"))
+		b.hero(b.pal.OK, "✓", "Conforms to "+res.Label, "No issues found.")
+		return
 	}
-	b.paragraph(fmt.Sprintf("%s · checked in %d ms", res.Label, r.Millis), b.pal.Muted, 0)
-	b.issues(res, r.Issues)
+	line := plural(r.Total, "issue", "issues") + " in " + plural(len(r.Issues), "check", "checks")
+	if n := pagesWith(r.Issues); n > 0 {
+		line += " on " + plural(n, "page", "pages")
+	}
+	b.hero(b.pal.Bad, figure(r.Total), "Not "+res.Label, line)
 }
 
 // conversion adds the outcome of a conversion.
 func (b *builder) conversion(res *PanelResult) {
-	cr, pal := res.Conversion, b.pal
+	cr := res.Conversion
+	line := fmt.Sprintf("Saved as %s · %s · %d ms", filepath.Base(cr.Output), plural(cr.Iterations, "pass", "passes"), cr.Report.Millis)
 	if cr.Report.Valid {
-		b.verdict(true, "Converted to "+res.Label)
-	} else {
-		b.verdict(false, "Converted, but "+plural(cr.Report.Total, "issue", "issues")+" remain")
+		b.hero(b.pal.OK, "✓", "Converted to "+res.Label, line)
+		return
 	}
-	b.paragraph(fmt.Sprintf("Saved as %s · %s · %d ms", filepath.Base(cr.Output), plural(cr.Iterations, "pass", "passes"), cr.Report.Millis), pal.Muted, 0)
-	b.y += 4
-	b.button(b.x0, "Open converted file", stylePrimary, target{kind: toOpen, path: cr.Output}, false)
-	b.y += panelControl + 8
+	b.hero(b.pal.Warn, figure(cr.Report.Total), "Converted, but issues remain", line)
+}
+
+// notes adds what a conversion could not carry over.
+func (b *builder) notes(cr *pdfa.ConvertReport) {
+	pal := b.pal
 	if len(cr.Rasterized) > 0 {
 		pages := make([]string, len(cr.Rasterized))
 		for i, p := range cr.Rasterized {
 			pages[i] = strconv.Itoa(p)
 		}
-		b.paragraph("Rebuilt as images (text no longer selectable): pages "+strings.Join(pages, ", "), pal.Warn, 0)
-		b.y += 4
+		b.paragraph("Rebuilt as images, so their text is no longer selectable: pages "+strings.Join(pages, ", "), pal.Warn, 0)
+		b.y += 8
 	}
 	if len(cr.Lost) > 0 {
 		b.paragraph("Not carried over:", pal.Warn, 0)
 		for _, l := range cr.Lost {
 			b.paragraph(l, pal.Muted, panelIndent)
 		}
+		b.y += 8
 	}
-	b.issues(res, cr.Report.Issues)
 }
 
-// issues adds the list of issues, each a summary that opens to show the
-// pages it is on and its messages.
+// issues adds a card for each issue: its clause and count, its description,
+// and links to the pages it is on. The issue last clicked is outlined, shows
+// which of its pages is current, and its messages.
 func (b *builder) issues(res *PanelResult, issues []pdfa.Issue) {
-	if len(issues) == 0 {
-		return
-	}
-	pal, f := b.pal, b.face
-	// The descriptions line up in a column right of the widest clause.
-	clauses := 0
-	for _, is := range issues {
-		clauses = max(clauses, f.Width(is.Clause))
-	}
-	cx := b.x0 + chevronSize + 6
-	dx := cx + clauses + 8
-	b.y += 10
-	b.rule()
+	pal, f, mono, small := b.pal, b.face, b.faces.Mono, b.faces.Small
 	for i, is := range issues {
-		open := res.expanded[i]
-		count := fmt.Sprintf("×%d", is.Count)
-		lines := wrap(f, is.Description, b.x1-f.Width(count)-8-dx)
+		active := res.active == i+1
 		top := b.y
-		height := len(lines)*b.lineHeight() - panelLead + 2*issuePad
-		b.add(item{r: image.Rect(b.x0, top, b.x1, top+height), style: styleRow, target: target{kind: toIssue, n: i}})
-		chevron := icon.Next
-		if open {
-			chevron = icon.Down
+		card := len(b.items)
+		numbered := numberedPages(is.Pages)
+		t := target{}
+		if len(numbered) > 0 {
+			t = target{kind: toIssue, n: i}
 		}
-		cy := top + issuePad + (f.Height()-chevronSize)/2
-		b.add(item{r: image.Rect(b.x0, cy, b.x0+chevronSize, cy+chevronSize), style: styleIcon, icon: chevron, col: pal.Faint})
-		b.text(cx, top+issuePad, is.Clause, pal.Muted)
-		for k, line := range lines {
-			b.text(dx, top+issuePad+k*b.lineHeight(), line, pal.Text)
+		b.add(item{style: styleCard, target: t, on: active}) // sized below
+		x0, x1 := b.x0+cardPad, b.x1-cardPad
+		y := top + cardPad - 2
+		count := fmt.Sprintf("%d", is.Count)
+		b.textIn(mono, x0, y+(b.faces.Bold.Height()-mono.Height())/2, is.Clause, pal.Faint)
+		b.textIn(b.faces.Bold, x1-b.faces.Bold.Width(count), y, count, pal.Bad)
+		y += b.faces.Bold.Height() + 4
+		for _, line := range wrap(f, is.Description, x1-x0) {
+			b.textIn(f, x0, y, line, pal.Text)
+			y += f.Height() + panelLead
 		}
-		b.text(b.x1-f.Width(count), top+issuePad, count, pal.Muted)
-		b.y += height
-		if open {
-			b.pages(is.Pages)
-			if len(is.Messages) > 0 {
-				b.y += 4
+		y += 4
+		// The page links, flowed across the lines; the position among them on
+		// the right of the last line while the issue is active.
+		x := x0
+		pos := ""
+		if active && len(numbered) > 0 {
+			pos = fmt.Sprintf("%d of %d · click for next", res.cursor[i]+1, len(numbered))
+		}
+		type chip struct {
+			label string
+			t     target
+			on    bool
+		}
+		var chips []chip
+		if slices.Contains(is.Pages, 0) {
+			chips = append(chips, chip{"document", target{}, false})
+		}
+		for j, p := range numbered[:min(len(numbered), MaxPageLinks)] {
+			chips = append(chips, chip{fmt.Sprintf("p %d", p), target{kind: toPage, n: p, m: i}, active && res.cursor[i] == j})
+		}
+		if more := len(numbered) - MaxPageLinks; more > 0 {
+			chips = append(chips, chip{fmt.Sprintf("+%d", more), target{}, false})
+		}
+		for _, c := range chips {
+			w := small.Width(c.label) + 2*chipPad
+			if x > x0 && x+w > x1 {
+				x = x0
+				y += chipHeight + 4
 			}
+			x += b.chip(x, y, c.label, c.t, c.on) + 4
+		}
+		if pos != "" {
+			if x+small.Width(pos)+8 > x1 {
+				x = x0
+				y += chipHeight + 4
+			}
+			b.textIn(small, x1-small.Width(pos), y+(chipHeight-small.Height())/2, pos, pal.Faint)
+		}
+		y += chipHeight
+		if active {
+			y += 6
 			for _, m := range is.Messages {
-				b.paragraph(m, pal.Muted, panelIndent)
+				for _, line := range wrap(small, m, x1-x0) {
+					b.textIn(small, x0, y, line, pal.Muted)
+					y += small.Height() + 2
+				}
 			}
-			b.y += issuePad
 		}
-		b.rule()
+		y += cardPad
+		b.items[card].r = image.Rect(b.x0, top, b.x1, y)
+		b.y = y + cardGap
 	}
 }
 
-// pages adds where an issue is: "document" for page 0, then links to the
-// numbered pages, up to MaxPageLinks of them, flowed across the lines.
-func (b *builder) pages(pages []int) {
-	type span struct {
-		text string
-		t    target
-	}
-	spans := []span{}
-	var numbered []int
+// numberedPages returns the pages of pages other than the document as a
+// whole, page 0.
+func numberedPages(pages []int) []int {
+	var out []int
 	for _, p := range pages {
-		if p == 0 {
-			spans = append(spans, span{text: "document"})
-		} else {
-			numbered = append(numbered, p)
+		if p > 0 {
+			out = append(out, p)
 		}
 	}
-	for _, p := range numbered[:min(len(numbered), MaxPageLinks)] {
-		spans = append(spans, span{text: fmt.Sprintf("p. %d", p), t: target{kind: toPage, n: p}})
-	}
-	if more := len(numbered) - MaxPageLinks; more > 0 {
-		spans = append(spans, span{text: "and " + plural(more, "more page", "more pages")})
-	}
-	f, pal := b.face, b.pal
-	left := b.x0 + panelIndent
-	x := left
-	place := func(s string) int {
-		if x > left && x+f.Width(s) > b.x1 {
-			x = left
-			b.y += b.lineHeight()
-		}
-		at := x
-		x += f.Width(s)
-		return at
-	}
-	b.text(place("Where: "), b.y, "Where: ", pal.Muted)
-	for i, s := range spans {
-		label := s.text
-		if i < len(spans)-1 {
-			label += ","
-		}
-		at := place(label)
-		if s.t.kind == toPage {
-			b.add(item{r: image.Rect(at, b.y, at+f.Width(s.text), b.y+f.Height()), style: styleLink, text: s.text, target: s.t})
-			if label != s.text {
-				b.text(at+f.Width(s.text), b.y, ",", pal.Muted)
-			}
-		} else {
-			b.text(at, b.y, label, pal.Muted)
-		}
-		x += f.Width(" ")
-	}
-	b.y += b.lineHeight()
+	return out
 }
 
 // Draw paints the panel into r.
 func (p *Panel) Draw(c *paint.Canvas, r image.Rectangle) {
 	pal := p.Palette
-	c.Fill(r, pal.Chrome)
-	c.Fill(image.Rect(r.Min.X, r.Min.Y, r.Min.X+1, r.Max.Y), pal.Border)
+	Sheet(c, r, CardRadius, pal)
 	items, h := p.layout(r.Dx())
 	p.scroll = min(p.scroll, maxScroll(h, r.Dy()))
-	c.PushClip(r)
+	c.PushClip(r.Inset(CardRadius / 3))
 	defer c.PopClip()
 	off := r.Min.Sub(image.Pt(0, p.scroll))
 	for _, it := range items {
@@ -353,16 +422,50 @@ func (p *Panel) HandlePointer(ev platform.PointerEvent, size image.Point) PanelA
 	return PanelAction{}
 }
 
-// activate carries out a click on an item with target t.
+// activate carries out a click on an item with target t. A click on an
+// issue steps to the next page it is on, or to the first if it was not the
+// issue last clicked, and wraps round after the last; a click on one of its
+// page links goes to that page, from where the next click on the issue
+// steps on.
 func (p *Panel) activate(t target) PanelAction {
+	res := p.Result
 	switch t.kind {
-	case toIssue:
-		if p.Result.expanded == nil {
-			p.Result.expanded = map[int]bool{}
+	case toIssue, toPage:
+		issue := t.n
+		if t.kind == toPage {
+			issue = t.m
 		}
-		p.Result.expanded[t.n] = !p.Result.expanded[t.n]
+		pages := numberedPages(p.issueList()[issue].Pages)
+		if len(pages) == 0 {
+			return PanelAction{}
+		}
+		if res.cursor == nil {
+			res.cursor = map[int]int{}
+		}
+		switch {
+		case t.kind == toPage:
+			res.cursor[issue] = max(slices.Index(pages, t.n), 0)
+		case res.active != issue+1:
+			res.cursor[issue] = 0
+		default:
+			res.cursor[issue] = (res.cursor[issue] + 1) % len(pages)
+		}
+		res.active = issue + 1
+		return PanelAction{Kind: PanelPage, Page: pages[res.cursor[issue]]}
 	}
 	return actionOf(t)
+}
+
+// issueList returns the issues the panel shows.
+func (p *Panel) issueList() []pdfa.Issue {
+	switch res := p.Result; {
+	case res == nil:
+	case res.Conversion != nil:
+		return res.Conversion.Report.Issues
+	case res.Report != nil:
+		return res.Report.Issues
+	}
+	return nil
 }
 
 // actionOf returns what clicking an item with target t asks of the
@@ -382,7 +485,7 @@ func actionOf(t target) PanelAction {
 	case toOpen:
 		return PanelAction{Kind: PanelOpen, Path: t.path}
 	case toProfile:
-		return PanelAction{Kind: PanelProfiles}
+		return PanelAction{Kind: PanelProfile, Profile: t.n}
 	}
 	return PanelAction{}
 }
@@ -395,6 +498,19 @@ func (p *Panel) ItemRect(act PanelAction, width int) image.Rectangle {
 	items, _ := p.layout(width)
 	for _, it := range items {
 		if act.Kind != PanelNone && actionOf(it.target) == act {
+			return it.r
+		}
+	}
+	return image.Rectangle{}
+}
+
+// IssueRect returns where the card of issue i is, in the coordinates of a
+// panel of the given width scrolled to its top, or an empty rectangle when the
+// panel shows no such issue or it is on no page to go to.
+func (p *Panel) IssueRect(i, width int) image.Rectangle {
+	items, _ := p.layout(width)
+	for _, it := range items {
+		if it.target == (target{kind: toIssue, n: i}) {
 			return it.r
 		}
 	}

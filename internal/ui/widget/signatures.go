@@ -48,17 +48,6 @@ func StatusColor(pal theme.Palette, status gopdfrab.SignatureStatus) color.NRGBA
 	return pal.Warn
 }
 
-// statusIcon is the mark that stands for status.
-func statusIcon(status gopdfrab.SignatureStatus) icon.Icon {
-	switch status {
-	case gopdfrab.SignatureValid:
-		return icon.Check
-	case gopdfrab.SignatureInvalid:
-		return icon.Close
-	}
-	return icon.Alert
-}
-
 // SignerName is who signed s, as a person reads it: the common name of the
 // signer's certificate, else the name the signature gives, else "Unknown
 // signer".
@@ -147,12 +136,13 @@ type SignaturePanelAction struct {
 	Index int
 }
 
-// SignaturePanel is the panel at the right of the content that lists the
-// document's signatures, each with its status, signer and time, a link to
-// where it shows on the page, and a click away from its details.
+// SignaturePanel is the card that lists the document's signatures, each with
+// its status, signer and time, the checks its status rests on, a link to where
+// it shows on the page, and a click away from its details.
 type SignaturePanel struct {
 	Palette theme.Palette
 	Face    *text.Face
+	Faces   Faces
 
 	// Name is the document's file name.
 	Name string
@@ -167,28 +157,21 @@ type SignaturePanel struct {
 	hover, press target
 }
 
-// NewSignaturePanel returns an empty signature panel using palette and face.
-func NewSignaturePanel(palette theme.Palette, face *text.Face) *SignaturePanel {
-	return &SignaturePanel{Palette: palette, Face: face}
+// NewSignaturePanel returns an empty signature panel using palette and faces.
+func NewSignaturePanel(palette theme.Palette, faces Faces) *SignaturePanel {
+	return &SignaturePanel{Palette: palette, Face: faces.Text, Faces: faces}
 }
-
-// sigRowPad is the room above and below a signature's row.
-const sigRowPad = 8
 
 // layout lays out the panel at width w and returns its items and the height
 // of its content.
 func (p *SignaturePanel) layout(w int) ([]item, int) {
 	pal := p.Palette
-	b := &builder{face: p.Face, pal: pal, x0: panelPad, x1: w - panelPad, y: panelTop}
-	h := p.Face.Height()
-
-	b.text(b.x0, b.y+(panelClose-h)/2, "Signatures", pal.Muted)
-	b.add(item{r: image.Rect(b.x1-panelClose+4, b.y, b.x1+4, b.y+panelClose), style: styleIcon, icon: icon.Close, col: pal.Muted, target: target{kind: toClose}})
-	b.y += panelClose + 6
-	if p.Name != "" {
-		b.text(b.x0, b.y, p.Face.Fit(p.Name, b.x1-b.x0), pal.Text)
-		b.y += b.lineHeight() + 8
+	b := &builder{face: p.Face, faces: p.Faces, pal: pal, x0: panelPad, x1: w - panelPad, y: panelTop}
+	facts := ""
+	if !p.Checking && p.Error == "" && len(p.Signatures) > 0 {
+		facts, _ = SignatureSummary(p.Signatures)
 	}
+	b.header("Signatures", facts)
 	switch {
 	case p.Checking:
 		b.paragraph("Checking signatures…", pal.Muted, 0)
@@ -197,34 +180,29 @@ func (p *SignaturePanel) layout(w int) ([]item, int) {
 	case len(p.Signatures) == 0:
 		b.paragraph("This document is not signed.", pal.Muted, 0)
 	default:
-		line, ok := SignatureSummary(p.Signatures)
-		b.verdict(ok, plural(len(p.Signatures), "signature", "signatures")+": "+line)
-		b.y += 10
-		b.rule()
 		for i, s := range p.Signatures {
-			b.signatureRow(i, s)
-			b.rule()
+			b.signatureCard(i, s)
 		}
-		b.y += 10
-		b.paragraph("Signers are trusted by the system's certificates and the EU trusted lists. Revocation is checked only against the data the document carries.", pal.Faint, 0)
 	}
 	return b.items, b.y + panelPad
 }
 
-// signatureRow adds the row of signature i: its mark, its signer, its time
-// and reason, and its status beside the link to its page.
-func (b *builder) signatureRow(i int, s gopdfrab.Signature) {
-	pal, f := b.pal, b.face
+// signatureCard adds the card of signature i: its signer and status, when and
+// why it was signed, the checks its status rests on, and the link to its
+// page. A click on the card opens its details.
+func (b *builder) signatureCard(i int, s gopdfrab.Signature) {
+	pal, f, bold, small := b.pal, b.face, b.faces.Bold, b.faces.Small
 	col := StatusColor(pal, s.Status)
 	top := b.y
-	b.y += sigRowPad
-	row := len(b.items)
-	b.add(item{style: styleRow, target: target{kind: toSignature, n: i}}) // sized below
-	x := b.x0 + panelMark + 8
-	h := f.Height()
-	b.mark(statusIcon(s.Status), col, panelMark, h)
-	b.text(x, b.y, f.Fit(SignerName(s), b.x1-x), pal.Text)
-	b.y += b.lineHeight()
+	card := len(b.items)
+	b.add(item{style: styleCard, target: target{kind: toSignature, n: i}}) // sized below
+	x0, x1 := b.x0+cardPad, b.x1-cardPad
+	y := top + cardPad - 2
+	label := StatusLabel(s)
+	lw := bold.Width(label)
+	b.textIn(bold, x1-lw, y, label, col)
+	b.textIn(bold, x0, y, bold.Fit(SignerName(s), x1-x0-lw-12), pal.Text)
+	y += bold.Height() + 2
 	var facts []string
 	if t := SignedTime(s); t != "" {
 		facts = append(facts, t)
@@ -232,15 +210,31 @@ func (b *builder) signatureRow(i int, s gopdfrab.Signature) {
 	if s.Reason != "" {
 		facts = append(facts, s.Reason)
 	}
-	for _, line := range wrap(f, strings.Join(facts, " · "), b.x1-x) {
+	for _, line := range wrap(small, strings.Join(facts, " · "), x1-x0) {
 		if line != "" {
-			b.text(x, b.y, line, pal.Muted)
-			b.y += b.lineHeight()
+			b.textIn(small, x0, y, line, pal.Muted)
+			y += small.Height() + 2
 		}
 	}
-	label := StatusLabel(s)
-	b.text(x, b.y, f.Fit(label, b.x1-x-f.Width("invisible")-8), col)
-	where := "invisible"
+	if len(s.Checks) > 0 {
+		y += 6
+		for _, c := range s.Checks {
+			mark, mcol := icon.Check, pal.OK
+			switch c.Result {
+			case gopdfrab.SignatureFailed:
+				mark, mcol = icon.Close, pal.Bad
+			case gopdfrab.SignatureSkipped:
+				mark, mcol = icon.Minus, pal.Faint
+			}
+			const m = 13
+			b.add(item{r: image.Rect(x0, y+(f.Height()-m)/2, x0+m, y+(f.Height()+m)/2), style: styleIcon, icon: mark, col: mcol})
+			for _, line := range wrap(small, c.Name, x1-x0-m-8) {
+				b.textIn(small, x0+m+8, y+(f.Height()-small.Height())/2, line, pal.Muted)
+				y += f.Height()
+			}
+		}
+	}
+	y += 8
 	page := -1
 	for _, w := range s.Widgets {
 		if SignatureShown(w) {
@@ -249,23 +243,24 @@ func (b *builder) signatureRow(i int, s gopdfrab.Signature) {
 		}
 	}
 	if page >= 0 {
-		where = fmt.Sprintf("p. %d", page+1)
-		b.add(item{r: image.Rect(b.x1-f.Width(where), b.y, b.x1, b.y+h), style: styleLink, text: where, target: target{kind: toSigPage, n: i}})
+		b.chip(x0, y, fmt.Sprintf("p %d", page+1), target{kind: toSigPage, n: i}, false)
 	} else {
-		b.text(b.x1-f.Width(where), b.y, where, pal.Faint)
+		b.chip(x0, y, "not shown on a page", target{}, false)
 	}
-	b.y += h + sigRowPad
-	b.items[row].r = image.Rect(b.x0-6, top, b.x1+6, b.y)
+	details := "Details ›"
+	b.textIn(small, x1-small.Width(details), y+(chipHeight-small.Height())/2, details, pal.Faint)
+	y += chipHeight + cardPad
+	b.items[card].r = image.Rect(b.x0, top, b.x1, y)
+	b.y = y + cardGap
 }
 
 // Draw paints the panel into r.
 func (p *SignaturePanel) Draw(c *paint.Canvas, r image.Rectangle) {
 	pal := p.Palette
-	c.Fill(r, pal.Chrome)
-	c.Fill(image.Rect(r.Min.X, r.Min.Y, r.Min.X+1, r.Max.Y), pal.Border)
+	Sheet(c, r, CardRadius, pal)
 	items, h := p.layout(r.Dx())
 	p.scroll = min(p.scroll, maxScroll(h, r.Dy()))
-	c.PushClip(r)
+	c.PushClip(r.Inset(CardRadius / 3))
 	defer c.PopClip()
 	off := r.Min.Sub(image.Pt(0, p.scroll))
 	for _, it := range items {

@@ -56,6 +56,9 @@ func newFixture(t *testing.T) *fixture {
 		Now:       func() time.Time { return f.now },
 		AfterFunc: func(d time.Duration, fn func()) { f.timers = append(f.timers, fn) },
 		Inspect:   func(*gopdfrab.Document) pdfa.Info { return pdfa.Info{Claimed: "PDF/A-1b"} },
+		// A document is checked when a test asks, but for the tests of the
+		// check on opening.
+		NoCheckOnOpen: true,
 		// The check of a document's signatures waits until the document
 		// closes, so that it posts nothing a test does not expect; the
 		// signature tests set their own.
@@ -160,9 +163,9 @@ func TestFilesGivenBeforeTheWindowHasASizeOpenWhenItGetsOne(t *testing.T) {
 	if got := f.name(); got != "a.pdf" || len(f.a.pending) != 0 {
 		t.Errorf("after the first resize: %q, pending %d", got, len(f.a.pending))
 	}
-	// A view sized to the content area, below the toolbar.
-	_, content, _ := f.a.layout()
-	if vp := f.a.doc.view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content.Min.Y != theme.ToolbarHeight {
+	// A view sized to the window below the bar, under the floating dock.
+	content := f.a.content()
+	if vp := f.a.doc.view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content != image.Rect(0, widget.BarHeight, winW, winH) {
 		t.Errorf("viewport %v for content %v", vp, content)
 	}
 }
@@ -269,24 +272,24 @@ func TestDrawPresentsTheWholeWindow(t *testing.T) {
 	if img.Rect.Dx() != winW || img.Rect.Dy() != winH {
 		t.Fatalf("presented %v", img.Rect)
 	}
-	pal := theme.Light()
-	px := func(x, y int) [3]uint8 { c := img.RGBAAt(x, y); return [3]uint8{c.R, c.G, c.B} }
-	want := func(c [3]uint8) [3]uint8 { return c }
-	if got := px(winW-5, 10); got != want([3]uint8{pal.Chrome.R, pal.Chrome.G, pal.Chrome.B}) {
-		t.Errorf("toolbar background = %v", got)
+	// The backdrop shows in the corners, round the floating controls.
+	for _, p := range []image.Point{{2, 2}, {winW - 3, 2}, {2, winH - 3}, {winW - 3, winH - 3}} {
+		if got := img.RGBAAt(p.X, p.Y); !isLight(got) {
+			t.Errorf("backdrop at %v = %v", p, got)
+		}
 	}
-	if got := px(winW-5, winH-10); got != want([3]uint8{pal.Chrome.R, pal.Chrome.G, pal.Chrome.B}) {
-		t.Errorf("status background = %v", got)
+	// The dock is drawn over it.
+	if dock := f.a.toolbar.DockRect(); dock.Empty() || img.RGBAAt(dock.Min.X+dock.Dx()/2, dock.Max.Y-3) == img.RGBAAt(2, winH-3) {
+		t.Errorf("no dock at %v", dock)
 	}
 	if f.win.Title() != "doc.pdf — Viewrab" {
 		t.Errorf("title = %q", f.win.Title())
 	}
-	// The status line shows the file's name, pages, size and version on the
-	// left, and the conformance it claims and the zoom on the right; the
-	// toolbar shows the page and the zoom preset.
-	st := f.a.status
-	if !strings.HasPrefix(st.Info, "doc.pdf · 3 pages · ") || st.Claimed != "PDF/A-1b" || len(st.Right) != 1 || !strings.HasSuffix(st.Right[0], "%") {
-		t.Errorf("status info %q claimed %q right %v", st.Info, st.Claimed, st.Right)
+	// The title shows the file's name, pages and size; the PDF/A control
+	// names the conformance the file claims; the dock shows the zoom.
+	tb := f.a.toolbar
+	if tb.Title != "doc.pdf" || !strings.HasPrefix(tb.Facts, "3 pages · ") || tb.Labels[widget.ButtonPDFA] != "PDF/A-1b" || !strings.HasSuffix(tb.ZoomText, "%") {
+		t.Errorf("title %q facts %q PDF/A %q zoom %q", tb.Title, tb.Facts, tb.Labels[widget.ButtonPDFA], tb.ZoomText)
 	}
 	if tb := f.a.toolbar; tb.Page != 1 || tb.Pages != 3 || tb.ZoomText != "150%" || tb.NoDocument {
 		t.Errorf("toolbar page %d / %d zoom %q", tb.Page, tb.Pages, tb.ZoomText)
@@ -492,14 +495,14 @@ func TestMessagesExpire(t *testing.T) {
 		t.Fatalf("%d timers scheduled", len(f.timers))
 	}
 	f.a.Handle(platform.FrameEvent{})
-	if f.a.status.Message != "hello" {
-		t.Errorf("message not shown: %q", f.a.status.Message)
+	if f.a.toast.Message != "hello" {
+		t.Errorf("message not shown: %q", f.a.toast.Message)
 	}
 	f.now = f.now.Add(messageTime + time.Second)
 	f.timers[0]() // the timer asks for a redraw
 	f.a.Handle(platform.FrameEvent{})
-	if f.a.status.Message != "" || f.a.message != "" {
-		t.Errorf("message still shown: %q", f.a.status.Message)
+	if f.a.toast.Message != "" || f.a.message != "" {
+		t.Errorf("message still shown: %q", f.a.toast.Message)
 	}
 }
 
@@ -565,17 +568,16 @@ func TestResizeRelaysOutTheDocument(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 1))
 	f.a.Handle(platform.ResizeEvent{Size: platform.Size{W: 500, H: 400}, Scale: 1})
-	_, content, _ := f.a.layout()
+	content := f.a.content()
 	if vp := f.a.doc.view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content.Dx() != 500 {
 		t.Errorf("viewport %v, content %v", vp, content)
 	}
-	// In a window too small for the chrome, the content area is empty and the
-	// status line does not overlap it.
+	// A window too small for the bar still draws, with no room for the
+	// pages.
 	f.a.Handle(platform.ResizeEvent{Size: platform.Size{W: 40, H: 30}, Scale: 1})
 	f.a.Handle(platform.FrameEvent{})
-	_, tiny, status := f.a.layout()
-	if tiny.Dy() != 0 || status.Min.Y < tiny.Max.Y {
-		t.Errorf("tiny layout: content %v status %v", tiny, status)
+	if tiny := f.a.content(); !tiny.Empty() || tiny.Max != image.Pt(40, 30) {
+		t.Errorf("tiny layout: content %v", tiny)
 	}
 }
 
@@ -787,8 +789,7 @@ func TestRunReportsFailuresToCreateTheApp(t *testing.T) {
 
 // content returns the content area, the page view's place in the window.
 func (f *fixture) content() image.Rectangle {
-	_, content, _ := f.a.layout()
-	return content
+	return f.a.content()
 }
 
 func TestDraggingThePageScrollsIt(t *testing.T) {
@@ -830,19 +831,35 @@ func TestPointerOverContentWithNoDocumentIsIgnored(t *testing.T) {
 	f.pointer(platform.Release, platform.Left, c.Min.X+10, c.Min.Y+10)
 }
 
-func TestScrollbarThumbDragsInTheWindow(t *testing.T) {
+func TestTheScrubberDragsThroughThePages(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 12))
 	c := f.content()
 	view := f.a.current().view
-	x := c.Max.X - 8 // over the vertical scrollbar, inside the window's frame
-	f.pointer(platform.Move, platform.None, x, c.Min.Y+4)
-	f.pointer(platform.Press, platform.Left, x, c.Min.Y+4)
-	f.pointer(platform.Move, platform.None, x, c.Max.Y)
-	if got, max := view.Layout().Scroll().Y, view.Layout().DocumentSize().Y-view.Layout().Viewport().Y; got != max {
-		t.Errorf("dragging the thumb to the bottom scrolled to %d of %d", got, max)
+	// The view has no vertical scrollbar: the scrubber stands in for it.
+	f.a.Handle(platform.FrameEvent{})
+	s := f.a.scrub.Rect()
+	if s.Empty() || s.Max.X > c.Max.X {
+		t.Fatalf("scrubber at %v", s)
+	}
+	x := s.Min.X + s.Dx()/2
+	f.pointer(platform.Move, platform.None, x, s.Min.Y+2)
+	f.pointer(platform.Press, platform.Left, x, s.Min.Y+2)
+	if view.Page() != 0 {
+		t.Errorf("pressing the top of the scrubber went to page %d", view.Page()+1)
+	}
+	f.pointer(platform.Move, platform.None, x, c.Max.Y) // past its end
+	if view.Page() != 11 {
+		t.Errorf("dragging to the bottom went to page %d of 12", view.Page()+1)
 	}
 	f.pointer(platform.Release, platform.Left, x, c.Max.Y)
+	// A press on the page view's right edge is for the page, not a bar.
+	before := view.Layout().Scroll()
+	f.pointer(platform.Press, platform.Left, c.Max.X-3, c.Min.Y+c.Dy()/2)
+	f.pointer(platform.Release, platform.Left, c.Max.X-3, c.Min.Y+c.Dy()/2)
+	if view.Layout().Scroll() != before {
+		t.Error("a press at the right edge scrolled")
+	}
 }
 
 func TestWheelZoomUsesPointerPositionRelativeToTheContent(t *testing.T) {
@@ -858,7 +875,7 @@ func TestWheelZoomUsesPointerPositionRelativeToTheContent(t *testing.T) {
 			c := f.content()
 			view := f.a.current().view
 			view.Layout().ScrollTo(image.Pt(0, 500))
-			at := image.Pt(c.Dx()/2, c.Dy()/3) // in content coordinates
+			at := image.Pt(c.Dx()/2, c.Dy()/2) // in content coordinates, on a page
 			page, pt, ok := view.Layout().HitPage(at)
 			if !ok {
 				t.Fatal("no page under the pointer")
@@ -1009,15 +1026,24 @@ func TestClickingTheFindFieldStartsASearch(t *testing.T) {
 	if !f.a.findBar.Open {
 		t.Error("the find field does not show that it has the keys")
 	}
-	// A second click stays in the field; Escape ends the search and clears it.
-	f.clickButton(widget.ButtonFind)
+	// The field has the keys; Escape ends the search and clears it.
 	f.key('x', 0)
 	if !f.a.findBar.Open || string(f.a.findBar.Text) != "x" {
-		t.Errorf("after a second click: open %v text %q", f.a.findBar.Open, string(f.a.findBar.Text))
+		t.Errorf("typing: open %v text %q", f.a.findBar.Open, string(f.a.findBar.Text))
 	}
 	f.special(platform.KeyEscape, 0)
 	if f.a.findBar.Open || len(f.a.findBar.Text) != 0 {
 		t.Error("Escape did not end the search")
+	}
+	// The find button, lit while a search is open, ends it too.
+	f.clickButton(widget.ButtonFind)
+	f.a.Handle(platform.FrameEvent{})
+	if !f.a.toolbar.On[widget.ButtonFind] {
+		t.Error("the find button is not lit during a search")
+	}
+	f.clickButton(widget.ButtonFind)
+	if f.a.findBar.Open {
+		t.Error("the find button did not end the search")
 	}
 	// The toolbar's own handling of the field, which the find field normally
 	// takes first, starts a search too.
@@ -1142,8 +1168,8 @@ func TestFindBarTakesKeysAndPointerButNotNavigation(t *testing.T) {
 		f.key(r, 0)
 	}
 	settled(t, f)
-	r := f.a.findRect()
-	f.click(r.Max.X-10, (r.Min.Y+r.Max.Y)/2)
+	f.a.Handle(platform.FrameEvent{}) // which lays the dock out round the field
+	f.click(mid(f.a.findBar.NextRect(f.a.findRect())))
 	if cur, total := settled(t, f); total < 2 || cur != 2 {
 		t.Errorf("after clicking next: match %d of %d, want 2", cur, total)
 	}
@@ -1344,5 +1370,47 @@ func TestDrawAtTheWindowScale(t *testing.T) {
 		if want := image.Rect(0, 0, int(winW*scale), int(winH*scale)); img.Rect != want {
 			t.Errorf("scale %v: presented %v, want %v", scale, img.Rect, want)
 		}
+	}
+}
+
+// TestMovesRedrawOnlyWhatTheyChange verifies that a frame after the pointer
+// moves redraws only what the move changed, and one after anything else the
+// whole window: a mark left on the canvas, which a redraw paints over, shows
+// what was redrawn.
+func TestMovesRedrawOnlyWhatTheyChange(t *testing.T) {
+	f := newFixture(t)
+	f.open(f.pdf("a.pdf", 2))
+	f.a.Handle(platform.FrameEvent{})
+	magenta := color.RGBA{255, 0, 255, 255}
+	marks := func() (onPages, onBar bool) {
+		img := f.a.canvas.Img
+		return img.RGBAAt(5, winH/2) == magenta, img.RGBAAt(winW/2, widget.BarHeight/2) == magenta
+	}
+	mark := func() {
+		f.a.canvas.Img.SetRGBA(5, winH/2, magenta)
+		f.a.canvas.Img.SetRGBA(winW/2, widget.BarHeight/2, magenta)
+	}
+	// Moving over the pages, where nothing changes, redraws nothing.
+	f.pointer(platform.Move, platform.None, winW/2, winH/2)
+	f.a.Handle(platform.FrameEvent{})
+	mark()
+	f.pointer(platform.Move, platform.None, winW/2+20, winH/2)
+	f.a.Handle(platform.FrameEvent{})
+	if pages, bar := marks(); !pages || !bar {
+		t.Errorf("a move over the pages redrew: pages %v, bar %v", !pages, !bar)
+	}
+	// Moving onto a control redraws the controls and leaves the pages.
+	x, y := mid(f.a.toolbar.ButtonRect(widget.ButtonMenu))
+	f.pointer(platform.Move, platform.None, x, y)
+	f.a.Handle(platform.FrameEvent{})
+	if pages, bar := marks(); !pages || bar {
+		t.Errorf("a move onto a control redrew: pages %v, bar %v", !pages, !bar)
+	}
+	// A key redraws everything.
+	mark()
+	f.key('+', platform.Ctrl)
+	f.a.Handle(platform.FrameEvent{})
+	if pages, bar := marks(); pages || bar {
+		t.Errorf("a key left the marks: pages %v, bar %v", pages, bar)
 	}
 }

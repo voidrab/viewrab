@@ -12,15 +12,16 @@ import (
 
 // Menu geometry, in pixels.
 const (
-	menuPad   = 4  // around the items
-	menuItem  = 26 // an item's height
-	menuCheck = 22 // room for the check mark left of the labels
+	menuPad   = 6  // around the items
+	menuItem  = 32 // an item's height
+	menuCheck = 28 // room for the check mark left of the labels
 	menuRight = 16 // right of the labels
 	menuGap   = 32 // between a label and its shortcut
+	// menuOffset is the gap between a menu and the control it drops from,
+	// and menuRadius rounds its corners.
+	menuOffset = 8
+	menuRadius = 14
 )
-
-// menuShadow is the opacity of each ring of the shadow under a menu.
-var menuShadow = []uint8{28, 14, 6}
 
 // Menu is a drop-down list of choices, such as the zoom presets, shown below
 // the control that opened it and drawn over everything else. Its coordinates
@@ -65,7 +66,7 @@ func (m *Menu) enabled(i int) bool { return i >= 0 && (i >= len(m.Disabled) || !
 // Show opens the menu below anchor, kept inside limit, with the checked item
 // highlighted.
 func (m *Menu) Show(anchor, limit image.Rectangle) {
-	m.Open, m.anchor, m.gap, m.limit, m.hover = true, anchor, 2, limit, m.Checked
+	m.Open, m.anchor, m.gap, m.limit, m.hover = true, anchor, menuOffset, limit, m.Checked
 }
 
 // ShowAt opens the menu with its top-left corner at p, as a context menu
@@ -78,8 +79,9 @@ func (m *Menu) ShowAt(p image.Point, limit image.Rectangle) {
 // Close closes the menu.
 func (m *Menu) Close() { m.Open, m.hover = false, -1 }
 
-// Rect returns where the open menu is: below its anchor, at least as wide, and
-// moved left or up as far as it takes to stay inside its limit.
+// Rect returns where the open menu is: below its anchor, at least as wide, or
+// above it when there is no room below, and moved left or up as far as it
+// takes to stay inside its limit.
 func (m *Menu) Rect() image.Rectangle {
 	w, keys := 0, 0
 	for i, it := range m.Items {
@@ -92,6 +94,9 @@ func (m *Menu) Rect() image.Rectangle {
 	w = max(w+menuCheck+menuRight+2*menuPad, m.anchor.Dx())
 	h := len(m.Items)*menuItem + 2*menuPad
 	r := image.Rect(m.anchor.Min.X, m.anchor.Max.Y+m.gap, m.anchor.Min.X+w, m.anchor.Max.Y+m.gap+h)
+	if r.Max.Y > m.limit.Max.Y && m.anchor.Min.Y-m.gap-h >= m.limit.Min.Y {
+		r = r.Sub(image.Pt(0, r.Min.Y-(m.anchor.Min.Y-m.gap-h)))
+	}
 	if d := r.Max.X - m.limit.Max.X; d > 0 {
 		r = r.Sub(image.Pt(min(d, r.Min.X-m.limit.Min.X), 0))
 	}
@@ -106,6 +111,9 @@ func menuRow(r image.Rectangle, i int) image.Rectangle {
 	y := r.Min.Y + menuPad + i*menuItem
 	return image.Rect(r.Min.X+menuPad, y, r.Max.X-menuPad, y+menuItem)
 }
+
+// ItemRect returns where item i is, for a caller that points at it.
+func (m *Menu) ItemRect(i int) image.Rectangle { return menuRow(m.Rect(), i) }
 
 // itemAt returns the item at p, or -1.
 func (m *Menu) itemAt(p image.Point) int {
@@ -125,21 +133,19 @@ func (m *Menu) Draw(c *paint.Canvas) {
 	}
 	p := m.Palette
 	r := m.Rect()
-	c.Shadow(r, 6, 1, menuShadow)
-	c.FillRound(r, 6, p.Raised)
-	c.StrokeRound(r, 6, 1, p.Border)
+	Glass(c, r, menuRadius, p)
 	for i, label := range m.Items {
 		ir := menuRow(r, i)
 		fg := p.Text
 		if !m.enabled(i) {
 			fg = p.Faint
 		} else if i == m.hover {
-			c.FillRound(ir, theme.Radius, p.Selection)
+			c.FillRound(ir, menuRadius-menuPad, p.Hover)
 		}
 		if i == m.Checked {
 			fg = p.Accent
 			cy := ir.Min.Y + (ir.Dy()-14)/2
-			icon.Draw(c, image.Rect(ir.Min.X+5, cy, ir.Min.X+19, cy+14), icon.Check, p.Accent, 2)
+			icon.Draw(c, image.Rect(ir.Min.X+7, cy, ir.Min.X+21, cy+14), icon.Check, p.Accent, 2)
 		}
 		ty := ir.Min.Y + (ir.Dy()-m.Face.Height())/2
 		m.Face.Draw(c, ir.Min.X+menuCheck, ty, label, fg)

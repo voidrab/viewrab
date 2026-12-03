@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"viewrab/internal/pdfa"
@@ -20,10 +20,16 @@ const panelScrollSpeed = 5
 type job struct {
 	doc    *document
 	cancel context.CancelFunc
+	// auto marks the check run on opening the document, whose outcome the
+	// PDF/A control shows without a message.
+	auto bool
 }
 
-// sidePanel names the panel shown beside the pages, of which there is at
-// most one.
+// ownsJob reports whether the job running is d's.
+func (a *App) ownsJob(d *document) bool { return a.job != nil && a.job.doc == d }
+
+// sidePanel names the card shown at the right, over the pages, of which
+// there is at most one.
 type sidePanel int
 
 const (
@@ -32,13 +38,13 @@ const (
 	sideSignatures
 )
 
-// setSide shows side panel p, or none, which changes the room the pages have.
+// setSide shows card p, or none.
 func (a *App) setSide(p sidePanel) {
 	a.side = p
 	a.afterChange()
 }
 
-// toggleSide shows side panel p, or hides it if it shows.
+// toggleSide shows card p, or hides it if it shows.
 func (a *App) toggleSide(p sidePanel) {
 	if a.side == p {
 		p = sideNone
@@ -81,10 +87,10 @@ func (a *App) panelAction(act widget.PanelAction) {
 		}
 	case widget.PanelOpen:
 		a.openConverted(act.Path)
-	case widget.PanelProfiles:
-		r := a.panelRect()
-		anchor := a.panel.ItemRect(act, r.Dx()).Add(r.Min).Sub(image.Pt(0, a.panel.ScrollOffset()))
-		a.showMenu(menuProfile, a.panel.Profiles, a.panel.Profile, anchor)
+	case widget.PanelProfile:
+		if a.job == nil && act.Profile >= 0 && act.Profile < len(a.profiles) {
+			a.panel.Profile = act.Profile
+		}
 	}
 }
 
@@ -103,14 +109,18 @@ func (a *App) begin(busy string) (*document, context.Context) {
 	a.job = &job{doc: d, cancel: cancel}
 	d.result = &widget.PanelResult{Busy: busy}
 	a.panel.ScrollToTop()
-	a.win.Invalidate()
+	a.invalidate()
 	return d, ctx
 }
 
 // finish ends the job on d with its outcome: res, or err if it failed, unless d
-// has been closed. A message in the status line tells of it when the panel is
+// has been closed. A message tells of it when the panel is
 // not showing d.
 func (a *App) finish(d *document, res *widget.PanelResult, err error, summary string) {
+	if !a.ownsJob(d) {
+		return // d was dropped, and its job with it
+	}
+	auto := a.job.auto
 	a.job.cancel()
 	a.job = nil
 	if a.doc != d {
@@ -121,7 +131,7 @@ func (a *App) finish(d *document, res *widget.PanelResult, err error, summary st
 		summary = err.Error()
 	}
 	d.result = res
-	if a.side != sidePDFA {
+	if a.side != sidePDFA && !auto {
 		kind := widget.MessageOK
 		if err != nil || !resultValid(res) {
 			kind = widget.MessageBad
@@ -136,6 +146,25 @@ func resultValid(res *widget.PanelResult) bool {
 		return res.Conversion.Report.Valid
 	}
 	return res.Report.Valid
+}
+
+// autoProfile is the profile a document is checked against when it is
+// opened.
+const autoProfile = "pdfa1b"
+
+// autoVerify checks the document just opened against autoProfile, which it
+// chooses in the card, so that the PDF/A control shows the outcome without
+// being asked.
+func (a *App) autoVerify() {
+	i := slices.IndexFunc(a.profiles, func(p pdfa.Profile) bool { return p.Name == autoProfile })
+	if a.opts.NoCheckOnOpen || i < 0 || a.job != nil {
+		return
+	}
+	a.panel.Profile = i
+	a.verify()
+	if a.job != nil {
+		a.job.auto = true
+	}
 }
 
 // verify checks the document against the chosen profile in the
@@ -184,6 +213,9 @@ func (a *App) convert() {
 			err = &pdfa.Error{Msg: "Cancelled.", Err: ctx.Err()}
 		case out == "":
 			a.inbox <- func() {
+				if !a.ownsJob(d) {
+					return
+				}
 				a.job.cancel()
 				a.job = nil
 				if a.doc == d {

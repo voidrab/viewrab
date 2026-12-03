@@ -12,7 +12,7 @@ import (
 	"viewrab/internal/ui/theme"
 )
 
-// The item machinery the side panels share: each lays itself out as a list of
+// The item machinery the cards and the certificate popover share: each lays itself out as a list of
 // items, from the top down, which it draws and hit-tests.
 
 // targetKind is what clicking an item of the panel does.
@@ -21,12 +21,12 @@ type targetKind uint8
 const (
 	toNone targetKind = iota
 	toClose
-	toProfile
+	toProfile // one of the profiles, n
 	toVerify
 	toConvert
 	toCancel
-	toIssue
-	toPage
+	toIssue // issue n: go to the next page it is on
+	toPage  // page n, counting from 1, of issue m
 	toOpen
 	toSignature // a signature's row
 	toSigPage   // the link to a signature's page
@@ -37,7 +37,7 @@ const (
 // profile, issue or page, or the path to open.
 type target struct {
 	kind targetKind
-	n    int
+	n, m int
 	path string
 }
 
@@ -45,15 +45,14 @@ type target struct {
 type itemStyle uint8
 
 const (
-	styleText    itemStyle = iota // a line of text
-	styleButton                   // a bordered button
-	stylePrimary                  // a button in the accent colour
-	styleSelect                   // the profile drop-down
-	styleLink                     // a page link in the accent colour
-	styleRow                      // the clickable band of an issue's summary
+	styleText    itemStyle = iota // a line of text, in face if set
 	styleIcon                     // an icon, washed when hovered if clickable
-	styleRule                     // a dividing line
-	styleBold                     // a line in the bold face, which the dialog draws itself
+	styleCard                     // an item's card: a rounded fill, brighter hovered, outlined when on
+	styleChip                     // a small pill, such as a page link
+	stylePill                     // a large round button: the accent fill when primary
+	styleHero                     // the tinted box of a result, in col
+	styleProfile                  // a profile to choose: outlined, in the accent colour when chosen
+	styleDot                      // a round dot in col, with a faint halo
 )
 
 // item is one laid-out part of the panel, in content coordinates: those of
@@ -66,11 +65,17 @@ type item struct {
 	icon     icon.Icon
 	target   target
 	disabled bool
+	// face sets the text in place of the panel's own face; on marks a card,
+	// chip or profile as the one chosen; primary a pill as the main action.
+	face    *text.Face
+	on      bool
+	primary bool
 }
 
 // builder lays out the panel's items from the top down.
 type builder struct {
 	face   *text.Face
+	faces  Faces // the other faces, where the panel has them
 	pal    theme.Palette
 	items  []item
 	x0, x1 int // the content's left and right edges
@@ -87,6 +92,63 @@ func (b *builder) text(x, y int, s string, col color.NRGBA) {
 	b.add(item{r: image.Rect(x, y, x+b.face.Width(s), y+b.face.Height()), text: s, col: col})
 }
 
+// textIn adds a line of text in face f with its top-left corner at (x, y),
+// and returns its width.
+func (b *builder) textIn(f *text.Face, x, y int, s string, col color.NRGBA) int {
+	w := f.Width(s)
+	b.add(item{r: image.Rect(x, y, x+w, y+f.Height()), text: s, col: col, face: f})
+	return w
+}
+
+// paragraphIn adds s in face f wrapped between x and the content's right
+// edge, leading lines lead apart.
+func (b *builder) paragraphIn(f *text.Face, s string, col color.NRGBA, x, lead int) {
+	for _, line := range wrap(f, s, b.x1-x) {
+		b.textIn(f, x, b.y, line, col)
+		b.y += f.Height() + lead
+	}
+}
+
+// pill adds a large round button from x to x1 on the current line.
+func (b *builder) pill(x, x1 int, label string, primary bool, t target, disabled bool) {
+	b.add(item{r: image.Rect(x, b.y, x1, b.y+pillHeight), style: stylePill, text: label, primary: primary, target: t, disabled: disabled})
+}
+
+// chip adds a small pill labelled label at (x, y) and returns its width.
+func (b *builder) chip(x, y int, label string, t target, on bool) int {
+	w := b.faces.Small.Width(label) + 2*chipPad
+	b.add(item{r: image.Rect(x, y, x+w, y+chipHeight), style: styleChip, text: label, target: t, on: on, face: b.faces.Small})
+	return w
+}
+
+// header adds a card's title, a line of facts below it when facts is not
+// empty, and the close button.
+func (b *builder) header(title, facts string) {
+	f := b.faces.Title
+	b.add(item{r: image.Rect(b.x1-panelClose+6, b.y-2, b.x1+6, b.y-2+panelClose), style: styleIcon, icon: icon.Close, col: b.pal.Muted, target: target{kind: toClose}})
+	b.textIn(f, b.x0, b.y, title, b.pal.Text)
+	b.y += f.Height() + 2
+	if facts != "" {
+		b.paragraphIn(b.faces.Small, facts, b.pal.Muted, b.x0, 2)
+	}
+	b.y += 12
+}
+
+// Card item geometry, in pixels.
+const (
+	pillHeight  = 38
+	chipHeight  = 20
+	chipPad     = 8
+	cardPad     = 14 // inside an item's card
+	cardGap     = 6  // between items' cards
+	itemRadius  = 14 // an item's card
+	heroPad     = 16
+	heroRadius  = 16
+	profileH    = 28 // a profile to choose
+	profilePad  = 12
+	profileGapX = 6
+)
+
 // paragraph adds s wrapped to the content's width less indent.
 func (b *builder) paragraph(s string, col color.NRGBA, indent int) {
 	for _, line := range wrap(b.face, s, b.x1-b.x0-indent) {
@@ -94,17 +156,6 @@ func (b *builder) paragraph(s string, col color.NRGBA, indent int) {
 		b.y += b.lineHeight()
 	}
 }
-
-// button adds a button at x on the current line and returns the x after it.
-func (b *builder) button(x int, label string, style itemStyle, t target, disabled bool) int {
-	w := b.face.Width(label) + 16
-	b.add(item{r: image.Rect(x, b.y, x+w, b.y+panelControl), style: style, text: label, target: t, disabled: disabled})
-	return x + w + 6
-}
-
-// buttonWidth returns the width of a button labelled label, with the gap
-// after it.
-func (b *builder) buttonWidth(label string) int { return b.face.Width(label) + 16 + 6 }
 
 // verdict adds a tick or a cross and s beside it, in the OK or Bad colour.
 func (b *builder) verdict(ok bool, s string) {
@@ -120,12 +171,6 @@ func (b *builder) verdict(ok bool, s string) {
 // centred on a line h pixels high.
 func (b *builder) mark(ic icon.Icon, col color.NRGBA, size, h int) {
 	b.add(item{r: image.Rect(b.x0, b.y+(h-size)/2, b.x0+size, b.y+(h+size)/2), style: styleIcon, icon: ic, col: col})
-}
-
-// rule adds a dividing line across the content.
-func (b *builder) rule() {
-	b.add(item{r: image.Rect(b.x0, b.y, b.x1, b.y+1), style: styleRule})
-	b.y++
 }
 
 // plural returns n followed by one or many, as n calls for.
@@ -173,6 +218,9 @@ func maxScroll(h, view int) int { return max(0, h-view) }
 // drawItem paints it at r, where it lies on the canvas, with hover and press
 // the targets under the pointer and pressed.
 func drawItem(c *paint.Canvas, pal theme.Palette, face *text.Face, it item, r image.Rectangle, hover, press target) {
+	if it.face != nil {
+		face = it.face
+	}
 	hovered := it.target.kind != toNone && !it.disabled && hover == it.target
 	wash := func() {
 		switch {
@@ -188,36 +236,83 @@ func drawItem(c *paint.Canvas, pal theme.Palette, face *text.Face, it item, r im
 	switch it.style {
 	case styleText:
 		face.Draw(c, r.Min.X, r.Min.Y, it.text, it.col)
-	case styleRule:
-		c.Fill(r, pal.Border)
-	case styleRow:
-		wash()
 	case styleIcon:
 		wash()
 		icon.Draw(c, r.Inset(r.Dx()/8), it.icon, it.col, 2)
-	case styleLink:
-		face.Draw(c, r.Min.X, r.Min.Y, it.text, pal.Accent)
+	case styleCard:
+		bg := pal.Card
 		if hovered {
-			c.Fill(image.Rect(r.Min.X, r.Max.Y-1, r.Max.X, r.Max.Y), pal.Accent)
+			bg = pal.CardHover
 		}
-	case stylePrimary, styleButton, styleSelect:
-		// A primary button is outlined and labelled in the accent colour.
-		fg, border := pal.Text, pal.Border
-		if it.style == stylePrimary {
-			fg, border = pal.Accent, pal.Accent
+		c.FillRound(r, itemRadius, bg)
+		if it.on {
+			c.StrokeRound(r, itemRadius, 1, pal.Accent)
 		}
-		if it.disabled {
-			fg, border = dim(fg), dim(border)
+	case styleChip:
+		bg, fg := pal.Chip, pal.Muted
+		switch {
+		case it.on:
+			bg, fg = pal.Accent, pal.OnAccent
+		case hovered:
+			bg, fg = pal.ChipHover, pal.Text
+		case it.target.kind == toNone:
+			bg, fg = color.NRGBA{}, pal.Faint
 		}
-		wash()
-		c.StrokeRound(r, theme.Radius, 1, border)
-		if it.style != styleSelect {
-			centred(fg)
-			return
+		c.FillRound(r, r.Dy()/2, bg)
+		centred(fg)
+	case stylePill:
+		fg := pal.Text
+		switch {
+		case it.primary:
+			bg := pal.Accent
+			if it.disabled {
+				bg = dim(bg)
+			}
+			c.FillRound(r, r.Dy()/2, bg)
+			fg = pal.OnAccent
+			if hovered {
+				c.FillRound(r, r.Dy()/2, pal.Hover)
+			}
+		default:
+			if it.disabled {
+				fg = dim(fg)
+			}
+			wash := pal.Card
+			if hovered {
+				wash = pal.CardHover
+			}
+			c.FillRound(r, r.Dy()/2, wash)
+			c.StrokeRound(r, r.Dy()/2, 1, pal.Edge)
 		}
-		face.Draw(c, r.Min.X+8, r.Min.Y+(r.Dy()-face.Height())/2, it.text, fg)
-		cy := r.Min.Y + (r.Dy()-chevronSize)/2
-		icon.Draw(c, image.Rect(r.Max.X-6-chevronSize, cy, r.Max.X-6, cy+chevronSize), icon.Chevron, pal.Muted, 2)
+		centred(fg)
+	case styleDot:
+		halo := it.col
+		halo.A = 60
+		c.FillRound(r.Inset(-3), r.Dx()/2+3, halo)
+		c.FillRound(r, r.Dx()/2, it.col)
+	case styleHero:
+		bg := it.col
+		bg.A = 30
+		c.FillRound(r, heroRadius, bg)
+		edge := it.col
+		edge.A = 70
+		c.StrokeRound(r, heroRadius, 1, edge)
+	case styleProfile:
+		fg, edge := pal.Muted, pal.Edge
+		switch {
+		case it.on:
+			fg, edge = pal.Accent, pal.Accent
+			bg := pal.Accent
+			bg.A = 22
+			c.FillRound(r, r.Dy()/2, bg)
+		case it.disabled:
+			fg = dim(fg)
+		case hovered:
+			c.FillRound(r, r.Dy()/2, pal.Hover)
+			fg = pal.Text
+		}
+		c.StrokeRound(r, r.Dy()/2, 1, edge)
+		centred(fg)
 	}
 }
 

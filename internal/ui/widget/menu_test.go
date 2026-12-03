@@ -59,15 +59,20 @@ func TestMenuDraw(t *testing.T) {
 	c := paint.New(900, 600)
 	c.Fill(c.Bounds(), palette.Canvas)
 	m.Draw(c) // closed: nothing
-	if inkShape(c, menuLimit, palette.Canvas) != 0 {
+	if inkShape(c, menuLimit, nrgba(palette.Canvas)) != 0 {
 		t.Fatal("a closed menu drew")
 	}
 	m.Show(menuAnchor, menuLimit)
 	m.hover = 2
 	m.Draw(c)
 	r := m.Rect()
-	if got := c.Img.RGBAAt(r.Max.X-menuPad-1, menuRow(r, 0).Min.Y+2); got != nrgba(palette.Raised) {
-		t.Errorf("menu background = %v", got)
+	glass := paint.New(1, 1)
+	glass.Fill(glass.Bounds(), palette.Canvas)
+	glass.Fill(glass.Bounds(), palette.Glass)
+	bg := glass.Img.RGBAAt(0, 0)
+	// The glass lets a little of its shadow through, so near enough.
+	if got := c.Img.RGBAAt(r.Max.X-menuPad-1, menuRow(r, 0).Min.Y+2); !near(got, bg) {
+		t.Errorf("menu background = %v, want glass %v", got, bg)
 	}
 	// The checked item is drawn in the accent colour with its tick, the
 	// others in the text colour; the highlighted one is washed.
@@ -77,7 +82,7 @@ func TestMenuDraw(t *testing.T) {
 	if inkIn(c, menuRow(r, 0), palette.Text).Empty() {
 		t.Error("an item is not in the text colour")
 	}
-	if got := c.Img.RGBAAt(menuRow(r, 2).Max.X-3, menuRow(r, 2).Min.Y+5); got == nrgba(palette.Raised) {
+	if got, plain := c.Img.RGBAAt(menuRow(r, 2).Max.X-6, menuRow(r, 2).Min.Y+menuItem/2), c.Img.RGBAAt(menuRow(r, 0).Max.X-6, menuRow(r, 0).Min.Y+menuItem/2); got == plain {
 		t.Error("the highlighted item is not washed")
 	}
 }
@@ -194,7 +199,7 @@ func TestMenuShowAtOpensAtThePoint(t *testing.T) {
 	}
 	// Show after ShowAt drops below its anchor again.
 	m.Show(menuAnchor, menuLimit)
-	if r := m.Rect(); r.Min.Y != menuAnchor.Max.Y+2 {
-		t.Errorf("menu top %d, want %d", r.Min.Y, menuAnchor.Max.Y+2)
+	if r := m.Rect(); r.Min.Y != menuAnchor.Max.Y+menuOffset {
+		t.Errorf("menu top %d, want %d", r.Min.Y, menuAnchor.Max.Y+menuOffset)
 	}
 }

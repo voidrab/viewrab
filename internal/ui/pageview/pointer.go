@@ -51,7 +51,7 @@ type bar struct {
 // along it and there is none.
 func (v *View) bar(a axis) (bar, bool) {
 	vp, doc, scroll := v.lay.Viewport(), v.lay.DocumentSize(), v.lay.Scroll()
-	needV, needH := doc.Y > vp.Y, doc.X > vp.X
+	needV, needH := doc.Y > vp.Y && !v.opts.NoVerticalBar, doc.X > vp.X
 	var size, total, offset int
 	var b bar
 	switch a {

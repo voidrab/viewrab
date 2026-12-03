@@ -24,8 +24,7 @@ const (
 	aboutMargin = 16  // the least room around the card
 	aboutPad    = 24  // inside the card, above and below its content
 	aboutLogo   = 96
-	aboutClose  = 26 // the close button
-	aboutRadius = 10
+	aboutClose  = 30 // the close button
 )
 
 // aboutScrim dims the window behind the dialog.
@@ -163,7 +162,7 @@ func (a *About) layout(window image.Rectangle) aboutLayout {
 	y := window.Min.Y + max((window.Dy()-h)/2, 0)
 	var l aboutLayout
 	l.card = image.Rect(x, y, x+w, y+h)
-	l.close = image.Rect(l.card.Max.X-8-aboutClose, y+8, l.card.Max.X-8, y+8+aboutClose)
+	l.close = image.Rect(l.card.Max.X-14-aboutClose, y+14, l.card.Max.X-14, y+14+aboutClose)
 	cx := x + w/2
 	l.logo = image.Rect(cx-aboutLogo/2, y+aboutPad, cx+aboutLogo/2, y+aboutPad+aboutLogo)
 	y = l.logo.Max.Y
@@ -262,15 +261,13 @@ func (a *About) Draw(c *paint.Canvas, window image.Rectangle) {
 	p := a.Palette
 	l := a.layout(window)
 	c.Fill(window, aboutScrim)
-	c.Shadow(l.card, aboutRadius, 2, menuShadow)
-	c.FillRound(l.card, aboutRadius, p.Raised)
-	c.StrokeRound(l.card, aboutRadius, 1, p.Border)
+	Sheet(c, l.card, CardRadius, p)
 	c.PushClip(l.card)
 	defer c.PopClip()
 
 	fg := p.Muted
 	if a.hover == aboutCloseIt {
-		c.FillRound(l.close, theme.Radius, p.Hover)
+		c.FillRound(l.close, aboutClose/2, p.Hover)
 		fg = p.Text
 	}
 	icon.Draw(c, l.close.Inset((aboutClose-toolIcon)/2), icon.Close, fg, 1.6)

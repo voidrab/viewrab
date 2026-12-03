@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"fmt"
+	"image"
 
 	"github.com/voidrab/gopdfrab"
 
@@ -70,7 +72,7 @@ func (a *App) signaturesRead(d *document, sigs []gopdfrab.Signature, err error) 
 		}
 		a.say(kind, d.name+": signed · "+line)
 	}
-	a.win.Invalidate()
+	a.invalidate()
 }
 
 // signatureMarks returns the marks of d's shown signature fields, in the
@@ -98,15 +100,30 @@ func worstStatus(sigs []gopdfrab.Signature) gopdfrab.SignatureStatus {
 	return worst
 }
 
-// openSignature shows the details of signature i of d.
+// openSignature shows the details of signature i of d beside its field, if
+// that shows in the window, or in the middle of it if not.
 func (a *App) openSignature(d *document, i int) {
+	var anchor image.Rectangle
+	if r, ok := d.view.SignatureRect(i); ok {
+		r = r.Add(a.content().Min)
+		if r.Overlaps(a.content()) {
+			anchor = r
+		}
+	}
+	a.showSignature(d, i, anchor)
+}
+
+// showSignature shows the details of signature i of d beside anchor, or in
+// the middle of the window if anchor is empty, with its field lit.
+func (a *App) showSignature(d *document, i int, anchor image.Rectangle) {
 	if i < 0 || i >= len(d.sigs) {
 		return
 	}
 	a.menu.Close()
 	a.certs.Now = a.opts.Now()
-	a.certs.Show(d.sigs[i])
-	a.win.Invalidate()
+	a.certs.Show(d.sigs[i], anchor)
+	a.certSig = i
+	a.invalidate()
 }
 
 // sigPanelAction carries out what the signature panel asked for.
@@ -117,7 +134,11 @@ func (a *App) sigPanelAction(act widget.SignaturePanelAction) {
 		a.setSide(sideNone)
 	case widget.SignaturePanelOpen:
 		if d != nil {
-			a.openSignature(d, act.Index)
+			// Beside the panel, level with the signature's card.
+			pr := a.panelRect()
+			r := a.sigPanel.RowRect(act.Index, pr.Dx()).Add(pr.Min).Sub(image.Pt(0, a.sigPanel.ScrollOffset()))
+			r.Min.X, r.Max.X = pr.Min.X, pr.Max.X
+			a.showSignature(d, act.Index, r)
 		}
 	case widget.SignaturePanelShow:
 		if d != nil {
@@ -127,9 +148,9 @@ func (a *App) sigPanelAction(act widget.SignaturePanelAction) {
 }
 
 // sigChrome brings the signature panel and the toolbar's Signatures control
-// in line with the document d, or nil. The control shows only
-// for a document found to be signed, with a dot in the colour of its worst
-// signature.
+// in line with the document d, or nil. The control shows only for a document
+// found to be signed: how many signatures it has, after a dot in the colour of
+// its worst.
 func (a *App) sigChrome(d *document) {
 	p, tb := a.sigPanel, a.toolbar
 	if d != a.sigPanelDoc {
@@ -145,6 +166,10 @@ func (a *App) sigChrome(d *document) {
 	tb.On[widget.ButtonSignatures] = a.side == sideSignatures
 	if signed {
 		tb.Badges[widget.ButtonSignatures] = widget.StatusColor(a.opts.Palette, worstStatus(d.sigs))
+		tb.Labels[widget.ButtonSignatures] = "1 signature"
+		if n := len(d.sigs); n != 1 {
+			tb.Labels[widget.ButtonSignatures] = fmt.Sprintf("%d signatures", n)
+		}
 	} else {
 		delete(tb.Badges, widget.ButtonSignatures)
 	}

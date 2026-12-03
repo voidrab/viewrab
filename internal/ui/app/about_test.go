@@ -31,9 +31,11 @@ func TestTheAboutDialog(t *testing.T) {
 	f.a.about.Version = "v1.2.0"
 	// The menu and the dialog work with no document open.
 	f.start()
+	f.a.Handle(platform.FrameEvent{})
+	plain := f.win.Presented()[len(f.win.Presented())-1].RGBAAt(2, winH-2)
 	f.openAbout()
 	f.a.Handle(platform.FrameEvent{})
-	if got := f.win.Presented()[len(f.win.Presented())-1].RGBAAt(2, winH-2); got == nrgbaOf(f.a.opts.Palette.Chrome) {
+	if got := f.win.Presented()[len(f.win.Presented())-1].RGBAAt(2, winH-2); got == plain {
 		t.Error("the window behind the dialog is not dimmed")
 	}
 

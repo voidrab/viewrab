@@ -366,7 +366,13 @@ type window struct {
 	viewport, fractional uint32
 	events               chan platform.Event
 
-	mu         sync.Mutex
+	mu sync.Mutex
+	// frame is the number of the last frame presented, and damage what
+	// changed in each of the last few, by frame number modulo
+	// damageHistory.
+	frame      uint64
+	damage     [damageHistory]image.Rectangle
+	last       *buffer             // the buffer of the last frame presented
 	size       platform.Size       // in window pixels, which input is given in
 	pending    platform.StateEvent // the state of the configure under way
 	state      platform.StateEvent // the state last reported
@@ -400,7 +406,14 @@ type buffer struct {
 	stale  bool // no longer the right size; destroy once released
 	pool   uint32
 	stride int
+	// frame is the number of the frame the buffer holds, counting from 1,
+	// or 0 for a new one, which holds none.
+	frame uint64
 }
+
+// damageHistory is how many frames' damage a window remembers: enough to
+// bring any buffer it keeps up to date.
+const damageHistory = 4
 
 // emit queues ev, dropping it when the application has stalled.
 func (w *window) emit(ev platform.Event) {
@@ -546,7 +559,29 @@ func (w *window) Present(img *image.RGBA) {
 		}
 		return
 	}
-	desktop.CopyBGRA(buf.mem.data, buf.stride, img)
+	// Only what changed since the frame shown last is reported to the
+	// compositor, which then copies that alone: found by comparing with that
+	// frame's buffer. buf may hold an older frame, so what changed in the
+	// frames since is written into it too.
+	whole := image.Rectangle{Max: image.Pt(size.W, size.H)}
+	var damage image.Rectangle
+	switch last := w.last; {
+	case last == buf && buf.frame == w.frame:
+		damage = desktop.UpdateBGRA(buf.mem.data, buf.stride, img, whole)
+	case last != nil && last.frame == w.frame && last.size == size && buf.frame != 0 && w.frame-buf.frame < damageHistory:
+		damage = desktop.DiffBGRA(last.mem.data, last.stride, img)
+		area := damage
+		for f := buf.frame + 1; f <= w.frame; f++ {
+			area = area.Union(w.damage[f%damageHistory])
+		}
+		desktop.UpdateBGRA(buf.mem.data, buf.stride, img, area)
+	default:
+		damage = whole
+		desktop.CopyBGRA(buf.mem.data, buf.stride, img)
+	}
+	w.frame++
+	w.damage[w.frame%damageHistory] = damage
+	buf.frame, w.last = w.frame, buf
 	buf.busy = true
 	c := w.b.c
 	// The buffer is shown at the window's size: by the viewport with
@@ -560,7 +595,11 @@ func (w *window) Present(img *image.RGBA) {
 		c.Send(w.surface, surfaceSetBufferScale, func(e *Encoder) { e.Int(int32(bs)) })
 	}
 	c.Send(w.surface, surfaceAttach, func(e *Encoder) { e.Uint(buf.id).Int(0).Int(0) })
-	c.Send(w.surface, surfaceDamageBuffer, func(e *Encoder) { e.Int(0).Int(0).Int(int32(size.W)).Int(int32(size.H)) })
+	if !damage.Empty() {
+		c.Send(w.surface, surfaceDamageBuffer, func(e *Encoder) {
+			e.Int(int32(damage.Min.X)).Int(int32(damage.Min.Y)).Int(int32(damage.Dx())).Int(int32(damage.Dy()))
+		})
+	}
 	// The compositor signals on this callback when it is ready for the next
 	// frame, which paces drawing to what it shows.
 	w.frameCallback, _ = c.Create(w.surface, surfaceFrame, w.onFrame, func(id uint32, e *Encoder) { e.Uint(id) })
@@ -625,6 +664,9 @@ func (w *window) dropStale() {
 		if b.stale && !b.busy {
 			w.b.c.Send(b.id, bufferDestroy, nil)
 			b.mem.free()
+			if w.last == b {
+				w.last = nil // its memory is gone, so it cannot be compared with
+			}
 			continue
 		}
 		kept = append(kept, b)

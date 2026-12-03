@@ -139,3 +139,32 @@ func TestSignatureRectFindsAMark(t *testing.T) {
 		t.Error("an invisible mark has a rectangle")
 	}
 }
+
+func TestTheActiveSignatureIsLitWithAHalo(t *testing.T) {
+	v, _ := sigView(t)
+	c := paint.New(124, 300)
+	ready(t, v, c, 0)
+	r := v.markRect(image.Point{}, 0, v.sigs.marks[0].Box)
+	inside := func() color.RGBA { return c.Img.RGBAAt(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2) }
+	halo := func() color.RGBA { return c.Img.RGBAAt(r.Min.X+r.Dx()/2, r.Max.Y+2) }
+	v.Draw(c)
+	restInside, restHalo := inside(), halo()
+	// Lit, as while its details show, it is washed and glows round its edge
+	// though the pointer is elsewhere.
+	v.SetActiveSignature(7)
+	v.Draw(c)
+	if inside() == restInside || halo() == restHalo {
+		t.Errorf("the lit mark: inside %v (was %v), halo %v (was %v)", inside(), restInside, halo(), restHalo)
+	}
+	// Unlit, it is at rest again; a new set of marks starts unlit.
+	v.SetActiveSignature(-1)
+	v.Draw(c)
+	if inside() != restInside || halo() != restHalo {
+		t.Error("the mark stayed lit")
+	}
+	v.SetActiveSignature(7)
+	v.SetSignatures(v.sigs.marks)
+	if v.sigs.active != -1 {
+		t.Error("new marks start lit")
+	}
+}

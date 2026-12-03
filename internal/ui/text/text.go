@@ -1,4 +1,5 @@
-// Package text measures and draws text in the viewer's monospace UI font.
+// Package text measures and draws text in the viewer's UI fonts: a
+// proportional face for the interface and a monospace one for codes.
 package text
 
 import (
@@ -19,11 +20,18 @@ import (
 // The embedded Adwaita Mono fonts, subset to Latin, Greek, Cyrillic and common
 // symbols, are licensed under the SIL Open Font License 1.1; see fonts/OFL.txt.
 // Adwaita Mono is what the webview build shows on a GNOME or KDE desktop.
+//
+// Adwaita Sans, which is variable, is embedded as two static instances: the
+// regular weight, and the semibold one that stands for bold.
 var (
 	//go:embed fonts/AdwaitaMono-Regular.ttf
 	monoRegular []byte
 	//go:embed fonts/AdwaitaMono-Bold.ttf
 	monoBold []byte
+	//go:embed fonts/AdwaitaSans-Regular.ttf
+	sansRegular []byte
+	//go:embed fonts/AdwaitaSans-SemiBold.ttf
+	sansBold []byte
 )
 
 // ErrSize is returned for a font size that is not positive.
@@ -50,9 +58,15 @@ type faceKey struct {
 	bold bool
 }
 
-// Mono returns the monospace family the UI is set in.
+// Mono returns the monospace family, for codes such as clause numbers.
 func Mono() *Family {
 	return &Family{regular: monoRegular, bold: monoBold}
+}
+
+// Sans returns the proportional family the interface is set in. Its bold is
+// a semibold.
+func Sans() *Family {
+	return &Family{regular: sansRegular, bold: sansBold}
 }
 
 // Face returns the face at size pixels, bold or regular, creating it on first
@@ -99,7 +113,21 @@ type Face struct {
 	bold            bool
 	face            font.Face
 	ascent, descent int
+
+	// lines holds the lines last drawn, by text and colour: an interface
+	// draws the same few each frame, and setting one is costly.
+	mu    sync.Mutex
+	lines map[lineKey]*image.RGBA
 }
+
+// lineKey names a drawn line.
+type lineKey struct {
+	s   string
+	col color.NRGBA
+}
+
+// maxLines is how many drawn lines a face keeps before it starts afresh.
+const maxLines = 1024
 
 // Ascent returns the pixels from the baseline up to the top of a line.
 func (f *Face) Ascent() int { return f.ascent }
@@ -120,9 +148,26 @@ func (f *Face) Draw(c *paint.Canvas, x, y int, s string, col color.NRGBA) {
 			f = df
 		}
 	}
-	w := f.Width(s)
-	if s == "" || w == 0 || col.A == 0 {
+	if s == "" || col.A == 0 {
 		return
+	}
+	if line := f.line(s, col); line != nil {
+		c.DrawImage(image.Pt(x, y), line)
+	}
+}
+
+// line returns s set in col, from the lines drawn before if it is one, or
+// nil if it has no width.
+func (f *Face) line(s string, col color.NRGBA) *image.RGBA {
+	key := lineKey{s, col}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if line, ok := f.lines[key]; ok {
+		return line
+	}
+	w := f.Width(s)
+	if w == 0 {
+		return nil
 	}
 	line := image.NewRGBA(image.Rect(0, 0, w, f.Height()))
 	d := font.Drawer{
@@ -130,7 +175,11 @@ func (f *Face) Draw(c *paint.Canvas, x, y int, s string, col color.NRGBA) {
 		Dot: fixed.P(0, f.ascent),
 	}
 	d.DrawString(s)
-	c.DrawImage(image.Pt(x, y), line)
+	if f.lines == nil || len(f.lines) >= maxLines {
+		f.lines = map[lineKey]*image.RGBA{}
+	}
+	f.lines[key] = line
+	return line
 }
 
 // Fit returns s shortened with a trailing ellipsis so that it is at most

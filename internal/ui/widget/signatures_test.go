@@ -16,11 +16,8 @@ import (
 
 	"github.com/voidrab/gopdfrab"
 
-	"viewrab/internal/ui/icon"
 	"viewrab/internal/ui/paint"
 	"viewrab/internal/ui/platform"
-	"viewrab/internal/ui/text"
-	"viewrab/internal/ui/theme"
 )
 
 // testCert returns a certificate for name, issued by issuer or, if that is
@@ -80,11 +77,7 @@ func testSignatures(t *testing.T) []gopdfrab.Signature {
 
 func newSignaturePanel(t *testing.T) *SignaturePanel {
 	t.Helper()
-	face, err := text.Mono().Face(theme.FontSize, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := NewSignaturePanel(palette, face)
+	p := NewSignaturePanel(palette, newFaces(t))
 	p.Name = "contract.pdf"
 	return p
 }
@@ -155,8 +148,8 @@ func TestSignaturePanelStates(t *testing.T) {
 	p.Signatures = testSignatures(t)
 	items, _ = p.layout(panelSize.X)
 	got := panelTexts(items)
-	for _, want := range []string{"contract.pdf", "2 signatures: 1 invalid · 1 valid", "Alice Example", "I approve",
-		"Valid signature", "p. 3", "Mallory", "Invalid signature", "invisible"} {
+	for _, want := range []string{"Signatures", "1 invalid · 1 valid", "Alice Example", "I approve",
+		"Valid signature", "p 3", "Mallory", "Invalid signature", "not shown on a page", "Details ›"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the panel lacks %q in %q", want, got)
 		}
@@ -206,7 +199,7 @@ func TestSignaturePanelScrollsAndDraws(t *testing.T) {
 	for range 6 {
 		p.Signatures = append(p.Signatures, testSignatures(t)...)
 	}
-	small := image.Pt(PanelWidth, 200)
+	small := image.Pt(panelWidth, 200)
 	p.Scroll(100, small)
 	if p.ScrollOffset() != 100 {
 		t.Errorf("scrolled to %d, want 100", p.ScrollOffset())
@@ -220,23 +213,16 @@ func TestSignaturePanelScrollsAndDraws(t *testing.T) {
 	if p.ScrollOffset() != 0 {
 		t.Error("ScrollToTop did not")
 	}
-	c := paint.New(PanelWidth, 200)
+	c := paint.New(panelWidth, 200)
 	p.Draw(c, c.Bounds())
-	if got := c.Img.RGBAAt(PanelWidth/2, 5); got.A == 0 {
+	if got := c.Img.RGBAAt(panelWidth/2, 5); got.A == 0 {
 		t.Error("the panel drew nothing")
 	}
 }
 
 func newCertDialog(t *testing.T) *CertDialog {
 	t.Helper()
-	face := func(size float64, bold bool) *text.Face {
-		f, err := text.Mono().Face(size, bold)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return f
-	}
-	d := NewCertDialog(palette, face(theme.FontSize, false), face(theme.SmallFontSize, false), face(theme.FontSize+2, true))
+	d := NewCertDialog(palette, newFaces(t))
 	d.Now = time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
 	return d
 }
@@ -249,18 +235,29 @@ func dialogTexts(d *CertDialog) string {
 func TestCertDialogShowsTheSignature(t *testing.T) {
 	d := newCertDialog(t)
 	sigs := testSignatures(t)
-	d.Show(sigs[0])
+	d.Show(sigs[0], image.Rectangle{})
 	got := dialogTexts(d)
 	for _, want := range []string{"Valid signature", "Alice Example", "Example Org", "I approve", "Vienna",
 		"(signer's clock)", "Approval", "1 of 2", "ETSI.CAdES.detached", "Integrity", "The signed bytes are unchanged.",
-		"Revocation", "Certificates", "signer", "root", "ECDSA P-256", "(expired)", "digital signature", "someone@example.com", "SHA-256"} {
+		"Revocation", "CHECKS", "CERTIFICATE CHAIN", "signer", "root"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the dialog lacks %q in %q", want, got)
 		}
 	}
-	d.Show(sigs[1])
+	// The certificates' fields show once one is opened.
+	if strings.Contains(got, "SHA-256") {
+		t.Error("a certificate shows its fields before it is opened")
+	}
+	d.cert = 0
 	got = dialogTexts(d)
-	if !strings.Contains(got, "Invalid signature") || !strings.Contains(got, "Mallory") || strings.Contains(got, "Certificates") {
+	for _, want := range []string{"ECDSA P-256", "(expired)", "digital signature", "someone@example.com", "SHA-256"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the open certificate lacks %q in %q", want, got)
+		}
+	}
+	d.Show(sigs[1], image.Rectangle{})
+	got = dialogTexts(d)
+	if !strings.Contains(got, "Invalid signature") || !strings.Contains(got, "Mallory") || strings.Contains(got, "CERTIFICATE CHAIN") {
 		t.Errorf("the invalid signature's dialog: %q", got)
 	}
 }
@@ -278,7 +275,7 @@ func dialogClick(d *CertDialog, p image.Point) {
 
 func TestCertDialogTogglesCertificates(t *testing.T) {
 	d := newCertDialog(t)
-	d.Show(testSignatures(t)[0])
+	d.Show(testSignatures(t)[0], image.Rectangle{})
 	d.Scroll(1e6, aboutWindow) // the chain is at the end
 	root := d.CertRowRect(1, aboutWindow)
 	if root.Empty() || !root.Overlaps(d.CardRect(aboutWindow)) {
@@ -292,7 +289,9 @@ func TestCertDialogTogglesCertificates(t *testing.T) {
 	if d.cert != 1 {
 		t.Errorf("the open certificate is %d, want 1", d.cert)
 	}
-	dialogClick(d, centre(d.CertRowRect(1, aboutWindow)))
+	// Its row now holds its fields: a click on its name closes it.
+	open := d.CertRowRect(1, aboutWindow)
+	dialogClick(d, image.Pt(open.Min.X+40, open.Min.Y+12))
 	if d.cert != -1 {
 		t.Errorf("clicking the open certificate left %d open", d.cert)
 	}
@@ -304,18 +303,18 @@ func TestCertDialogCloses(t *testing.T) {
 		t.Error("a closed dialog took an event")
 	}
 	sig := testSignatures(t)[0]
-	d.Show(sig)
+	d.Show(sig, image.Rectangle{})
 	d.HandleKey(platform.KeyEvent{Down: true, Key: platform.KeyEscape}, aboutWindow)
 	if d.Open {
 		t.Error("Escape did not close the dialog")
 	}
-	d.Show(sig)
+	d.Show(sig, image.Rectangle{})
 	card := d.CardRect(aboutWindow)
 	dialogClick(d, centre(certCloseRect(card)))
 	if d.Open {
 		t.Error("the close button did not close the dialog")
 	}
-	d.Show(sig)
+	d.Show(sig, image.Rectangle{})
 	if !dialogEvent(d, platform.Press, image.Pt(2, 2)) || d.Open {
 		t.Error("a press outside the card did not close the dialog")
 	}
@@ -329,7 +328,7 @@ func TestCertDialogCloses(t *testing.T) {
 
 func TestCertDialogScrollsAndDraws(t *testing.T) {
 	d := newCertDialog(t)
-	d.Show(testSignatures(t)[0])
+	d.Show(testSignatures(t)[0], image.Rectangle{})
 	short := image.Rect(0, 0, 700, 300)
 	d.HandleKey(platform.KeyEvent{Down: true, Key: platform.KeyDown}, short)
 	if d.scroll != 40 {
@@ -357,15 +356,6 @@ func TestCertDialogScrollsAndDraws(t *testing.T) {
 }
 
 func TestSignatureWordingCoversEveryCase(t *testing.T) {
-	for status, icn := range map[gopdfrab.SignatureStatus]string{
-		gopdfrab.SignatureValid: "check", gopdfrab.SignatureInvalid: "close", gopdfrab.SignatureUntrusted: "alert",
-	} {
-		got := statusIcon(status)
-		want := map[string]int{"check": len(icon.Check), "close": len(icon.Close), "alert": len(icon.Alert)}[icn]
-		if len(got) != want {
-			t.Errorf("statusIcon(%v) has %d paths, want the %s icon's %d", status, len(got), icn, want)
-		}
-	}
 	seen := map[string]bool{}
 	for _, s := range []gopdfrab.Signature{
 		{Status: gopdfrab.SignatureValid, CoversDocument: true}, {Status: gopdfrab.SignatureValid},
@@ -410,7 +400,7 @@ func TestCertDialogShowsCertificationAndALoneSigner(t *testing.T) {
 	d.Now = time.Time{} // the current time
 	s := testSignatures(t)[0]
 	s.Chain, s.Certifies = nil, 1
-	d.Show(s)
+	d.Show(s, image.Rectangle{})
 	got := dialogTexts(d)
 	if !strings.Contains(got, "No changes are permitted.") || !strings.Contains(got, "signer") || strings.Contains(got, "root") {
 		t.Errorf("dialog %q", got)
@@ -422,7 +412,7 @@ func TestCertDialogShowsCertificationAndALoneSigner(t *testing.T) {
 
 func TestCertDialogPointerDetails(t *testing.T) {
 	d := newCertDialog(t)
-	d.Show(testSignatures(t)[0])
+	d.Show(testSignatures(t)[0], image.Rectangle{})
 	card := d.CardRect(aboutWindow)
 	closeAt := centre(certCloseRect(card))
 	dialogEvent(d, platform.Move, closeAt)
@@ -483,5 +473,58 @@ func TestKeyName(t *testing.T) {
 		if got := keyName(c.cert); got != c.want {
 			t.Errorf("keyName = %q, want %q", got, c.want)
 		}
+	}
+}
+
+func TestCertDialogOpensBesideItsAnchor(t *testing.T) {
+	d := newCertDialog(t)
+	sig := testSignatures(t)[0]
+	w := aboutWindow
+	// Right of a field with room there, its top level with the field's.
+	field := image.Rect(100, 200, 260, 260)
+	d.Show(sig, field)
+	// A card too tall to go down from there moves up, to stay in the window.
+	if card := d.CardRect(w); card.Min.X != field.Max.X+certBeside || card.Min.Y != min(field.Min.Y, w.Max.Y-certMargin-card.Dy()) {
+		t.Errorf("beside a field at the left: card at %v", card)
+	}
+	// Left of one with no room on its right.
+	field = image.Rect(700, 200, 860, 260)
+	d.Show(sig, field)
+	if card := d.CardRect(w); card.Max.X != field.Min.X-certBeside {
+		t.Errorf("beside a field at the right: card at %v", card)
+	}
+	// Clear of the controls at the top, and inside the window at the bottom.
+	d.Show(sig, image.Rect(100, 10, 200, 30))
+	if card := d.CardRect(w); card.Min.Y < certTop {
+		t.Errorf("beside a field at the top: card at %v", card)
+	}
+	d.Show(sig, image.Rect(100, 580, 200, 600))
+	if card := d.CardRect(w); card.Max.Y > w.Max.Y-certMargin {
+		t.Errorf("beside a field at the bottom: card at %v", card)
+	}
+	// With no room either side, below the field, centred on it, or above it
+	// when there is no room below; in a window tall enough for either.
+	tall := image.Rect(0, 0, w.Dx(), 1400)
+	wide := image.Rect(200, 100, 700, 140)
+	d.Show(sig, wide)
+	if card := d.CardRect(tall); card.Min.Y != wide.Max.Y+certBeside || card.Min.X+card.Max.X != wide.Min.X+wide.Max.X {
+		t.Errorf("below a wide field: card at %v", card)
+	}
+	wide = image.Rect(200, 1300, 700, 1340)
+	d.Show(sig, wide)
+	if card := d.CardRect(tall); card.Max.Y != wide.Min.Y-certBeside || card.Overlaps(wide) {
+		t.Errorf("above a wide field: card at %v", card)
+	}
+	// With no room anywhere round it, in the middle.
+	d.Show(sig, image.Rect(200, 200, 700, 260))
+	if card := d.CardRect(w); card.Min.X != (w.Dx()-card.Dx())/2 {
+		t.Errorf("beside a wide field: card at %v", card)
+	}
+	// Anchored, it leaves the window as it is round the card.
+	d.Show(sig, image.Rect(100, 200, 260, 260))
+	c := paint.New(w.Dx(), w.Dy())
+	d.Draw(c, w)
+	if got := c.Img.RGBAAt(w.Max.X-3, w.Max.Y-3); got.A != 0 {
+		t.Errorf("an anchored popover dimmed the window: %v", got)
 	}
 }

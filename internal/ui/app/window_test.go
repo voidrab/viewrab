@@ -61,12 +61,8 @@ func TestWindowControlsDriveTheWindow(t *testing.T) {
 
 func mid(r image.Rectangle) (int, int) { return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2 }
 
-// emptyTitle is a point on the toolbar's empty part: between the zoom
-// controls and the find field.
-func (f *fixture) emptyTitle() (int, int) {
-	zoom, find := f.a.toolbar.ButtonRect(widget.ButtonZoomIn), f.a.toolbar.ButtonRect(widget.ButtonFind)
-	return (zoom.Max.X + find.Min.X) / 2, zoom.Min.Y + zoom.Dy()/2
-}
+// emptyTitle is a point on the title, which moves the window.
+func (f *fixture) emptyTitle() (int, int) { return mid(f.a.toolbar.TitleRect()) }
 
 func TestTheToolbarIsATitleBar(t *testing.T) {
 	f := newFixture(t)

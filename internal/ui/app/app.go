@@ -1,5 +1,6 @@
 // Package app is the viewer's window: it owns the document open in it, at most
-// one, and wires the toolbar, page view and status bar to one platform window.
+// one, and wires the page view and the controls floating over it to one
+// platform window.
 package app
 
 import (
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/voidrab/gopdfrab"
@@ -25,7 +27,7 @@ import (
 	"viewrab/internal/ui/widget"
 )
 
-// messageTime is how long a status message stays up.
+// messageTime is how long a message stays up.
 const messageTime = 4 * time.Second
 
 // Options configures an App. The zero value is usable; the function fields
@@ -53,9 +55,12 @@ type Options struct {
 	// browser, opens its files from where it keeps them.
 	Open func(path string) (doc *gopdfrab.Document, size int64, err error)
 	// Verify, Convert and Inspect default to the pdfa package's.
-	Verify  func(ctx context.Context, path, profile string) (pdfa.Report, error)
-	Convert func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error)
-	Inspect func(doc *gopdfrab.Document) pdfa.Info
+	Verify func(ctx context.Context, path, profile string) (pdfa.Report, error)
+	// NoCheckOnOpen leaves a document unchecked until the user asks, where
+	// it is otherwise checked against PDF/A-1b as soon as it opens.
+	NoCheckOnOpen bool
+	Convert       func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error)
+	Inspect       func(doc *gopdfrab.Document) pdfa.Info
 	// Signatures reads and checks a document's signatures; it defaults to
 	// gopdfrab's, against the system's trusted roots.
 	Signatures func(ctx context.Context, doc *gopdfrab.Document) ([]gopdfrab.Signature, error)
@@ -119,10 +124,14 @@ func (d *document) close() {
 	d.doc.Close()
 }
 
-// newFace and newView are replaced by tests to force their failures.
+// newFace and newView are replaced by tests to force their failures. Each
+// call makes its face from a family of its own: a face is not safe to draw
+// with from two goroutines, and each window runs in one of its own.
 var (
-	newFace = func(size float64, bold bool) (*text.Face, error) { return text.Mono().Face(size, bold) }
-	newView = pageview.New
+	newFace = func(size float64, bold bool) (*text.Face, error) { return text.Sans().Face(size, bold) }
+	// newMonoFace makes the faces codes are set in.
+	newMonoFace = func(size float64) (*text.Face, error) { return text.Mono().Face(size, false) }
+	newView     = pageview.New
 )
 
 // document is one open PDF, shown in one window.
@@ -148,11 +157,12 @@ type document struct {
 type section int
 
 const (
-	sectionNone section = iota
-	sectionToolbar
+	sectionNone    section = iota
+	sectionToolbar         // the floating controls
 	sectionContent
 	sectionPanel
-	sectionFrame // the window's edges, which resize it
+	sectionScrubber // the column of page ticks
+	sectionFrame    // the window's edges, which resize it
 )
 
 // App is one of the viewer's windows.
@@ -168,17 +178,30 @@ type App struct {
 	pool *pageview.Pool
 
 	toolbar  *widget.Toolbar
-	status   *widget.StatusBar
-	menu     *widget.Menu // the zoom, profile or application drop-down's list
+	toast    *widget.Toast
+	scrub    *widget.Scrubber
+	certSig  int          // the signature the certificate popover shows, while it is open
+	faces    widget.Faces // the faces of the cards and the empty state
+	menu     *widget.Menu // the zoom, application or context menu
 	menuKind menuKind     // which of them it is
 	about    *widget.About
 	certs    *widget.CertDialog // the details of a signature
 
 	doc *document // the document shown, or nil
 
-	size    platform.Size
-	scale   float64 // the window's device pixels per logical pixel
-	canvas  *paint.Canvas
+	size   platform.Size
+	scale  float64 // the window's device pixels per logical pixel
+	canvas *paint.Canvas
+	// whole asks the next frame to redraw the whole window, and dirty is
+	// what else it must redraw. whole may be set from any goroutine, as the
+	// page view's renders finish; dirty only from the window's.
+	whole atomic.Bool
+	dirty []image.Rectangle
+
+	// glow is the backdrop behind the pages, made for the canvas's size and
+	// the palette it was made in.
+	glow    *image.RGBA
+	glowPal theme.Palette
 	pending []string // files to open once the window has a size
 	// token, if set, is the activation token to bring the window forward with
 	// once it has a size.
@@ -198,7 +221,7 @@ type App struct {
 	pageDoc   *document // the document whose page number is being typed
 	hintHover bool      // the pointer is over the empty state's open button
 
-	side sidePanel // the side panel wanted; it shows with a document
+	side sidePanel // the card wanted; it shows with a document
 
 	panel    *widget.Panel
 	panelDoc *document // the document it showed last
@@ -242,24 +265,34 @@ func newApp(s *session, win platform.Window) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{s: s, win: win, opts: opts, face: face, pool: s.pool, inbox: make(chan func(), 64), done: make(chan struct{})}
-	a.toolbar = widget.NewToolbar(opts.Palette, face)
-	a.menu = widget.NewMenu(opts.Palette, face)
-	for _, p := range pageview.ZoomPresets {
-		a.toolbar.ZoomChoices = append(a.toolbar.ZoomChoices, p.Label)
+	faces := widget.Faces{Text: face, Small: small}
+	for _, f := range []struct {
+		to   **text.Face
+		size float64
+	}{{&faces.Bold, theme.FontSize}, {&faces.Title, theme.TitleSize}, {&faces.Hero, theme.HeroSize}} {
+		if *f.to, err = newFace(f.size, true); err != nil {
+			return nil, err
+		}
 	}
-	a.status = widget.NewStatusBar(opts.Palette, small)
+	if faces.Mono, err = newMonoFace(theme.MonoSize); err != nil {
+		return nil, err
+	}
+	a := &App{s: s, win: win, opts: opts, face: face, faces: faces, pool: s.pool, inbox: make(chan func(), 64), done: make(chan struct{})}
+	a.toolbar = widget.NewToolbar(opts.Palette, face, small)
+	a.menu = widget.NewMenu(opts.Palette, face)
+	a.toast = widget.NewToast(opts.Palette, face)
+	a.scrub = widget.NewScrubber(opts.Palette, small)
 	a.findBar = widget.NewFindBar(opts.Palette, face)
 	a.profiles = pdfa.Profiles()
 	var labels []string
 	for _, p := range a.profiles {
 		labels = append(labels, p.Label)
 	}
-	a.panel = widget.NewPanel(opts.Palette, face, labels)
+	a.panel = widget.NewPanel(opts.Palette, faces, labels)
 	a.about = widget.NewAbout(opts.Palette, face, small, bold)
 	a.about.Version = opts.Version
-	a.sigPanel = widget.NewSignaturePanel(opts.Palette, face)
-	a.certs = widget.NewCertDialog(opts.Palette, face, small, bold)
+	a.sigPanel = widget.NewSignaturePanel(opts.Palette, faces)
+	a.certs = widget.NewCertDialog(opts.Palette, faces)
 	return a, nil
 }
 
@@ -316,7 +349,7 @@ func (a *App) loop() {
 			if a.quitting {
 				return
 			}
-			a.win.Invalidate()
+			a.invalidate()
 		}
 	}
 }
@@ -338,45 +371,84 @@ func (a *App) post(f func()) bool {
 }
 
 // bounds returns the whole window, in window coordinates.
-func (a *App) bounds() image.Rectangle { return image.Rect(0, 0, a.size.W, a.size.H) }
-
-// layout returns the rectangles of the parts of the window as it is now.
-func (a *App) layout() (toolbar, content, status image.Rectangle) {
-	return a.layoutFor(a.doc != nil)
+// invalidate asks for a frame that redraws the whole window. It may be
+// called from any goroutine.
+func (a *App) invalidate() {
+	a.whole.Store(true)
+	a.win.Invalidate()
 }
 
-// panelRect returns where the PDF/A panel is, which is empty when it is not
-// showing: right of the content, beside the pages.
+// invalidateIn asks for a frame that redraws the rectangles rs, leaving out
+// the empty ones; none asks for nothing.
+func (a *App) invalidateIn(rs ...image.Rectangle) {
+	for _, r := range rs {
+		if !r.Empty() {
+			a.dirty = addDirty(a.dirty, r)
+			a.win.Invalidate()
+		}
+	}
+}
+
+// maxDirty is how many rectangles a frame redraws apart, each in a pass of
+// its own; beyond that they are merged.
+const maxDirty = 4
+
+// addDirty adds r to the rectangles to redraw, merging it with one it
+// overlaps, and all of them into one when there are too many.
+func addDirty(dirty []image.Rectangle, r image.Rectangle) []image.Rectangle {
+	for i, d := range dirty {
+		if d.Overlaps(r) || r.In(d) {
+			dirty = slices.Delete(dirty, i, i+1)
+			return addDirty(dirty, d.Union(r))
+		}
+	}
+	if len(dirty) == maxDirty {
+		for _, d := range dirty {
+			r = r.Union(d)
+		}
+		return []image.Rectangle{r}
+	}
+	return append(dirty, r)
+}
+
+func (a *App) bounds() image.Rectangle { return image.Rect(0, 0, a.size.W, a.size.H) }
+
+// content returns where the pages are: the window below the bar, under the
+// floating dock.
+func (a *App) content() image.Rectangle {
+	r := a.bounds()
+	r.Min.Y = min(widget.BarHeight, r.Max.Y)
+	return r
+}
+
+// Card geometry, in pixels: the card's width, at most, and its margins from
+// the window's edges, from the controls at the top, and from the dock.
+const (
+	cardWidth  = 380
+	cardMargin = 16
+	cardTop    = widget.BarHeight + 12
+)
+
+// panelRect returns where the card is, which is empty when
+// none shows: floating at the right, below the controls at the top, and above
+// the dock when the dock reaches under it.
 func (a *App) panelRect() image.Rectangle {
-	_, content, _ := a.layout()
 	if !a.showsPanel(a.doc != nil) {
 		return image.Rectangle{}
 	}
-	return image.Rect(content.Max.X, content.Min.Y, a.size.W, content.Max.Y)
+	w, h := a.size.W, a.size.H
+	x1 := w - cardMargin
+	x0 := max(x1-cardWidth, cardMargin)
+	bottom := h - cardMargin
+	if dock := a.toolbar.DockRect(); dock.Max.X+cardMargin > x0 {
+		bottom = dock.Min.Y - cardMargin
+	}
+	return image.Rect(x0, min(cardTop, h), x1, max(bottom, min(cardTop, h)))
 }
 
 // showsPanel reports whether a panel shows, the PDF/A or the signature
 // panel, with documents open or not.
 func (a *App) showsPanel(docs bool) bool { return a.side != sideNone && docs }
-
-// layoutFor returns the rectangles of the parts of the window, with a document
-// open or not. The panel, if it is open, appears with the document and takes
-// the right of the content.
-func (a *App) layoutFor(doc bool) (toolbar, content, status image.Rectangle) {
-	w, h := a.size.W, a.size.H
-	y := theme.ToolbarHeight
-	toolbar = image.Rect(0, 0, w, y)
-	// In a window too small for the chrome, the content area is empty and the
-	// status line gets the height that is left, so the rectangles never invert.
-	bottom := max(y, h-theme.StatusHeight)
-	right := w
-	if a.showsPanel(doc) {
-		right = w - min(widget.PanelWidth, w/2)
-	}
-	content = image.Rect(0, y, right, bottom)
-	status = image.Rect(0, bottom, w, max(bottom, h))
-	return
-}
 
 // Handle applies one event and reports whether the application should quit.
 func (a *App) Handle(ev platform.Event) (quit bool) {
@@ -400,7 +472,7 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 		a.pointer(ev)
 	case platform.StateEvent:
 		a.decorated, a.maximized = ev.Decorated, ev.Maximized
-		a.win.Invalidate()
+		a.invalidate()
 	case platform.ScrollEvent:
 		if a.scrollPanel(ev.X, ev.Y, ev.DY*panelScrollSpeed) {
 			break
@@ -423,14 +495,14 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 	case platform.PasteEvent:
 		if a.findBar.Open {
 			a.findAction(a.findBar.Paste(ev.Text))
-			a.win.Invalidate()
+			a.invalidate()
 		}
 	}
 	return a.quitting
 }
 
 // scrollPanel scrolls the certificate dialog by dy pixels if it is open, or
-// else the side panel if (x, y) is on it, and reports whether it scrolled
+// else the card if (x, y) is on it, and reports whether it scrolled
 // either.
 func (a *App) scrollPanel(x, y, dy float64) bool {
 	r := a.panelRect()
@@ -444,7 +516,7 @@ func (a *App) scrollPanel(x, y, dy float64) bool {
 	default:
 		a.panel.Scroll(dy, r.Size())
 	}
-	a.win.Invalidate()
+	a.invalidate()
 	return true
 }
 
@@ -458,7 +530,7 @@ func (a *App) inContent(x, y float64) (float64, float64) {
 // changed the view.
 func (a *App) viewEvent(ev platform.Event) {
 	if d := a.current(); d != nil && d.view.HandleEvent(ev) {
-		a.win.Invalidate()
+		a.invalidate()
 	}
 }
 
@@ -469,7 +541,7 @@ func (a *App) resize(size platform.Size) {
 	// The canvas is made when drawing, at the size then, so that a burst of
 	// resizes while the window is dragged allocates one canvas, not one each.
 	a.size = size
-	a.toolbar.Layout(size.W)
+	a.toolbar.Layout(image.Pt(size.W, size.H))
 	if len(a.pending) > 0 {
 		paths := a.pending
 		a.pending = nil
@@ -485,7 +557,7 @@ func (a *App) resize(size platform.Size) {
 // Open shows the first of paths in the window, in place of the document it
 // shows, and each of the others in a window of its own, unless another window
 // shows it already, which then comes forward. Files that cannot be opened are
-// reported in the status line.
+// reported in a message.
 func (a *App) Open(paths ...string) {
 	if a.size == (platform.Size{}) {
 		a.pending = append(a.pending, paths...)
@@ -518,7 +590,7 @@ func absPaths(paths []string) []string {
 }
 
 // show opens path and shows it in place of the window's document, which is
-// closed. A file that cannot be opened is reported in the status line, and the
+// closed. A file that cannot be opened is reported in a message, and the
 // document stays.
 func (a *App) show(path string) {
 	d, err := a.load(path)
@@ -533,6 +605,7 @@ func (a *App) show(path string) {
 		a.drop(old)
 	}
 	a.doc = d
+	a.autoVerify()
 }
 
 // shows reports whether the window shows path, or will once it has a size.
@@ -562,9 +635,7 @@ func (a *App) load(path string) (*document, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The view is sized for the layout with a document, which may show the
-	// panel.
-	_, content, _ := a.layoutFor(true)
+	content := a.content()
 	pal := a.opts.Palette
 	d := &document{path: path, name: filepath.Base(path), bytes: size, doc: doc}
 	// Inspect runs before newView, so the properties are read before any
@@ -576,14 +647,16 @@ func (a *App) load(path string) (*document, error) {
 		// The view calls it on the window's event loop.
 		OpenSignature: func(i int) { a.openSignature(d, i) },
 		Background:    pal.Canvas, Selection: pal.Selection, Zoom: pageview.DefaultZoom,
+		Backdrop: a.backdrop, NoVerticalBar: true, // the scrubber shows where the view is
 	}
+	opts.PageShadow, opts.ShadowDrop = pageShadow(pal)
 	if render := a.opts.Render; render != nil {
 		opts.Render = func(ctx context.Context, p *gopdfrab.Page, scale float64, region image.Rectangle) (*image.RGBA, error) {
 			return render(ctx, path, p.Index(), scale, region)
 		}
 		opts.Parallel = a.opts.RenderWorkers
 	}
-	d.view, err = newView(doc, image.Pt(content.Dx(), content.Dy()), opts, a.win.Invalidate)
+	d.view, err = newView(doc, image.Pt(content.Dx(), content.Dy()), opts, a.invalidate)
 	if err != nil {
 		doc.Close()
 		return nil, err
@@ -597,8 +670,9 @@ func (a *App) load(path string) (*document, error) {
 
 // drop closes d, stopping its check if one is running.
 func (a *App) drop(d *document) {
-	if a.job != nil && a.job.doc == d {
+	if a.ownsJob(d) {
 		a.job.cancel()
+		a.job = nil // what it finds later is dropped, and another may start
 	}
 	d.close()
 }
@@ -615,19 +689,19 @@ func (a *App) closeAll() {
 // afterChange relays out what a change of the document or the panel affects
 // and asks for a frame.
 func (a *App) afterChange() {
-	_, content, _ := a.layout()
+	content := a.content()
 	if d := a.doc; d != nil {
 		d.view.HandleEvent(platform.ResizeEvent{Size: platform.Size{W: content.Dx(), H: content.Dy()}, Scale: a.scale})
 	}
-	a.win.Invalidate()
+	a.invalidate()
 }
 
-// say shows a message in the status line for a few seconds.
+// say shows a message for a few seconds.
 func (a *App) say(kind widget.MessageKind, msg string) {
 	a.message, a.messageKind = msg, kind
 	a.messageUntil = a.opts.Now().Add(messageTime)
-	a.opts.AfterFunc(messageTime, a.win.Invalidate)
-	a.win.Invalidate()
+	a.opts.AfterFunc(messageTime, a.invalidate)
+	a.invalidate()
 }
 
 // pick asks for files to open and opens them.
@@ -662,14 +736,15 @@ func (a *App) setTheme(dark bool) {
 	p := theme.Of(dark)
 	a.s.setPalette(p)
 	a.opts.Palette = p
-	a.toolbar.Palette, a.status.Palette = p, p
+	a.toolbar.Palette, a.toast.Palette, a.scrub.Palette = p, p, p
 	a.findBar.Palette, a.panel.Palette, a.menu.Palette, a.about.Palette = p, p, p, p
 	a.sigPanel.Palette, a.certs.Palette = p, p
 	if d := a.doc; d != nil {
 		d.view.SetColors(p.Canvas, p.Selection)
+		d.view.SetPageShadow(pageShadow(p))
 		d.view.SetSignatures(a.signatureMarks(d))
 	}
-	a.win.Invalidate()
+	a.invalidate()
 }
 
 // toggleTheme switches every window between the light and the dark theme,

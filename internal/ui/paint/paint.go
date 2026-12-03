@@ -12,6 +12,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"sync"
 )
 
 // Canvas draws into Img, its bitmap in device pixels, limited to the current
@@ -34,6 +35,35 @@ func NewScaled(w, h int, s float64) *Canvas {
 	}
 	c := &Canvas{scale: s, size: image.Pt(w, h)}
 	c.Img = image.NewRGBA(c.Device(c.Bounds()))
+	return c
+}
+
+// Resize returns a canvas of w x h logical pixels at scale s like
+// NewScaled, over c's bitmap memory when it is large enough, so that a window
+// being resized does not allocate a bitmap at every size it passes through.
+// What the new canvas shows is undefined until drawn; c must not be used
+// after.
+func (c *Canvas) Resize(w, h int, s float64) *Canvas {
+	if c == nil {
+		return NewScaled(w, h, s)
+	}
+	n := newScaledHeader(w, h, s)
+	r := n.Img.Rect
+	if need := 4 * r.Dx() * r.Dy(); need <= cap(c.Img.Pix) {
+		n.Img.Pix = c.Img.Pix[:need]
+		return n
+	}
+	return NewScaled(w, h, s)
+}
+
+// newScaledHeader returns a canvas like NewScaled with no bitmap memory.
+func newScaledHeader(w, h int, s float64) *Canvas {
+	if !(s > 0) { // also rejects NaN
+		s = 1
+	}
+	c := &Canvas{scale: s, size: image.Pt(w, h)}
+	r := c.Device(c.Bounds())
+	c.Img = &image.RGBA{Rect: r, Stride: 4 * r.Dx()}
 	return c
 }
 
@@ -229,8 +259,133 @@ func (c *Canvas) curve(r, area image.Rectangle, radius, width int, col color.NRG
 
 // Shadow paints a soft shadow around r, whose corners are rounded to radius:
 // a ring of black at each of the opacities given, outwards from r's edge, the
-// rings dropped by drop pixels.
+// rings dropped by drop pixels. A dropped shadow is filled inside its rings at
+// the first opacity, so that none of the backdrop shows between r and the
+// shadow below it; that fill is left out where r covers it, since what casts
+// the shadow is drawn there.
+//
+// Each shape of shadow is drawn once, into a template no larger than its
+// corners need, and stretched along its straight sides to the size of r:
+// the rings are the same all along them.
 func (c *Canvas) Shadow(r image.Rectangle, radius, drop int, opacities []uint8) {
+	if len(opacities) == 0 || r.Empty() {
+		return
+	}
+	radius = max(min(radius, r.Dx()/2, r.Dy()/2), 0)
+	t := shadowTemplate(c.scale, r.Size(), radius, drop, opacities)
+	rd := c.Device(r)
+	// Where the template's box lies on the canvas when its left and top
+	// edges meet r's (o1), and when its right and bottom edges do (o2).
+	o1 := rd.Min.Sub(t.box.Min)
+	o2 := rd.Max.Sub(t.box.Max)
+	split := t.split
+	area := image.Rectangle{Min: o1, Max: o2.Add(t.size)}.Intersect(c.clip())
+	k := c.deviceLen(radius)
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		sy := y - o1.Y
+		switch {
+		case sy < split.Y:
+		case y-o2.Y >= split.Y:
+			sy = y - o2.Y
+		default:
+			sy = split.Y
+		}
+		// What casts the shadow covers the middle of r, and the rings need
+		// not be blended there.
+		skip0, skip1 := 0, 0
+		switch {
+		case y >= rd.Min.Y+k && y < rd.Max.Y-k:
+			skip0, skip1 = rd.Min.X, rd.Max.X
+		case y >= rd.Min.Y && y < rd.Max.Y:
+			skip0, skip1 = rd.Min.X+k, rd.Max.X-k
+		}
+		row := c.Img.Pix[c.Img.PixOffset(area.Min.X, y):][:4*area.Dx()]
+		src := t.alpha[sy*t.size.X:][:t.size.X]
+		for x := area.Min.X; x < area.Max.X; x++ {
+			if x >= skip0 && x < skip1 {
+				x = skip1 - 1
+				continue
+			}
+			sx := x - o1.X
+			switch {
+			case sx < split.X:
+			case x-o2.X >= split.X:
+				sx = x - o2.X
+			default:
+				sx = split.X
+			}
+			a := uint32(src[sx])
+			if a == 0 {
+				continue
+			}
+			d := row[4*(x-area.Min.X):][:4:4]
+			inv := 255 - a
+			d[0] = uint8((uint32(d[0])*inv + 127) / 255)
+			d[1] = uint8((uint32(d[1])*inv + 127) / 255)
+			d[2] = uint8((uint32(d[2])*inv + 127) / 255)
+			d[3] = uint8(a + (uint32(d[3])*inv+127)/255)
+		}
+	}
+}
+
+// shadow is a drawn shadow: the opacity of each of its device pixels, size
+// wide and high, around the box of what casts it. split is the middle of the
+// shadow, dropped below the box: the column and row it repeats along the
+// sides, and from which on it is aligned with the far edges of what casts it.
+type shadow struct {
+	alpha []uint8
+	size  image.Point
+	box   image.Rectangle
+	split image.Point
+}
+
+// shadowKey names the shape of a shadow, all a template depends on. Its
+// width and height are those of what casts it, or the least that stretches
+// to any wider or taller one when it is wider or taller than that.
+type shadowKey struct {
+	scale              float64
+	w, h, radius, drop int
+	opacities          string
+}
+
+var (
+	shadowsMu sync.Mutex
+	shadows   = map[shadowKey]*shadow{}
+)
+
+// shadowTemplate returns the template of the shadow of a size box with
+// corners rounded to radius, drawing it the first time it is asked for.
+func shadowTemplate(scale float64, size image.Point, radius, drop int, opacities []uint8) *shadow {
+	// Beyond the corners and a column and a row more, the straight sides
+	// only repeat: two more device pixels than the corners at any scale.
+	least := 2*radius + 2 + int(math.Ceil(2/scale))
+	key := shadowKey{scale: scale, w: min(size.X, least), h: min(size.Y, least), radius: radius, drop: drop, opacities: string(opacities)}
+	shadowsMu.Lock()
+	defer shadowsMu.Unlock()
+	if t, ok := shadows[key]; ok {
+		return t
+	}
+	if len(shadows) >= 256 {
+		clear(shadows) // shapes come and go as windows are resized
+	}
+	e := len(opacities) + 1
+	box := image.Rect(e, e, e+key.w, e+key.h)
+	tc := NewScaled(key.w+2*e, key.h+2*e+max(drop, 0), scale)
+	tc.drawShadow(box, radius, drop, opacities)
+	t := &shadow{size: tc.Img.Rect.Size(), box: tc.Device(box), split: tc.devicePoint(image.Pt(e+key.w/2, e+max(drop, 0)+key.h/2))}
+	t.alpha = make([]uint8, t.size.X*t.size.Y)
+	for i := range t.alpha {
+		t.alpha[i] = tc.Img.Pix[4*i+3]
+	}
+	shadows[key] = t
+	return t
+}
+
+// drawShadow draws the shadow Shadow describes, ring by ring.
+func (c *Canvas) drawShadow(r image.Rectangle, radius, drop int, opacities []uint8) {
+	if drop > 0 {
+		c.FillRound(r.Add(image.Pt(0, drop)), radius, color.NRGBA{0, 0, 0, opacities[0]})
+	}
 	for i, a := range opacities {
 		c.StrokeRound(r.Inset(-1-i).Add(image.Pt(0, drop)), radius+i, 1, color.NRGBA{0, 0, 0, a})
 	}
@@ -245,7 +400,8 @@ func coverage(px, py, hx, hy, r float64) float64 {
 		return 0
 	}
 	qx, qy := math.Abs(px)-hx+r, math.Abs(py)-hy+r
-	d := math.Hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
+	ox, oy := max(qx, 0), max(qy, 0)
+	d := math.Sqrt(ox*ox+oy*oy) + min(max(qx, qy), 0) - r
 	return max(min(0.5-d, 1), 0)
 }
 
@@ -323,3 +479,44 @@ func (c *Canvas) DrawScaled(dst image.Rectangle, src *image.RGBA) {
 		}
 	}
 }
+
+// Glow returns a bitmap of size device pixels filled with a radial gradient:
+// inner at centre, blending to outer along an ellipse of radii rx and ry, and
+// outer beyond it. Positions and radii are in device pixels. It is meant to
+// be made once per window size and copied in with DrawScaled.
+//
+// The gradient is worked out once for each block of glowBlock pixels square:
+// it changes far too slowly for the blocks to show, and a window being resized
+// makes one at every size it passes through.
+func Glow(size, centre image.Point, rx, ry float64, inner, outer color.NRGBA) *image.RGBA {
+	img := image.NewRGBA(image.Rectangle{Max: size})
+	if size.X <= 0 || size.Y <= 0 {
+		return img
+	}
+	if rx <= 0 || ry <= 0 {
+		rx, ry = 1, 1
+	}
+	// The blend follows a smooth step of the distance, which hides the bands
+	// a linear ramp shows on a dark backdrop.
+	lerp := func(a, b uint8, t float64) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*t + 0.5) }
+	row := make([]uint8, 4*size.X)
+	for y0 := 0; y0 < size.Y; y0 += glowBlock {
+		dy := (float64(y0) + glowBlock/2 - float64(centre.Y)) / ry
+		for x0 := 0; x0 < size.X; x0 += glowBlock {
+			dx := (float64(x0) + glowBlock/2 - float64(centre.X)) / rx
+			t := min(math.Sqrt(dx*dx+dy*dy), 1)
+			t = t * t * (3 - 2*t)
+			px := [4]uint8{lerp(inner.R, outer.R, t), lerp(inner.G, outer.G, t), lerp(inner.B, outer.B, t), 255}
+			for x := x0; x < min(x0+glowBlock, size.X); x++ {
+				copy(row[4*x:], px[:])
+			}
+		}
+		for y := y0; y < min(y0+glowBlock, size.Y); y++ {
+			copy(img.Pix[img.PixOffset(0, y):], row)
+		}
+	}
+	return img
+}
+
+// glowBlock is the side of the blocks Glow works the gradient out for.
+const glowBlock = 4

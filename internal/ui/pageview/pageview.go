@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -24,8 +25,15 @@ type Options struct {
 	// Gap is the space between pages and Margin the space around the column,
 	// in pixels. Zero means 12 and 12.
 	Gap, Margin int
-	// Background is painted behind the pages.
+	// Background is painted behind the pages, unless Backdrop is set, which
+	// then paints the rectangle of the view behind them instead.
 	Background color.NRGBA
+	Backdrop   func(c *paint.Canvas, r image.Rectangle)
+	// PageShadow is the opacity of each ring of the shadow around a page,
+	// outwards, and ShadowDrop how far the shadow falls below the page. Nil
+	// means a few faint rings.
+	PageShadow []uint8
+	ShadowDrop int
 	// Pool renders the view's pages and caches their bitmaps. Views of
 	// several documents should share one. If Pool is nil, the view creates
 	// its own pool from CacheBytes and Workers and closes it with itself.
@@ -54,6 +62,9 @@ type Options struct {
 	// Scrollbar is the colour of the scrollbars drawn over the pages, whose
 	// opacity the view sets; zero means a mid gray.
 	Scrollbar color.NRGBA
+	// NoVerticalBar leaves out the vertical scrollbar, for an application
+	// that shows where the view is in its own way.
+	NoVerticalBar bool
 	// Render, if not nil, renders pages in place of the document's own
 	// rendering. It must return the pixels gopdfrab's Page.Render returns. It
 	// lets pages render elsewhere, such as in other processes.
@@ -179,7 +190,7 @@ func New(doc Document, viewport image.Point, opts Options, invalidate func()) (*
 	}
 	v := &View{opts: opts, invalidate: invalidate, render: renderPage, parallel: max(1, opts.Parallel), pool: opts.Pool,
 		now: time.Now, after: afterFunc, datas: map[int]*pageData{}, loading: map[int]bool{},
-		sigs: sigState{hovered: -1, pressed: -1, flashed: -1}}
+		sigs: sigState{hovered: -1, pressed: -1, flashed: -1, active: -1}}
 	if opts.Render != nil {
 		v.render = opts.Render
 	}
@@ -310,11 +321,74 @@ func (v *View) Draw(c *paint.Canvas) { v.DrawIn(c, c.Bounds()) }
 func (v *View) DrawIn(c *paint.Canvas, rect image.Rectangle) {
 	c.PushClip(rect)
 	defer c.PopClip()
-	c.Fill(rect, v.opts.Background)
+	// The pages are opaque, so the backdrop is painted only round them:
+	// under them it would be a whole window's pixels painted for nothing.
+	for _, r := range around(rect, v.covered(rect)) {
+		if v.opts.Backdrop != nil {
+			v.opts.Backdrop(c, r)
+		} else {
+			c.Fill(r, v.opts.Background)
+		}
+	}
 	v.revealFind()
 	v.want(c, rect)
 	v.drawText(c, rect.Min)
 	v.drawBars(c, rect.Min)
+}
+
+// covered returns where, in the view drawn in rect, the pages surely cover
+// what is beneath them: each visible page inset by the most its render may
+// fall short of its place.
+func (v *View) covered(rect image.Rectangle) []image.Rectangle {
+	view := image.Rectangle{Max: v.lay.Viewport()}
+	var out []image.Rectangle
+	for i := range v.pages {
+		vr := v.lay.ViewRect(i)
+		if vr.Overlaps(view) {
+			if r := vr.Inset(slack).Add(rect.Min).Intersect(rect); !r.Empty() {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// around returns rectangles that together cover what of r the rectangles
+// in covered do not, which must not overlap each other: r cut into bands
+// at their top and bottom edges, and each band into the stretches between
+// them.
+func around(r image.Rectangle, covered []image.Rectangle) []image.Rectangle {
+	if len(covered) == 0 {
+		return []image.Rectangle{r}
+	}
+	ys := []int{r.Min.Y, r.Max.Y}
+	for _, c := range covered {
+		ys = append(ys, c.Min.Y, c.Max.Y)
+	}
+	slices.Sort(ys)
+	ys = slices.Compact(ys)
+	var out []image.Rectangle
+	for i := 0; i+1 < len(ys); i++ {
+		y0, y1 := ys[i], ys[i+1]
+		var xs [][2]int
+		for _, c := range covered {
+			if c.Min.Y <= y0 && c.Max.Y >= y1 {
+				xs = append(xs, [2]int{c.Min.X, c.Max.X})
+			}
+		}
+		slices.SortFunc(xs, func(a, b [2]int) int { return a[0] - b[0] })
+		x := r.Min.X
+		for _, span := range xs {
+			if span[0] > x {
+				out = append(out, image.Rect(x, y0, span[0], y1))
+			}
+			x = max(x, span[1])
+		}
+		if x < r.Max.X {
+			out = append(out, image.Rect(x, y0, r.Max.X, y1))
+		}
+	}
+	return out
 }
 
 // pixelSize returns the size of page i rendered at dpi, which is what the
@@ -480,7 +554,11 @@ func (v *View) drawPage(c *paint.Canvas, rect image.Rectangle, pg pagePlan, dpi 
 	}
 	// A soft shadow, fading out over a few pixels, lifts the paper off the
 	// backdrop as in the webview build.
-	c.Shadow(vr, 0, 0, pageShadow)
+	shadow := v.opts.PageShadow
+	if shadow == nil {
+		shadow = pageShadow
+	}
+	c.Shadow(vr, 0, v.opts.ShadowDrop, shadow)
 	type placed struct {
 		at  image.Rectangle
 		img *image.RGBA
@@ -522,6 +600,12 @@ func abs(v int) int { return max(v, -v) }
 // selection laid over text.
 func (v *View) SetColors(background, selection color.NRGBA) {
 	v.opts.Background, v.opts.Selection = background, selection
+}
+
+// SetPageShadow changes the shadow around the pages, as Options.PageShadow
+// and Options.ShadowDrop give it.
+func (v *View) SetPageShadow(rings []uint8, drop int) {
+	v.opts.PageShadow, v.opts.ShadowDrop = rings, drop
 }
 
 // Page returns the zero-based index of the page at the middle of the view.

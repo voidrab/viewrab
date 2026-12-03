@@ -26,13 +26,8 @@ const (
 
 // Find field geometry, in pixels.
 const (
-	// FindWidth is the preferred width of the find field; FindMinWidth is the
-	// narrowest it shrinks to in a narrow toolbar.
-	FindWidth    = 195
-	FindMinWidth = 90
-	findPad      = 8
-	findIcon     = 14
-	findButton   = 20
+	findPad    = 12
+	findButton = 32
 )
 
 // findPart is what the pointer is over in a FindBar.
@@ -43,11 +38,12 @@ const (
 	partText
 	partPrev
 	partNext
+	partClose
 )
 
-// FindBar is the find field in the toolbar: a search icon, the query, the
-// count of matches and, during a search, buttons to step through them. Closed,
-// it shows a placeholder and a click on it starts a search.
+// FindBar is the find field, which takes the dock's place of the page and
+// zoom controls during a search: the query, the count of matches, buttons to
+// step through them and one to end the search.
 type FindBar struct {
 	Palette theme.Palette
 	Face    *text.Face
@@ -73,13 +69,19 @@ func NewFindBar(palette theme.Palette, face *text.Face) *FindBar {
 // something.
 func (b *FindBar) stepping() bool { return b.Open && len(b.Text) > 0 && b.Total > 0 }
 
-// button returns where a step button lies in the field at r.
+// button returns where a button lies in the field at r: from the right, close,
+// then next and previous while stepping.
 func (b *FindBar) button(r image.Rectangle, p findPart) image.Rectangle {
-	n := int(partNext - p) // buttons to the right of it
-	x1 := r.Max.X - 3 - n*findButton
+	n := int(partClose - p) // buttons to the right of it
+	x1 := r.Max.X - n*findButton
 	y := r.Min.Y + (r.Dy()-findButton)/2
 	return image.Rect(x1-findButton, y, x1, y+findButton)
 }
+
+// NextRect returns where the next-match button is in the field at r, for a
+// caller that points at it. It shows only while there are matches to step
+// through.
+func (b *FindBar) NextRect(r image.Rectangle) image.Rectangle { return b.button(r, partNext) }
 
 // countText is the result count shown in the field.
 func (b *FindBar) countText() string {
@@ -87,30 +89,31 @@ func (b *FindBar) countText() string {
 	case !b.Open || len(b.Text) == 0:
 		return ""
 	case b.Total > 0:
-		return fmt.Sprintf("%d / %d", b.Current, b.Total)
+		return fmt.Sprintf("%d of %d", b.Current, b.Total)
 	case b.Searching:
 		return "…"
 	}
 	return "No matches"
 }
 
-// countRight returns where the count ends: left of the step buttons, if shown.
+// countRight returns where the count ends: left of the buttons.
 func (b *FindBar) countRight(r image.Rectangle) int {
+	left := partClose
 	if b.stepping() {
-		return b.button(r, partPrev).Min.X - 4
+		left = partPrev
 	}
-	return r.Max.X - findPad
+	return b.button(r, left).Min.X - 6
 }
 
-// textArea returns where the query is drawn within the field at r: right of
-// the icon and left of the count and the buttons.
+// textArea returns where the query is drawn within the field at r: left of the
+// count and the buttons.
 func (b *FindBar) textArea(r image.Rectangle) image.Rectangle {
-	left := r.Min.X + findPad + findIcon + 6
+	left := r.Min.X + findPad
 	right := b.countRight(r)
 	if count := b.countText(); count != "" {
-		right -= b.Face.Width(count) + 6
+		right -= b.Face.Width(count) + 10
 	}
-	return image.Rect(left, r.Min.Y+3, max(right, left), r.Max.Y-3)
+	return image.Rect(left, r.Min.Y+4, max(right, left), r.Max.Y-4)
 }
 
 // partAt returns what is at p in the field at r.
@@ -118,11 +121,13 @@ func (b *FindBar) partAt(r image.Rectangle, p image.Point) findPart {
 	if !p.In(r) {
 		return partNone
 	}
+	parts := []findPart{partClose}
 	if b.stepping() {
-		for _, part := range []findPart{partPrev, partNext} {
-			if p.In(b.button(r, part)) {
-				return part
-			}
+		parts = append(parts, partPrev, partNext)
+	}
+	for _, part := range parts {
+		if p.In(b.button(r, part)) {
+			return part
 		}
 	}
 	return partText
@@ -130,43 +135,40 @@ func (b *FindBar) partAt(r image.Rectangle, p image.Point) findPart {
 
 // Draw paints the field into r.
 func (b *FindBar) Draw(c *paint.Canvas, r image.Rectangle) {
-	p := b.Palette
-	switch {
-	case b.Open:
-		c.FillRound(r, theme.Radius, p.Raised)
-		c.StrokeRound(r, theme.Radius, 1, p.Border)
-	case b.hover != partNone:
-		c.FillRound(r, theme.Radius, p.Hover)
+	if r.Empty() {
+		return
 	}
-	iy := r.Min.Y + (r.Dy()-findIcon)/2
-	icon.Draw(c, image.Rect(r.Min.X+findPad, iy, r.Min.X+findPad+findIcon, iy+findIcon), icon.Search, p.Muted, 1.6)
-
+	p := b.Palette
 	ta := b.textArea(r)
 	ty := r.Min.Y + (r.Dy()-b.Face.Height())/2
-	if len(b.Text) == 0 && !b.Open {
-		b.Face.Draw(c, ta.Min.X, ty, b.Face.Fit("find", ta.Dx()), p.Faint)
+	if len(b.Text) == 0 {
+		b.Face.Draw(c, ta.Min.X, ty, b.Face.Fit("Search…", ta.Dx()), p.Faint)
+		if b.Open {
+			c.Fill(image.Rect(ta.Min.X, ty, ta.Min.X+1, ty+b.Face.Height()), p.Accent)
+		}
 	} else {
 		b.Field.Draw(c, ta, b.Face, p, p.Text, b.Open)
 	}
 
 	if count := b.countText(); count != "" {
-		col := p.Muted
+		col := p.Accent
 		if b.Total == 0 && !b.Searching {
 			col = p.Bad
 		}
 		b.Face.Draw(c, b.countRight(r)-b.Face.Width(count), ty, count, col)
 	}
-	if !b.stepping() {
-		return
+	parts := map[findPart]icon.Icon{partClose: icon.Close}
+	if b.stepping() {
+		parts[partPrev], parts[partNext] = icon.Up, icon.Down
 	}
-	for part, ic := range map[findPart]icon.Icon{partPrev: icon.Up, partNext: icon.Down} {
+	for part, ic := range parts {
 		br := b.button(r, part)
 		fg := p.Muted
 		if b.hover == part {
-			c.FillRound(br, theme.Radius, p.Hover)
+			c.FillRound(br, findButton/2, p.Hover)
 			fg = p.Text
 		}
-		icon.Draw(c, br.Inset(3), ic, fg, 1.6)
+		drawIcon(c, br, ic, fg, 16)
 	}
 }
 
@@ -231,6 +233,8 @@ func (b *FindBar) HandlePointer(ev platform.PointerEvent, r image.Rectangle) (ac
 				return FindPrev, true
 			case partNext:
 				return FindNext, true
+			case partClose:
+				return FindClose, true
 			}
 		}
 		return FindNone, part != partNone || pressed != partNone

@@ -13,30 +13,29 @@ import (
 )
 
 // hit returns the section at p. The window's frame lies over the edges of the
-// sections it borders.
+// window, and the card and the floating controls over the pages.
 func (a *App) hit(p image.Point) section {
-	toolbar, content, _ := a.layout()
 	switch {
 	case a.edgeAt(p) != 0:
 		return sectionFrame
 	case p.In(a.panelRect()):
 		return sectionPanel
-	case p.In(toolbar):
+	case a.toolbar.Over(p):
 		return sectionToolbar
-	case p.In(content):
+	case a.doc != nil && a.scrub.Over(p):
+		return sectionScrubber
+	case p.In(a.content()):
 		return sectionContent
 	}
 	return sectionNone
 }
 
-// origin returns the origin of a section's own coordinates.
+// origin returns the origin of a section's own coordinates: the card's
+// top-left corner for the card, and the window's for the rest.
 func (a *App) origin(s section) image.Point {
-	toolbar, content, _ := a.layout()
 	switch s {
-	case sectionToolbar:
-		return toolbar.Min
 	case sectionContent:
-		return content.Min
+		return a.content().Min
 	case sectionPanel:
 		return a.panelRect().Min
 	}
@@ -50,7 +49,7 @@ func (a *App) pointer(ev platform.PointerEvent) {
 	// An open menu takes every event, and a press elsewhere closes it.
 	if chosen, taken := a.menu.HandlePointer(ev); taken {
 		a.choose(chosen)
-		a.win.Invalidate()
+		a.invalidate()
 		return
 	}
 	// The About dialog takes every event while it is open, and opens the links
@@ -60,19 +59,19 @@ func (a *App) pointer(ev platform.PointerEvent) {
 			a.opts.OpenURI(uri)
 		}
 		a.showLinkCursor(sectionNone)
-		a.win.Invalidate()
+		a.invalidate()
 		return
 	}
 	// So does a signature's dialog.
 	if a.certs.HandlePointer(ev, a.bounds()) {
 		a.showLinkCursor(sectionNone)
-		a.win.Invalidate()
+		a.invalidate()
 		return
 	}
 	p := image.Pt(int(ev.X), int(ev.Y))
 	// A press outside the page field ends the typing of a page number, which
 	// then goes to that page, as an input does when it loses the focus.
-	if ev.Kind == platform.Press && a.toolbar.EditingPage && !p.In(a.toolbar.ButtonRect(widget.ButtonPage).Add(a.origin(sectionToolbar))) {
+	if ev.Kind == platform.Press && a.toolbar.EditingPage && !p.In(a.toolbar.ButtonRect(widget.ButtonPage)) {
 		a.endPageEdit(true)
 	}
 	under := a.hit(p)
@@ -97,14 +96,15 @@ func (a *App) pointer(ev platform.PointerEvent) {
 		target = a.capture
 	}
 	// Leaving a section ends its hover.
+	var dirty []image.Rectangle
 	if a.capture == sectionNone && under != a.hover {
-		a.deliver(a.hover, platform.PointerEvent{Kind: platform.Leave})
+		dirty = a.deliver(a.hover, platform.PointerEvent{Kind: platform.Leave})
 		a.hover = under
 	}
 	if ev.Kind == platform.Leave {
 		a.deliver(a.hover, ev)
 		a.hover = sectionNone
-		a.win.Invalidate()
+		a.invalidate()
 		return
 	}
 	if ev.Kind == platform.Press && a.capture == sectionNone {
@@ -113,37 +113,62 @@ func (a *App) pointer(ev platform.PointerEvent) {
 	local := ev
 	o := a.origin(target)
 	local.X, local.Y = ev.X-float64(o.X), ev.Y-float64(o.Y)
-	a.deliver(target, local)
+	dirty = append(dirty, a.deliver(target, local)...)
 	if ev.Kind == platform.Release {
 		a.capture = sectionNone
 	}
-	a.win.Invalidate()
+	// A move, which comes many times a frame, redraws only what it changed;
+	// anything else, all of it.
+	if ev.Kind == platform.Move {
+		a.invalidateIn(dirty...)
+	} else {
+		a.invalidate()
+	}
 }
 
-// deliver passes ev, in section coordinates, to the toolbar, the page view,
-// the panel or the frame and carries out what it asks for. The
-// status section takes no pointer events.
-func (a *App) deliver(s section, ev platform.PointerEvent) {
+// deliver passes ev, in section coordinates, to the floating controls, the
+// page view, the card, the scrubber or the frame, and carries out what it asks
+// for. It returns where in the window that may have changed what is shown:
+// the bar and the dock for the controls, nothing for the frame or for the
+// pages when they show no change, and the whole window otherwise.
+func (a *App) deliver(s section, ev platform.PointerEvent) []image.Rectangle {
 	switch s {
+	case sectionNone:
+		return nil
 	case sectionFrame:
 		a.frameAction(ev)
+		return nil
+	case sectionToolbar:
+		// Its hover and press show only on the controls, unless it acted.
+		if a.deliverToolbar(ev) {
+			return []image.Rectangle{a.bounds()}
+		}
+		return []image.Rectangle{a.toolbar.BarRect(), a.toolbar.DockRect()}
+	case sectionContent:
+		if d := a.current(); d != nil && !(ev.Kind == platform.Press && ev.Button == platform.Right) {
+			if !d.view.HandlePointer(ev) {
+				return nil
+			}
+			return []image.Rectangle{a.bounds()}
+		}
+	}
+	a.deliverOther(s, ev)
+	return []image.Rectangle{a.bounds()}
+}
+
+// deliverOther is deliver for the sections other than the frame.
+func (a *App) deliverOther(s section, ev platform.PointerEvent) {
+	switch s {
+	case sectionScrubber:
+		if page := a.scrub.HandlePointer(ev); page >= 0 && a.doc != nil {
+			a.doc.view.GoToPage(page)
+		}
 	case sectionPanel:
 		if a.side == sideSignatures {
 			a.sigPanelAction(a.sigPanel.HandlePointer(ev, a.panelRect().Size()))
 			return
 		}
 		a.panelAction(a.panel.HandlePointer(ev, a.panelRect().Size()))
-	case sectionToolbar:
-		// The find field lies on the toolbar but takes its own events.
-		if a.current() != nil {
-			a.syncFind() // The step buttons show only with matches.
-			if act, over := a.findBar.HandlePointer(ev, a.toolbar.ButtonRect(widget.ButtonFind)); over {
-				a.toolbar.HandleEvent(platform.PointerEvent{Kind: platform.Leave})
-				a.findAction(act)
-				return
-			}
-		}
-		a.toolbarAction(a.toolbar.HandleEvent(ev))
 	case sectionContent:
 		d := a.current()
 		if d == nil {
@@ -157,6 +182,25 @@ func (a *App) deliver(s section, ev platform.PointerEvent) {
 		}
 		d.view.HandlePointer(ev)
 	}
+}
+
+// deliverToolbar passes ev to the find field, while it is open and ev is on
+// it, or else to the toolbar, and carries out what they ask for. It reports
+// whether either asked for anything, which may change more than the
+// controls.
+func (a *App) deliverToolbar(ev platform.PointerEvent) bool {
+	// The find field lies in the dock but takes its own events.
+	if a.current() != nil && a.findBar.Open {
+		a.syncFind() // The step buttons show only with matches.
+		if act, over := a.findBar.HandlePointer(ev, a.findRect()); over {
+			a.toolbar.HandleEvent(platform.PointerEvent{Kind: platform.Leave})
+			a.findAction(act)
+			return act != widget.FindNone
+		}
+	}
+	act := a.toolbar.HandleEvent(ev)
+	a.toolbarAction(act)
+	return act != (widget.Action{})
 }
 
 // toolbarAction carries out what the toolbar asked for.
@@ -174,7 +218,11 @@ func (a *App) toolbarAction(act widget.Action) {
 		a.pick()
 		return
 	case widget.ButtonFind:
-		a.openFind()
+		if a.findBar.Open {
+			a.closeFind()
+		} else {
+			a.openFind()
+		}
 		return
 	case widget.ButtonPDFA:
 		a.toggleSide(sidePDFA)
@@ -186,7 +234,7 @@ func (a *App) toolbarAction(act widget.Action) {
 		a.toggleTheme()
 		return
 	case widget.ButtonMenu:
-		anchor := a.toolbar.ButtonRect(widget.ButtonMenu).Add(a.origin(sectionToolbar))
+		anchor := a.toolbar.ButtonRect(widget.ButtonMenu)
 		a.showMenu(menuApp, appMenu, -1, anchor)
 		return
 	}
@@ -205,6 +253,12 @@ func (a *App) toolbarAction(act widget.Action) {
 		d.view.ZoomIn()
 	case widget.ButtonZoomMode:
 		a.openZoomMenu()
+	case widget.ButtonFit:
+		fit := pageview.ZoomPresets[1] // the whole page
+		if i := d.view.ZoomPresetIndex(); i >= 0 && pageview.ZoomPresets[i] == fit {
+			fit = pageview.ZoomPresets[0] // its width
+		}
+		d.view.SetZoomPreset(fit)
 	case widget.ButtonPage:
 		a.startPageEdit(act.At)
 	}
@@ -215,7 +269,6 @@ type menuKind int
 
 const (
 	menuZoom    menuKind = iota // the zoom presets
-	menuProfile                 // the PDF/A panel's profiles
 	menuApp                     // the application menu
 	menuContext                 // the page's context menu
 )
@@ -261,8 +314,17 @@ func (a *App) setMenu(kind menuKind, items []string, checked int, shortcuts []st
 
 // openZoomMenu opens the zoom presets below the zoom drop-down.
 func (a *App) openZoomMenu() {
-	anchor := a.toolbar.ButtonRect(widget.ButtonZoomMode).Add(a.origin(sectionToolbar))
-	a.showMenu(menuZoom, a.toolbar.ZoomChoices, a.current().view.ZoomPresetIndex(), anchor)
+	anchor := a.toolbar.ButtonRect(widget.ButtonZoomMode)
+	a.showMenu(menuZoom, zoomLabels(), a.current().view.ZoomPresetIndex(), anchor)
+}
+
+// zoomLabels are the labels of the zoom presets, as the zoom menu offers them.
+func zoomLabels() []string {
+	labels := make([]string, len(pageview.ZoomPresets))
+	for i, p := range pageview.ZoomPresets {
+		labels[i] = p.Label
+	}
+	return labels
 }
 
 // choose carries out the choice of item i, if it is one, in the menu.
@@ -275,8 +337,6 @@ func (a *App) choose(i int) {
 		if d := a.current(); d != nil {
 			d.view.SetZoomPreset(pageview.ZoomPresets[i])
 		}
-	case menuProfile:
-		a.panel.Profile = i
 	case menuApp:
 		a.about.Show()
 	case menuContext:
@@ -297,7 +357,7 @@ func (a *App) choose(i int) {
 func (a *App) startPageEdit(at image.Point) {
 	tb := a.toolbar
 	if tb.EditingPage {
-		tb.PageField.CaretAt(a.face, tb.ButtonRect(widget.ButtonPage).Inset(4), at.X)
+		tb.PageField.CaretAt(a.face, tb.ButtonRect(widget.ButtonPage).Inset(6), at.X)
 		return
 	}
 	tb.EditingPage, a.pageDoc = true, a.current()
@@ -343,7 +403,7 @@ func (a *App) pageKey(ev platform.KeyEvent) bool {
 // state: its open button lights up under the pointer and opens a file when
 // clicked.
 func (a *App) hintPointer(ev platform.PointerEvent) {
-	_, content, _ := a.layout()
+	content := a.content()
 	_, _, _, button := a.hintLayout(content)
 	over := image.Pt(int(ev.X), int(ev.Y)).Add(content.Min).In(button)
 	a.hintHover = over && ev.Kind != platform.Leave
@@ -360,21 +420,21 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 	}
 	if a.menu.Open {
 		a.choose(a.menu.HandleKey(ev))
-		a.win.Invalidate()
+		a.invalidate()
 		return false
 	}
 	if a.about.Open {
 		a.about.HandleKey(ev)
-		a.win.Invalidate()
+		a.invalidate()
 		return false
 	}
 	if a.certs.Open {
 		a.certs.HandleKey(ev, a.bounds())
-		a.win.Invalidate()
+		a.invalidate()
 		return false
 	}
 	if a.toolbar.EditingPage && a.pageKey(ev) {
-		a.win.Invalidate()
+		a.invalidate()
 		return false
 	}
 	if ev.Mods&platform.Ctrl != 0 && a.shortcut(ev) {
@@ -382,7 +442,7 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 	}
 	if a.findBar.Open && ev.Mods&platform.Ctrl == 0 {
 		a.findAction(a.findBar.HandleKey(ev))
-		a.win.Invalidate()
+		a.invalidate()
 		// The keys that move through the document still do, with the bar open.
 		switch ev.Key {
 		case platform.KeyUp, platform.KeyDown, platform.KeyPageUp, platform.KeyPageDown:
@@ -391,7 +451,7 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 		}
 	}
 	if d := a.current(); d != nil && d.view.HandleEvent(ev) {
-		a.win.Invalidate()
+		a.invalidate()
 		return false
 	}
 	// Escape that clears no selection closes the panel.
@@ -420,7 +480,7 @@ func (a *App) openFind() {
 		a.findBar.SelectAll()
 		d.view.Find(sel)
 	}
-	a.win.Invalidate()
+	a.invalidate()
 }
 
 // firstLine returns the first line of s, cut to at most 100 runes and trimmed
@@ -442,7 +502,7 @@ func (a *App) closeFind() {
 	}
 	a.findDoc, a.findBar.Open = nil, false
 	a.findBar.SetText("")
-	a.win.Invalidate()
+	a.invalidate()
 }
 
 // findAction carries out what the find bar asked for.
