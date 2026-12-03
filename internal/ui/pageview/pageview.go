@@ -240,8 +240,12 @@ const maxDensity = 2
 // renderDPI returns the dpi pages are rendered at: the dpi of the zoom,
 // multiplied by the display's density up to maxDensity.
 func (v *View) renderDPI() int {
-	return dpiFor(v.lay.Scale() * min(max(v.density, 1), maxDensity))
+	return dpiFor(v.lay.Scale() * v.renderDensity())
 }
+
+// renderDensity returns the device pixels per view pixel pages are rendered
+// at: the display's density, at least 1 and at most maxDensity.
+func (v *View) renderDensity() float64 { return min(max(v.density, 1), maxDensity) }
 
 // Rapid zooming, as the mouse wheel makes it, goes through many resolutions,
 // each of which would be rendered and thrown away by the next step. A change of
@@ -337,6 +341,15 @@ func place(vr image.Rectangle, r image.Rectangle, px image.Point) image.Rectangl
 	x := func(v int) int { return vr.Min.X + (v*vr.Dx()+px.X/2)/px.X }
 	y := func(v int) int { return vr.Min.Y + (v*vr.Dy()+px.Y/2)/px.Y }
 	return image.Rect(x(r.Min.X), y(r.Min.Y), x(r.Max.X), y(r.Max.Y))
+}
+
+// slack is the most device pixels a page's render may differ from its place in
+// either direction, from rounding, and still be drawn one to one.
+const slack = 2
+
+// near reports whether a and b differ by at most slack along each axis.
+func near(a, b image.Point) bool {
+	return abs(a.X-b.X) <= slack && abs(a.Y-b.Y) <= slack
 }
 
 // want makes one pass over the view. It asks the pool for the parts in the
@@ -454,6 +467,12 @@ func (v *View) drawPage(c *paint.Canvas, rect image.Rectangle, pg pagePlan, dpi 
 	// The parts are placed in device pixels, where they meet with no seam.
 	dvr, drect := c.Device(vr), c.Device(rect)
 	px := v.pixelSize(pg.page, dpi)
+	if near(px, dvr.Size()) {
+		// The page is at whole dpi, so the render misses its place only by
+		// rounding. It is drawn one to one, as stretching it by a pixel
+		// would double or drop a column of every line of text.
+		dvr.Max = dvr.Min.Add(px)
+	}
 	// A soft shadow, fading out over a few pixels, lifts the paper off the
 	// backdrop as in the webview build.
 	c.Shadow(vr, 0, 0, pageShadow)
@@ -560,7 +579,7 @@ func (v *View) defaultZoom() {
 // for a scale no preset has.
 func (v *View) ZoomPresetIndex() int {
 	for i, p := range ZoomPresets {
-		if p.Mode == v.lay.Mode() && (p.Mode != layout.ZoomFixed || math.Abs(p.Scale*CSSScale-v.lay.Scale()) < 1e-9) {
+		if p.Mode == v.lay.Mode() && (p.Mode != layout.ZoomFixed || math.Abs(p.Scale*CSSScale-v.lay.Zoom()) < 1e-9) {
 			return i
 		}
 	}
@@ -588,6 +607,9 @@ func (v *View) HandleEvent(ev platform.Event) bool {
 	switch ev := ev.(type) {
 	case platform.ResizeEvent:
 		v.density = ev.Scale
+		// Pages are laid out at whole dpi, so that they render at the size
+		// of their place.
+		v.lay.SetSnap(72 * v.renderDensity())
 		v.lay.SetViewport(ev.Size.W, ev.Size.H)
 		v.pool.setViewport(v, v.lay.Viewport())
 		return true
@@ -669,4 +691,4 @@ func (v *View) zoomBy(f float64) {
 
 // zoomAt zooms by the factor f, keeping the content under the viewport point
 // at in place.
-func (v *View) zoomAt(f float64, at image.Point) { v.lay.ZoomAt(v.lay.Scale()*f, at) }
+func (v *View) zoomAt(f float64, at image.Point) { v.lay.ZoomAt(v.lay.Zoom()*f, at) }
