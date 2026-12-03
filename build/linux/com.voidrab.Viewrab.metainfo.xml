@@ -59,6 +59,17 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.3.0" date="2026-12-03">
+      <description>
+        <p>New in this release:</p>
+        <ul>
+          <li>A Signatures panel shows each digital signature with its status, signer and time, and its checks and certificate chain on a click; signers are trusted by the system's certificates and by the EU trusted lists, checked offline</li>
+          <li>Signature fields are outlined on the page in the colour of their status</li>
+          <li>Sharp at fractional display scales on Wayland, and text no longer blurred by a page drawn a pixel larger or smaller than its render</li>
+          <li>Fonts that some writers embed in an unexpected form are drawn instead of left blank</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-11-17">
       <description>
         <p>New in this release:</p>
