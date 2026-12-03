@@ -51,3 +51,14 @@ func BenchmarkUpdateBGRAUnchanged(b *testing.B) {
 		UpdateBGRA(dst, src.Stride, src, src.Rect)
 	}
 }
+
+// TestUpdateBGRAOutsideTheImage verifies that an area that misses the image
+// changes nothing.
+func TestUpdateBGRAOutsideTheImage(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	src.SetRGBA(1, 1, color.RGBA{1, 2, 3, 255})
+	dst := make([]byte, len(src.Pix))
+	if got := UpdateBGRA(dst, src.Stride, src, image.Rect(10, 10, 20, 20)); !got.Empty() || dst[src.PixOffset(1, 1)+3] != 0 {
+		t.Errorf("an area outside the image changed %v", got)
+	}
+}

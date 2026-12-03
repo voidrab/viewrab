@@ -170,17 +170,14 @@ func (a *App) deliverOther(s section, ev platform.PointerEvent) {
 		}
 		a.panelAction(a.panel.HandlePointer(ev, a.panelRect().Size()))
 	case sectionContent:
-		d := a.current()
-		if d == nil {
+		// The pages take the rest, in deliver: what is left is the empty
+		// window and a right press, which opens the context menu.
+		if a.current() == nil {
 			a.hintPointer(ev)
 			return
 		}
-		if ev.Kind == platform.Press && ev.Button == platform.Right {
-			o := a.origin(sectionContent)
-			a.openContextMenu(image.Pt(int(ev.X)+o.X, int(ev.Y)+o.Y))
-			return
-		}
-		d.view.HandlePointer(ev)
+		o := a.origin(sectionContent)
+		a.openContextMenu(image.Pt(int(ev.X)+o.X, int(ev.Y)+o.Y))
 	}
 }
 
@@ -507,10 +504,8 @@ func (a *App) closeFind() {
 
 // findAction carries out what the find bar asked for.
 func (a *App) findAction(act widget.FindAction) {
-	if act == widget.FindOpen {
-		a.openFind()
-		return
-	}
+	// The field takes the pointer only while open, so it never asks to
+	// open.
 	if a.findDoc == nil {
 		return
 	}

@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strconv"
 	"testing"
 
 	"golang.org/x/image/font"
@@ -223,5 +224,29 @@ func TestDrawScaled(t *testing.T) {
 	f.Draw(c, 0, 0, "Hi", black)
 	if ink := inkBounds(c); ink.Empty() || ink.Dx() > f.Width("Hi") {
 		t.Errorf("ink %v, want the text in its own face when no other can be made", ink)
+	}
+}
+
+// TestSansAndItsDrawnLines verifies that the interface family has faces and
+// that a line drawn again is the one drawn before, in each colour, but for a
+// face that has drawn too many to keep.
+func TestSansAndItsDrawnLines(t *testing.T) {
+	f, err := Sans().Face(13, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	red, blue := color.NRGBA{255, 0, 0, 255}, color.NRGBA{0, 0, 255, 255}
+	a := f.line("Viewrab", red)
+	if f.line("Viewrab", red) != a {
+		t.Error("the same line was drawn twice")
+	}
+	if f.line("Viewrab", blue) == a {
+		t.Error("two colours share a line")
+	}
+	for i := range maxLines {
+		f.line(strconv.Itoa(i), red)
+	}
+	if len(f.lines) > maxLines {
+		t.Errorf("%d lines kept", len(f.lines))
 	}
 }

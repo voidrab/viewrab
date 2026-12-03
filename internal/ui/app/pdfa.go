@@ -120,12 +120,10 @@ func (a *App) finish(d *document, res *widget.PanelResult, err error, summary st
 	if !a.ownsJob(d) {
 		return // d was dropped, and its job with it
 	}
+	// A job belongs to the document shown: replacing it drops the job.
 	auto := a.job.auto
 	a.job.cancel()
 	a.job = nil
-	if a.doc != d {
-		return // another document took its place
-	}
 	if err != nil {
 		res = &widget.PanelResult{Error: err.Error()}
 		summary = err.Error()

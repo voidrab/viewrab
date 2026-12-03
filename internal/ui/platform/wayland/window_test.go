@@ -668,8 +668,17 @@ func TestPresentReportsWhatChanged(t *testing.T) {
 	win.Present(img)
 	f.wait("commit")
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	shown := f.attached
 	if len(f.committed) != 0 {
 		t.Errorf("an unchanged frame damaged %v", f.committed)
+	}
+	f.mu.Unlock()
+	// The buffer shown last, released and reused at once, is compared with
+	// itself.
+	srv.send(shown, bufferRelease, nil)
+	time.Sleep(50 * time.Millisecond)
+	img.SetRGBA(7, 0, color.RGBA{0, 0, 255, 255})
+	if again, got := present(); again != shown || !slices.Equal(got, []image.Rectangle{image.Rect(7, 0, 8, 1)}) {
+		t.Errorf("the same buffer again, %d of %d, damaged %v", again, shown, got)
 	}
 }

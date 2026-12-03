@@ -147,9 +147,6 @@ func (s *Scrubber) Draw(c *paint.Canvas) {
 		case i == s.hover:
 			w, col = scrubCurrent-4, p.Text
 		}
-		if y1-y0 < 4 {
-			h = 1 // ticks crowd: hairlines keep them apart
-		}
 		c.FillRound(image.Rect(x1-w, cy-h/2, x1, cy-h/2+h), 1, col)
 		if mc, ok := s.mark(i); ok {
 			dx := s.r.Min.X + 7

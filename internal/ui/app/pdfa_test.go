@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/voidrab/gopdfrab"
 
@@ -506,5 +507,39 @@ func TestReplacingADocumentChecksTheNewOne(t *testing.T) {
 	f.drain()
 	if res := f.a.doc.result; f.a.doc.name != "b.pdf" || res == nil || res.Report == nil || res.Report.Valid || f.a.job != nil {
 		t.Errorf("%s shows %+v, job %v", f.a.doc.name, res, f.a.job)
+	}
+}
+
+// TestTheScrubberMarksTheIssuesOfAConversion verifies that the pages a
+// conversion left issues on are marked, with how many.
+func TestTheScrubberMarksTheIssuesOfAConversion(t *testing.T) {
+	f := newFixture(t)
+	f.open(f.pdf("a.pdf", 3))
+	d := f.a.current()
+	d.result = &widget.PanelResult{Label: "PDF/A-1b", Conversion: &pdfa.ConvertReport{Report: pdfa.Report{Issues: []pdfa.Issue{
+		{Clause: "1", Pages: []int{2}}, {Clause: "2", Pages: []int{2, 0}},
+	}}}}
+	marks, note := f.a.pageMarks(d)
+	if marks[1] != f.a.opts.Palette.Bad || len(marks) != 1 || note(1) != "2 issues" || note(0) != "" {
+		t.Errorf("marks %v, notes %q and %q", marks, note(1), note(0))
+	}
+}
+
+// TestADialogAnsweredAfterTheDocumentWentChangesNothing verifies that
+// choosing nowhere to save, after the document was replaced, leaves the new
+// one alone.
+func TestADialogAnsweredAfterTheDocumentWentChangesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.a.opts.SaveFile = func(string) (string, error) { return "", nil }
+	f.open(f.pdf("a.pdf", 1))
+	f.a.convert()
+	// The answer is on its way back when the document is replaced.
+	for len(f.a.inbox) == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	f.a.Open(f.pdf("b.pdf", 1))
+	f.drain()
+	if f.a.job != nil || f.a.doc.result != nil {
+		t.Errorf("job %v, result %+v", f.a.job, f.a.doc.result)
 	}
 }

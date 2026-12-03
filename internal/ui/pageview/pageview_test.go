@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -476,5 +477,75 @@ func TestSetColorsRepaintsTheBackdrop(t *testing.T) {
 	v.Draw(c)
 	if p := c.Img.RGBAAt(0, 0); p != (color.RGBA{10, 20, 30, 255}) {
 		t.Errorf("backdrop = %v", p)
+	}
+}
+
+// TestTheBackdropIsPaintedOnlyRoundThePages verifies that a view with a
+// backdrop has it paint the window round the pages and not under them.
+func TestTheBackdropIsPaintedOnlyRoundThePages(t *testing.T) {
+	var painted []image.Rectangle
+	v, _ := newView(t, openDoc(t, 3), image.Pt(300, 400), Options{
+		Gap: 12, Margin: 12,
+		Backdrop: func(_ *paint.Canvas, r image.Rectangle) { painted = append(painted, r) },
+	})
+	rect := image.Rect(0, 50, 300, 450)
+	v.DrawIn(paint.New(300, 450), rect)
+	page := v.Layout().ViewRect(0).Add(rect.Min).Inset(slack)
+	for _, r := range painted {
+		if r.Overlaps(page) || !r.In(rect) {
+			t.Errorf("the backdrop was painted at %v, under the page %v or outside %v", r, page, rect)
+		}
+	}
+	// It is asked for all that the pages leave, which around works out.
+	if want := around(rect, v.covered(rect)); !slices.Equal(painted, want) || len(want) < 2 {
+		t.Errorf("the backdrop was painted at %v, want %v", painted, want)
+	}
+}
+
+// TestAroundCoversWhatTheRectanglesLeave verifies that around cuts a
+// rectangle into pieces that cover exactly what the given ones leave of it.
+func TestAroundCoversWhatTheRectanglesLeave(t *testing.T) {
+	r := image.Rect(0, 0, 100, 80)
+	if got := around(r, nil); len(got) != 1 || got[0] != r {
+		t.Errorf("around nothing = %v", got)
+	}
+	// Two pages side by side, and one below them reaching past the edge.
+	covered := []image.Rectangle{image.Rect(60, 10, 90, 40), image.Rect(10, 10, 40, 40), image.Rect(20, 50, 120, 70)}
+	pieces := around(r, covered)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			p, n := image.Pt(x, y), 0
+			for _, c := range covered {
+				if p.In(c) {
+					n++
+				}
+			}
+			for _, c := range pieces {
+				if p.In(c) {
+					n++
+				}
+			}
+			if n != 1 {
+				t.Fatalf("%v is covered %d times", p, n)
+			}
+		}
+	}
+}
+
+// TestSetPageShadowChangesTheShadow verifies that a new shadow is drawn
+// round the pages from the next frame.
+func TestSetPageShadowChangesTheShadow(t *testing.T) {
+	v, _ := newView(t, openDoc(t, 1), image.Pt(300, 400), Options{Gap: 12, Margin: 12, Background: color.NRGBA{255, 255, 255, 255}})
+	below := v.Layout().ViewRect(0).Max.Y + 2
+	x := v.Layout().ViewRect(0).Min.X + 20
+	draw := func() color.RGBA {
+		c := paint.New(300, 400)
+		v.DrawIn(c, c.Bounds())
+		return c.Img.RGBAAt(x, below)
+	}
+	before := draw()
+	v.SetPageShadow([]uint8{200, 200, 200, 200}, 0)
+	if after := draw(); after.R >= before.R {
+		t.Errorf("a darker shadow left %v as %v", before, after)
 	}
 }

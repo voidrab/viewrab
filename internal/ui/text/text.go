@@ -151,13 +151,10 @@ func (f *Face) Draw(c *paint.Canvas, x, y int, s string, col color.NRGBA) {
 	if s == "" || col.A == 0 {
 		return
 	}
-	if line := f.line(s, col); line != nil {
-		c.DrawImage(image.Pt(x, y), line)
-	}
+	c.DrawImage(image.Pt(x, y), f.line(s, col))
 }
 
-// line returns s set in col, from the lines drawn before if it is one, or
-// nil if it has no width.
+// line returns s set in col, from the lines drawn before if it is one.
 func (f *Face) line(s string, col color.NRGBA) *image.RGBA {
 	key := lineKey{s, col}
 	f.mu.Lock()
@@ -165,11 +162,7 @@ func (f *Face) line(s string, col color.NRGBA) *image.RGBA {
 	if line, ok := f.lines[key]; ok {
 		return line
 	}
-	w := f.Width(s)
-	if w == 0 {
-		return nil
-	}
-	line := image.NewRGBA(image.Rect(0, 0, w, f.Height()))
+	line := image.NewRGBA(image.Rect(0, 0, f.Width(s), f.Height()))
 	d := font.Drawer{
 		Dst: line, Src: image.NewUniform(col), Face: f.face,
 		Dot: fixed.P(0, f.ascent),

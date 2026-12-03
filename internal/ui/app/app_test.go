@@ -607,7 +607,9 @@ func TestNewReportsFaceFailures(t *testing.T) {
 	defer func() { newFace = orig }()
 	var plat platform.Fake
 	w, _ := plat.NewWindow(platform.WindowOptions{Size: platform.Size{W: 100, H: 100}})
-	for fail := 1; fail <= 3; fail++ {
+	// Every face of the interface is made in turn: the text, small and bold
+	// ones, then the card's bold, title and hero ones.
+	for fail := 1; fail <= 6; fail++ {
 		calls := 0
 		newFace = func(size float64, bold bool) (*text.Face, error) {
 			calls++
@@ -619,6 +621,13 @@ func TestNewReportsFaceFailures(t *testing.T) {
 		if _, err := New(w, Options{}); !errors.Is(err, boom) {
 			t.Errorf("failure of face %d: %v", fail, err)
 		}
+	}
+	newFace = orig
+	origMono := newMonoFace
+	defer func() { newMonoFace = origMono }()
+	newMonoFace = func(float64) (*text.Face, error) { return nil, boom }
+	if _, err := New(w, Options{}); !errors.Is(err, boom) {
+		t.Errorf("failure of the monospace face: %v", err)
 	}
 }
 
@@ -1412,5 +1421,41 @@ func TestMovesRedrawOnlyWhatTheyChange(t *testing.T) {
 	f.a.Handle(platform.FrameEvent{})
 	if pages, bar := marks(); pages || bar {
 		t.Errorf("a key left the marks: pages %v, bar %v", pages, bar)
+	}
+}
+
+// TestDirtyRectanglesMerge verifies that rectangles to redraw that overlap
+// are merged, and that too many are merged into one.
+func TestDirtyRectanglesMerge(t *testing.T) {
+	var d []image.Rectangle
+	d = addDirty(d, image.Rect(0, 0, 10, 10))
+	d = addDirty(d, image.Rect(5, 5, 20, 20)) // overlaps the first
+	d = addDirty(d, image.Rect(2, 2, 4, 4))   // inside it
+	if len(d) != 1 || d[0] != image.Rect(0, 0, 20, 20) {
+		t.Errorf("overlapping rectangles gave %v", d)
+	}
+	for i := 1; i <= maxDirty; i++ {
+		d = addDirty(d, image.Rect(100*i, 0, 100*i+10, 10))
+	}
+	if len(d) != 1 || d[0] != image.Rect(0, 0, 100*maxDirty+10, 20) {
+		t.Errorf("too many rectangles gave %v", d)
+	}
+}
+
+// TestFitSwitchesBetweenThePageAndItsWidth verifies that the fit control
+// fits the whole page, and then the page's width.
+func TestFitSwitchesBetweenThePageAndItsWidth(t *testing.T) {
+	f := newFixture(t)
+	f.open(f.pdf("a.pdf", 2))
+	view := f.a.doc.view
+	f.a.Handle(platform.FrameEvent{})
+	f.clickButton(widget.ButtonFit)
+	if got := view.ZoomPresetIndex(); got < 0 || pageview.ZoomPresets[got] != pageview.ZoomPresets[1] {
+		t.Errorf("fit chose preset %d, want the whole page", got)
+	}
+	f.a.Handle(platform.FrameEvent{})
+	f.clickButton(widget.ButtonFit)
+	if got := view.ZoomPresetIndex(); got < 0 || pageview.ZoomPresets[got] != pageview.ZoomPresets[0] {
+		t.Errorf("fit again chose preset %d, want the width", got)
 	}
 }

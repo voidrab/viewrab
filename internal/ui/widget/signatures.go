@@ -176,7 +176,7 @@ func (p *SignaturePanel) layout(w int) ([]item, int) {
 	case p.Checking:
 		b.paragraph("Checking signatures…", pal.Muted, 0)
 	case p.Error != "":
-		b.verdict(false, "The signatures could not be read: "+p.Error)
+		b.failure("The signatures could not be read: " + p.Error)
 	case len(p.Signatures) == 0:
 		b.paragraph("This document is not signed.", pal.Muted, 0)
 	default:

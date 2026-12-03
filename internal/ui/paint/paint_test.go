@@ -358,3 +358,71 @@ func TestResizeReusesTheBitmap(t *testing.T) {
 		t.Errorf("resizing no canvas gave %v", c.Img.Rect)
 	}
 }
+
+// TestResizeGrowsAndTakesAnyScale verifies that a canvas resized larger than
+// its bitmap holds gets a new one, and that a scale that is not positive is
+// taken as 1, as NewScaled takes it.
+func TestResizeGrowsAndTakesAnyScale(t *testing.T) {
+	c := New(10, 10)
+	big := c.Resize(100, 100, 2)
+	if big.Img.Rect.Dx() != 200 || len(big.Img.Pix) != 4*200*200 || cap(big.Img.Pix) < len(big.Img.Pix) {
+		t.Errorf("a larger canvas is %v over %d bytes", big.Img.Rect, len(big.Img.Pix))
+	}
+	if odd := big.Resize(20, 20, 0); odd.Scale() != 1 || odd.Img.Rect.Dx() != 20 {
+		t.Errorf("at scale 0: scale %v, %v", odd.Scale(), odd.Img.Rect)
+	}
+}
+
+// TestShadowsOfNothingAndTheirTemplates verifies that a shadow with no rings
+// or round nothing paints nothing, that a template is drawn once for a
+// shape, and that the templates are dropped, not kept without end.
+func TestShadowsOfNothingAndTheirTemplates(t *testing.T) {
+	c := New(40, 40)
+	c.Shadow(image.Rect(10, 10, 30, 30), 4, 2, nil)
+	c.Shadow(image.Rectangle{}, 4, 2, []uint8{50})
+	for i := 3; i < len(c.Img.Pix); i += 4 {
+		if c.Img.Pix[i] != 0 {
+			t.Fatal("a shadow of nothing painted")
+		}
+	}
+	rings := []uint8{40, 20}
+	a := shadowTemplate(1, image.Pt(80, 60), 6, 1, rings)
+	if b := shadowTemplate(1, image.Pt(90, 70), 6, 1, rings); b != a {
+		t.Error("the same shape was drawn twice")
+	}
+	for drop := range 300 {
+		shadowTemplate(1, image.Pt(4, 4), 0, drop, rings)
+	}
+	shadowsMu.Lock()
+	n := len(shadows)
+	shadowsMu.Unlock()
+	if n > 256 {
+		t.Errorf("%d templates kept", n)
+	}
+}
+
+// TestGlowBlendsFromItsCentre verifies that the glow has the inner colour
+// at its centre and the outer one beyond its radii, and that a glow of no
+// size or radius is still a bitmap.
+func TestGlowBlendsFromItsCentre(t *testing.T) {
+	inner, outer := color.NRGBA{200, 100, 50, 255}, color.NRGBA{10, 20, 30, 255}
+	g := Glow(image.Pt(300, 200), image.Pt(150, 100), 100, 60, inner, outer)
+	near := func(got color.RGBA, want color.NRGBA) bool {
+		return abs(int(got.R)-int(want.R)) <= 6 && abs(int(got.G)-int(want.G)) <= 6 && abs(int(got.B)-int(want.B)) <= 6 && got.A == 255
+	}
+	if got := g.RGBAAt(150, 100); !near(got, inner) {
+		t.Errorf("centre = %v, want about %v", got, inner)
+	}
+	if got := g.RGBAAt(2, 2); !near(got, outer) {
+		t.Errorf("corner = %v, want %v", got, outer)
+	}
+	if mid := g.RGBAAt(200, 100); mid.R <= outer.R || mid.R >= inner.R {
+		t.Errorf("half way = %v, between %v and %v", mid, outer, inner)
+	}
+	if empty := Glow(image.Pt(0, 5), image.Point{}, 1, 1, inner, outer); !empty.Rect.Empty() {
+		t.Errorf("an empty glow is %v", empty.Rect)
+	}
+	if flat := Glow(image.Pt(20, 20), image.Pt(10, 10), 0, 0, inner, outer); flat.RGBAAt(0, 0).A != 255 {
+		t.Error("a glow of no radius was left blank")
+	}
+}

@@ -445,8 +445,6 @@ func (t *Toolbar) Draw(c *paint.Canvas) {
 		case t.hover == id:
 			c.FillRound(r, radius, p.Hover)
 			fg = p.Text
-		case t.On[id]:
-			fg = p.Text
 		}
 		switch {
 		case id == ButtonPage:

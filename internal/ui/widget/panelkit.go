@@ -157,14 +157,10 @@ func (b *builder) paragraph(s string, col color.NRGBA, indent int) {
 	}
 }
 
-// verdict adds a tick or a cross and s beside it, in the OK or Bad colour.
-func (b *builder) verdict(ok bool, s string) {
-	mark, col := icon.Close, b.pal.Bad
-	if ok {
-		mark, col = icon.Check, b.pal.OK
-	}
-	b.mark(mark, col, panelMark, b.face.Height())
-	b.paragraph(s, col, panelMark+6)
+// failure adds a cross and s beside it, in the Bad colour.
+func (b *builder) failure(s string) {
+	b.mark(icon.Close, b.pal.Bad, panelMark, b.face.Height())
+	b.paragraph(s, b.pal.Bad, panelMark+6)
 }
 
 // mark adds icon ic, size pixels square, at the left of the content and

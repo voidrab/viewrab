@@ -456,16 +456,13 @@ func (p *Panel) activate(t target) PanelAction {
 	return actionOf(t)
 }
 
-// issueList returns the issues the panel shows.
+// issueList returns the issues the panel shows. It is asked only once an
+// issue was clicked, so there is a report or a conversion to take them from.
 func (p *Panel) issueList() []pdfa.Issue {
-	switch res := p.Result; {
-	case res == nil:
-	case res.Conversion != nil:
-		return res.Conversion.Report.Issues
-	case res.Report != nil:
-		return res.Report.Issues
+	if c := p.Result.Conversion; c != nil {
+		return c.Report.Issues
 	}
-	return nil
+	return p.Result.Report.Issues
 }
 
 // actionOf returns what clicking an item with target t asks of the

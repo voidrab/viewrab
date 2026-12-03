@@ -305,3 +305,24 @@ func TestTheScrubberMarksSignedPagesAndMakesRoomForTheCard(t *testing.T) {
 		t.Errorf("a scrubber with no document at %v", r)
 	}
 }
+
+// TestAnOpenPopoverLightsItsField verifies that a frame drawn while a
+// signature's details are open lights its field, and one after they close
+// does not.
+func TestAnOpenPopoverLightsItsField(t *testing.T) {
+	f := newFixture(t)
+	d := f.openSigned()
+	field, ok := d.view.SignatureRect(0)
+	if !ok {
+		t.Fatal("no field on the page")
+	}
+	field = field.Add(f.content().Min)
+	halo := image.Pt(field.Min.X-3, (field.Min.Y+field.Max.Y)/2)
+	f.a.Handle(platform.FrameEvent{})
+	unlit := f.a.canvas.Img.RGBAAt(halo.X, halo.Y)
+	f.a.openSignature(d, 0)
+	f.a.Handle(platform.FrameEvent{})
+	if lit := f.a.canvas.Img.RGBAAt(halo.X, halo.Y); lit == unlit {
+		t.Errorf("the field of the open details is not lit: %v", lit)
+	}
+}
