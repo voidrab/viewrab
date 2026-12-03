@@ -65,6 +65,13 @@ type fakeWM struct {
 	frames     []uint32
 	holdFrames bool
 
+	// viewport and fractional are the objects made by get_viewport and
+	// get_fractional_scale, dest the viewport's destination last set and
+	// bufferScale the surface's scale last set.
+	viewport, fractional uint32
+	dest                 [2]int32
+	bufferScale          int32
+
 	// afterBind, if set, runs after the compositor handles a bind.
 	afterBind func(s *server, iface string, id uint32)
 }
@@ -147,6 +154,29 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 			f.shapes = append(f.shapes, [2]uint32{d.Uint(), d.Uint()})
 			f.log <- "set_shape"
 		}
+	case f.ids["wp_viewporter"]:
+		if ev.Opcode == viewporterGetViewport {
+			f.viewport = d.Uint()
+			f.log <- "get_viewport"
+		}
+	case f.ids["wp_fractional_scale_manager_v1"]:
+		if ev.Opcode == fractionalGetScale {
+			f.fractional = d.Uint()
+			f.log <- "get_fractional_scale"
+		}
+	case f.viewport:
+		switch ev.Opcode {
+		case viewportSetDest:
+			f.dest = [2]int32{d.Int(), d.Int()}
+			f.log <- "set_destination"
+		case viewportDestroy:
+			f.destroyed = append(f.destroyed, "viewport")
+			f.log <- "destroy_viewport"
+		}
+	case f.fractional:
+		if ev.Opcode == fractionalScaleDestroy {
+			f.destroyed = append(f.destroyed, "fractional_scale")
+		}
 	case f.ids["xdg_activation_v1"]:
 		if ev.Opcode == activationActivate {
 			f.activations = append(f.activations, activation{d.String(), d.Uint()})
@@ -184,6 +214,9 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 				s.send(cb, callbackDone, func(e *Encoder) { e.Uint(0) })
 			}
 			f.log <- "frame"
+		case surfaceSetBufferScale:
+			f.bufferScale = d.Int()
+			f.log <- "set_buffer_scale"
 		case surfaceCommit:
 			f.log <- "commit"
 		case surfaceDestroy:

@@ -5,6 +5,7 @@ package wayland
 import (
 	"errors"
 	"image"
+	"math"
 	"sync"
 
 	"viewrab/internal/ui/platform"
@@ -15,11 +16,22 @@ import (
 const (
 	compositorCreateSurface = 0
 
-	surfaceDestroy      = 0
-	surfaceAttach       = 1
-	surfaceFrame        = 3
-	surfaceDamageBuffer = 9
-	surfaceCommit       = 6
+	surfaceDestroy        = 0
+	surfaceAttach         = 1
+	surfaceFrame          = 3
+	surfaceDamageBuffer   = 9
+	surfaceCommit         = 6
+	surfaceSetBufferScale = 8 // since wl_surface version 3
+
+	surfacePreferredBufferScale = 2 // event, since wl_surface version 6
+
+	viewporterGetViewport = 1
+	viewportDestroy       = 0
+	viewportSetDest       = 2
+
+	fractionalGetScale       = 1
+	fractionalScaleDestroy   = 0
+	fractionalPreferredScale = 0 // event: the scale times 120
 
 	shmCreatePool = 0
 
@@ -77,6 +89,11 @@ type Backend struct {
 	c *Client
 
 	compositor, shm, wmBase, seat uint32
+	// viewporter and fractional are wp_viewporter and
+	// wp_fractional_scale_manager_v1, or zero when the compositor lacks one.
+	// With both, a window is drawn at the output's fractional scale. Without,
+	// it is drawn at the integer scale wl_surface version 6 prefers, if any.
+	viewporter, fractional uint32
 	// decoration is zxdg_decoration_manager_v1, or zero when the compositor
 	// does not offer it.
 	decoration uint32
@@ -109,8 +126,17 @@ func Open(conn *Conn) (*Backend, error) {
 		return nil, err
 	}
 	var err error
-	if b.compositor, _, err = b.c.Bind("wl_compositor", 4, nil); err != nil {
+	// Version 6 tells each surface the integer scale it should be drawn at.
+	if b.compositor, _, err = b.c.Bind("wl_compositor", 6, nil); err != nil {
 		return nil, errors.Join(ErrNoGlobal, err)
+	}
+	// Fractional scaling is optional and needs both globals: the scale comes
+	// from one, and the other shows the larger buffer at the window's size.
+	if _, ok := b.c.Global("wp_viewporter"); ok {
+		if _, ok := b.c.Global("wp_fractional_scale_manager_v1"); ok {
+			b.viewporter, _, _ = b.c.Bind("wp_viewporter", 1, nil)
+			b.fractional, _, _ = b.c.Bind("wp_fractional_scale_manager_v1", 1, nil)
+		}
 	}
 	if b.shm, _, err = b.c.Bind("wl_shm", 1, nil); err != nil {
 		return nil, errors.Join(ErrNoGlobal, err)
@@ -195,13 +221,14 @@ func (b *Backend) onWmBase(opcode uint16, d *Decoder) {
 // NewWindow opens a window. Its first ResizeEvent and FrameEvent arrive once
 // the compositor has configured it.
 func (b *Backend) NewWindow(opts platform.WindowOptions) (platform.Window, error) {
-	w := &window{b: b, events: make(chan platform.Event, eventQueue), size: opts.Size}
+	w := &window{b: b, events: make(chan platform.Event, eventQueue), size: opts.Size, scale: 1, bufferScale: 1}
 	c := b.c
-	w.surface = c.NewID(nil)
+	w.surface = c.NewID(w.onSurface)
 	w.xdgSurface = c.NewID(w.onXdgSurface)
 	w.toplevel = c.NewID(w.onToplevel)
 	err := errors.Join(
 		c.Send(b.compositor, compositorCreateSurface, func(e *Encoder) { e.Uint(w.surface) }),
+		w.requestFractionalScale(),
 		c.Send(b.wmBase, wmBaseGetXdgSurface, func(e *Encoder) { e.Uint(w.xdgSurface).Uint(w.surface) }),
 		c.Send(w.xdgSurface, xdgSurfaceGetToplevel, func(e *Encoder) { e.Uint(w.toplevel) }),
 		w.requestClientDecoration(),
@@ -218,6 +245,80 @@ func (b *Backend) NewWindow(opts platform.WindowOptions) (platform.Window, error
 	b.windows[w] = struct{}{}
 	b.mu.Unlock()
 	return w, nil
+}
+
+// requestFractionalScale asks the compositor for the window's fractional
+// scale and makes the viewport that shows its buffer at the window's size. It
+// does nothing without fractional scaling.
+func (w *window) requestFractionalScale() error {
+	if w.b.fractional == 0 {
+		return nil
+	}
+	c := w.b.c
+	w.viewport = c.NewID(nil)
+	w.fractional = c.NewID(w.onFractionalScale)
+	return errors.Join(
+		c.Send(w.b.viewporter, viewporterGetViewport, func(e *Encoder) { e.Uint(w.viewport).Uint(w.surface) }),
+		c.Send(w.b.fractional, fractionalGetScale, func(e *Encoder) { e.Uint(w.fractional).Uint(w.surface) }),
+	)
+}
+
+// onFractionalScale takes the scale the compositor prefers for the window.
+func (w *window) onFractionalScale(opcode uint16, d *Decoder) {
+	if opcode == fractionalPreferredScale {
+		w.setScale(float64(d.Uint()) / 120)
+	}
+}
+
+// onSurface takes the integer scale the compositor prefers for the window,
+// unless a fractional one comes instead.
+func (w *window) onSurface(opcode uint16, d *Decoder) {
+	if opcode == surfacePreferredBufferScale && w.fractional == 0 {
+		w.setScale(float64(d.Int()))
+	}
+}
+
+// setScale draws the window at scale device pixels per window pixel from the
+// next frame on. A configured window reports the change in a ResizeEvent and
+// asks for a frame.
+func (w *window) setScale(scale float64) {
+	if !(scale > 0) {
+		return
+	}
+	if w.fractional == 0 {
+		scale = math.Round(scale)
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if scale == w.scale || w.closed {
+		return
+	}
+	w.scale = scale
+	if !w.configured {
+		return // the first configure reports it
+	}
+	w.retireBuffers()
+	w.send(platform.ResizeEvent{Size: w.size, Scale: w.scale})
+	w.requestFrame()
+}
+
+// deviceSize returns the size in device pixels of the window's frames: its
+// size at its scale, rounded as paint.NewScaled rounds it. The caller holds
+// w.mu.
+func (w *window) deviceSize() platform.Size {
+	return platform.Size{W: int(math.Round(float64(w.size.W) * w.scale)), H: int(math.Round(float64(w.size.H) * w.scale))}
+}
+
+// retireBuffers marks the buffers that no longer fit the window's frames
+// stale, destroying the idle ones. The caller holds w.mu.
+func (w *window) retireBuffers() {
+	size := w.deviceSize()
+	for _, b := range w.buffers {
+		if b.size != size {
+			b.stale = true
+		}
+	}
+	w.dropStale()
 }
 
 // requestClientDecoration tells the compositor that the window draws its own
@@ -252,14 +353,24 @@ type window struct {
 	b                             *Backend
 	surface, xdgSurface, toplevel uint32
 	decoration                    uint32 // zero without server-side decoration
-	events                        chan platform.Event
+	// viewport and fractional are the window's wp_viewport and
+	// wp_fractional_scale_v1, zero without fractional scaling.
+	viewport, fractional uint32
+	events               chan platform.Event
 
 	mu         sync.Mutex
-	size       platform.Size
+	size       platform.Size       // in window pixels, which input is given in
 	pending    platform.StateEvent // the state of the configure under way
 	state      platform.StateEvent // the state last reported
 	cursor     platform.Cursor
 	configured bool
+
+	// scale is the device pixels per window pixel frames are drawn at.
+	// bufferScale is the integer scale last set on the surface, and dest the
+	// viewport's destination last set, which a frame updates as it commits.
+	scale       float64
+	bufferScale int
+	dest        platform.Size
 
 	// Frame pacing: the window sends a FrameEvent only when the compositor is
 	// ready for a new frame, and at most one at a time. frameCallback is the
@@ -365,21 +476,16 @@ func (w *window) onXdgSurface(opcode uint16, d *Decoder) {
 	serial := d.Uint()
 	w.b.c.Send(w.xdgSurface, xdgSurfaceAckConfigure, func(e *Encoder) { e.Uint(serial) })
 	w.mu.Lock()
-	size := w.size
+	size, scale := w.size, w.scale
 	w.configured = true
-	for _, b := range w.buffers {
-		if b.size != size {
-			b.stale = true
-		}
-	}
-	w.dropStale()
+	w.retireBuffers()
 	state, changed := w.pending, w.pending != w.state
 	w.state = w.pending
 	w.mu.Unlock()
 	if changed {
 		w.emit(state)
 	}
-	w.emit(platform.ResizeEvent{Size: size, Scale: 1})
+	w.emit(platform.ResizeEvent{Size: size, Scale: scale})
 	w.mu.Lock()
 	w.requestFrame()
 	w.mu.Unlock()
@@ -411,8 +517,9 @@ func (w *window) SetTitle(title string) {
 }
 
 // Present implements platform.Window, answering the FrameEvent sent last. A
-// frame that does not match the window's current size is dropped, as is one
-// there is no memory for; a frame wanted meanwhile is then sent at once.
+// frame that does not match the window's current size at its scale is
+// dropped, as is one there is no memory for; a frame wanted meanwhile is then
+// sent at once.
 func (w *window) Present(img *image.RGBA) {
 	size := platform.Size{W: img.Rect.Dx(), H: img.Rect.Dy()}
 	w.mu.Lock()
@@ -422,7 +529,7 @@ func (w *window) Present(img *image.RGBA) {
 		return
 	}
 	var buf *buffer
-	if size == w.size {
+	if size == w.deviceSize() {
 		buf = w.freeBuffer(size)
 	}
 	if buf == nil {
@@ -434,6 +541,16 @@ func (w *window) Present(img *image.RGBA) {
 	desktop.CopyBGRA(buf.mem.data, buf.stride, img)
 	buf.busy = true
 	c := w.b.c
+	// The buffer is shown at the window's size: by the viewport with
+	// fractional scaling, else by the surface's integer scale.
+	if w.viewport != 0 && w.dest != w.size {
+		w.dest = w.size
+		c.Send(w.viewport, viewportSetDest, func(e *Encoder) { e.Int(int32(w.size.W)).Int(int32(w.size.H)) })
+	}
+	if bs := int(w.scale); w.viewport == 0 && bs != w.bufferScale {
+		w.bufferScale = bs
+		c.Send(w.surface, surfaceSetBufferScale, func(e *Encoder) { e.Int(int32(bs)) })
+	}
 	c.Send(w.surface, surfaceAttach, func(e *Encoder) { e.Uint(buf.id).Int(0).Int(0) })
 	c.Send(w.surface, surfaceDamageBuffer, func(e *Encoder) { e.Int(0).Int(0).Int(int32(size.W)).Int(int32(size.H)) })
 	// The compositor signals on this callback when it is ready for the next
@@ -527,6 +644,10 @@ func (w *window) Close() {
 	w.mu.Unlock()
 	if w.decoration != 0 {
 		c.Send(w.decoration, decorationDestroy, nil)
+	}
+	if w.fractional != 0 {
+		c.Send(w.fractional, fractionalScaleDestroy, nil)
+		c.Send(w.viewport, viewportDestroy, nil)
 	}
 	c.Send(w.toplevel, toplevelDestroy, nil)
 	c.Send(w.xdgSurface, xdgSurfaceDestroy, nil)

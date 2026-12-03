@@ -40,7 +40,9 @@ type Layout struct {
 	margin   int
 
 	mode   ZoomMode
-	scale  float64
+	scale  float64     // the scale pages are laid out at
+	zoom   float64     // the scale asked for in ZoomFixed
+	snap   float64     // the steps per point that scale is a whole number of, or 0
 	scroll image.Point // top-left of the viewport in document pixels
 
 	tops  []int // document y of each page's top edge
@@ -51,7 +53,7 @@ type Layout struct {
 // New returns a layout of pages with gap pixels between them and margin
 // pixels around the column, shown at fit-width zoom through viewport.
 func New(pages []Size, viewport image.Point, gap, margin int) *Layout {
-	l := &Layout{pages: pages, viewport: viewport, gap: gap, margin: margin, mode: ZoomFitWidth, scale: 1}
+	l := &Layout{pages: pages, viewport: viewport, gap: gap, margin: margin, mode: ZoomFitWidth, scale: 1, zoom: 1}
 	l.relayout()
 	return l
 }
@@ -67,6 +69,46 @@ func (l *Layout) Mode() ZoomMode { return l.mode }
 
 // Scale returns the current device pixels per point.
 func (l *Layout) Scale() float64 { return l.scale }
+
+// Zoom returns the scale asked for: in ZoomFixed the one last set, which Scale
+// may differ from by a snap step, and otherwise Scale. Relative zooming starts
+// from it, so that steps smaller than a snap step add up.
+func (l *Layout) Zoom() float64 {
+	if l.mode == ZoomFixed {
+		return l.zoom
+	}
+	return l.scale
+}
+
+// SetSnap makes the layout's scale a whole number of steps of 1/steps per
+// point, anchored at the view's top: the nearest to a fixed zoom, the largest
+// that fits in a fit mode. Zero or less turns snapping off.
+//
+// A page rendered at whole dpi is then as large as its place, and is drawn
+// one to one, where an arbitrary scale would stretch it by a few pixels. For
+// that, steps is 72 times the device pixels per layout pixel.
+func (l *Layout) SetSnap(steps float64) {
+	steps = max(steps, 0)
+	if steps == l.snap {
+		return
+	}
+	anchor := l.anchor()
+	l.snap = steps
+	l.relayout()
+	l.restore(anchor)
+}
+
+// snapped returns s as a whole number of snap steps, taken by round, unless
+// that leaves the scale limits or snapping is off.
+func (l *Layout) snapped(s float64, round func(float64) float64) float64 {
+	if l.snap <= 0 {
+		return s
+	}
+	if q := round(s*l.snap) / l.snap; q >= MinScale && q <= MaxScale {
+		return q
+	}
+	return s
+}
 
 // Scroll returns the document position at the viewport's top-left corner.
 func (l *Layout) Scroll() image.Point { return l.scroll }
@@ -86,7 +128,7 @@ func (l *Layout) SetViewport(w, h int) {
 func (l *Layout) SetZoom(scale float64) {
 	anchor := l.anchor()
 	l.mode = ZoomFixed
-	l.scale = clamp(scale, MinScale, MaxScale)
+	l.zoom = clamp(scale, MinScale, MaxScale)
 	l.relayout()
 	l.restore(anchor)
 }
@@ -106,7 +148,7 @@ func (l *Layout) ZoomAt(scale float64, at image.Point) {
 	fx := float64(d.X-rect.Min.X) / float64(size.X)
 	fy := float64(d.Y-l.tops[i]) / float64(size.Y)
 	l.mode = ZoomFixed
-	l.scale = clamp(scale, MinScale, MaxScale)
+	l.zoom = clamp(scale, MinScale, MaxScale)
 	l.relayout()
 	size, rect = l.pixelSize(i), l.PageRect(i)
 	to := image.Pt(rect.Min.X+int(math.Round(fx*float64(size.X))), l.tops[i]+int(math.Round(fy*float64(size.Y))))
@@ -117,6 +159,9 @@ func (l *Layout) ZoomAt(scale float64, at image.Point) {
 // ZoomFixed), anchored at the view's top.
 func (l *Layout) SetMode(mode ZoomMode) {
 	anchor := l.anchor()
+	if mode == ZoomFixed && l.mode != ZoomFixed {
+		l.zoom = l.scale
+	}
 	l.mode = mode
 	l.relayout()
 	l.restore(anchor)
@@ -237,7 +282,9 @@ func (l *Layout) pixelSize(i int) image.Point {
 
 // relayout recomputes the scale for fit modes and the page positions.
 func (l *Layout) relayout() {
-	if len(l.pages) > 0 {
+	if l.mode == ZoomFixed {
+		l.scale = l.snapped(l.zoom, math.Round)
+	} else if len(l.pages) > 0 {
 		avail := float64(l.viewport.X - 2*l.margin)
 		switch l.mode {
 		case ZoomFitWidth:
@@ -245,10 +292,10 @@ func (l *Layout) relayout() {
 			for _, p := range l.pages {
 				w = max(w, p.W)
 			}
-			l.scale = fit(avail / w)
+			l.scale = l.snapped(fit(avail/w), math.Floor)
 		case ZoomFitPage:
 			p := l.pages[l.Current()]
-			l.scale = fit(math.Min(avail/p.W, float64(l.viewport.Y-2*l.margin)/p.H))
+			l.scale = l.snapped(fit(math.Min(avail/p.W, float64(l.viewport.Y-2*l.margin)/p.H)), math.Floor)
 		}
 	}
 	l.tops = l.tops[:0]

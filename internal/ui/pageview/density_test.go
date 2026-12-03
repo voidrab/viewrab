@@ -5,6 +5,9 @@ import (
 	"math"
 	"testing"
 
+	"github.com/voidrab/gopdfrab"
+
+	"viewrab/internal/testpdf"
 	"viewrab/internal/ui/layout"
 	"viewrab/internal/ui/paint"
 	"viewrab/internal/ui/platform"
@@ -83,5 +86,36 @@ func TestPanScrollsByItsDistance(t *testing.T) {
 	}
 	if got := v.lay.Scroll(); got != before.Add(image.Pt(0, 41)) {
 		t.Errorf("a pan of 40.6 pixels scrolled from %v to %v, want 41 down", before, got)
+	}
+}
+
+// TestPagesRenderAtTheSizeOfTheirPlace verifies that at any viewport width and
+// display density, the page renders within rounding of its place in device
+// pixels, so that it is drawn one to one rather than stretched.
+func TestPagesRenderAtTheSizeOfTheirPlace(t *testing.T) {
+	doc, err := gopdfrab.OpenBytes(testpdf.BuildPages([][2]int{{595, 842}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { doc.Close() })
+	v, _ := newView(t, doc, image.Pt(800, 600), Options{Gap: 12, Margin: 12})
+	for _, scale := range []float64{1, 1.25, 1.5, 1.75, 2} {
+		for w := 300; w < 2600; w += 13 {
+			v.HandleEvent(platform.ResizeEvent{Size: platform.Size{W: w, H: 600}, Scale: scale})
+			for _, mode := range []layout.ZoomMode{layout.ZoomFitWidth, layout.ZoomFitPage} {
+				v.lay.SetMode(mode)
+				canvas := paint.NewScaled(w, 600, scale)
+				place := canvas.Device(v.lay.ViewRect(0).Add(image.Pt(17, 9))).Size()
+				if px := v.pixelSize(0, v.renderDPI()); !near(px, place) {
+					t.Fatalf("scale %v, width %d, mode %v: rendered %v for a place of %v", scale, w, mode, px, place)
+				}
+			}
+		}
+	}
+	v.zoomBy(1.07)
+	canvas := paint.NewScaled(800, 600, 2)
+	place := canvas.Device(v.lay.ViewRect(0)).Size()
+	if px := v.pixelSize(0, v.renderDPI()); !near(px, place) {
+		t.Errorf("after a zoom step: rendered %v for a place of %v", px, place)
 	}
 }
