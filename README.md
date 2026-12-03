@@ -71,8 +71,9 @@ Any HTTP server can serve the directory, and
 
 The browser build primarily differs from the native program in that 
 files come from the browser: the open button's file chooser, files dropped 
-on the page, or `?file=<url>` in the address. Files are held in memory, in
-the in-memory file system of `web/memfs.js`, and never leave the page.
+on the page, or `?file=<url>` in the address. Files are held in memory, as
+bytes the program keeps itself rather than in a file system, and never leave
+the page.
 
 To keep the download small, the build leaves out gopdfrab's substitute fonts
 for documents that do not embed theirs. They are served from `bin/web/fonts`
@@ -92,8 +93,7 @@ internal/testpdf        builds small valid PDFs for tests
 build/                  app icon, Linux desktop entry and metainfo, Windows resources,
                         and the notices of what gopdfrab bundles (make check-licenses)
 packaging/              Windows installer, AUR, Scoop, winget and Flatpak templates
-web/                    the page of the WebAssembly build, the worker it runs in, and its
-                        in-memory file system
+web/                    the page of the WebAssembly build and the worker it runs in
 .github/workflows       CI, and the release built from a version tag
 ```
 

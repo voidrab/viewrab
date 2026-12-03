@@ -165,6 +165,33 @@ func TestOpenReportsFailuresAndSwitchesToOpenFiles(t *testing.T) {
 	}
 }
 
+func TestOpenUsesTheOpenOption(t *testing.T) {
+	f := newFixture(t)
+	data := testpdf.BuildPages([][2]int{{200, 300}, {200, 300}})
+	var asked []string
+	f.a.opts.Open = func(path string) (*gopdfrab.Document, int64, error) {
+		asked = append(asked, path)
+		if path != "/files/1/kept.pdf" {
+			return nil, 0, os.ErrNotExist
+		}
+		doc, err := gopdfrab.OpenBytes(data)
+		return doc, int64(len(data)), err
+	}
+	f.open("/files/1/kept.pdf", "/files/2/gone.pdf")
+	if got := f.names(); len(got) != 1 || got[0] != "kept.pdf" {
+		t.Fatalf("opened %v, want kept.pdf alone", got)
+	}
+	if d := f.a.docs[0]; d.bytes != int64(len(data)) || d.view.Pages() != 2 {
+		t.Errorf("bytes %d, pages %d; want %d, 2", d.bytes, d.view.Pages(), len(data))
+	}
+	if len(asked) != 2 {
+		t.Errorf("Open was asked for %v, want both paths", asked)
+	}
+	if f.a.messageKind != widget.MessageBad {
+		t.Errorf("message %q kind %d, want the failure reported", f.a.message, f.a.messageKind)
+	}
+}
+
 func TestDrawPresentsTheWholeWindow(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("doc.pdf", 3))

@@ -117,6 +117,21 @@ func Verify(ctx context.Context, path, profile string) (Report, error) {
 	return newReport(res, time.Since(start)), nil
 }
 
+// VerifyBytes checks the document in data against the named profile, for
+// platforms that keep files in memory, such as the browser.
+func VerifyBytes(ctx context.Context, data []byte, profile string) (Report, error) {
+	p, err := lookup(profile)
+	if err != nil {
+		return Report{}, explain(err)
+	}
+	start := time.Now()
+	res, err := gopdfrab.VerifyBytesContext(ctx, data, p, gopdfrab.Options{})
+	if err != nil {
+		return Report{}, explain(err)
+	}
+	return newReport(res, time.Since(start)), nil
+}
+
 func newReport(res gopdfrab.Result, took time.Duration) Report {
 	return Report{
 		Valid:  res.Valid,
@@ -186,13 +201,40 @@ func Convert(ctx context.Context, in, out, profile string) (ConvertReport, error
 	if err := cr.Save(out); err != nil {
 		return ConvertReport{}, explain(err)
 	}
+	return newConvertReport(cr, out, time.Since(start)), nil
+}
+
+// ConvertBytes rewrites the document in data towards the named profile and
+// returns the converted copy, for platforms that keep files in memory, such
+// as the browser. The report names out as the copy's Output; ConvertBytes
+// does not save it there.
+func ConvertBytes(ctx context.Context, data []byte, out, profile string) (ConvertReport, []byte, error) {
+	p, err := lookup(profile)
+	if err != nil {
+		return ConvertReport{}, nil, explain(err)
+	}
+	start := time.Now()
+	cr, err := gopdfrab.ConvertBytesContext(ctx, data, p, gopdfrab.Options{})
+	if err != nil {
+		return ConvertReport{}, nil, explain(err)
+	}
+	defer cr.Close()
+	copied, err := cr.Output()
+	if err != nil {
+		return ConvertReport{}, nil, explain(err)
+	}
+	return newConvertReport(cr, out, time.Since(start)), copied, nil
+}
+
+// newConvertReport reports conversion cr, whose copy is out, which took took.
+func newConvertReport(cr gopdfrab.ConvertResult, out string, took time.Duration) ConvertReport {
 	return ConvertReport{
 		Output:     out,
 		Iterations: cr.Iterations,
-		Report:     newReport(cr.Result, time.Since(start)),
+		Report:     newReport(cr.Result, took),
 		Rasterized: append([]int{}, cr.RasterizedPages...),
 		Lost:       losses(cr.LostObjects, cr.RasterDrops),
-	}, nil
+	}
 }
 
 // losses describes lost objects and dropped raster features, one line each.

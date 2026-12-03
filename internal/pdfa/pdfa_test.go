@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -152,6 +153,68 @@ func TestConvertErrors(t *testing.T) {
 	badOut := filepath.Join(t.TempDir(), "no", "such", "dir", "out.pdf")
 	if _, err := Convert(ctx, src, badOut, "pdfa1b"); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("saving into a missing directory err = %v; want ErrNotExist", err)
+	}
+}
+
+func TestVerifyBytesMatchesVerify(t *testing.T) {
+	src := sample(t)
+	data, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := Verify(context.Background(), src, "pdfa1b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := VerifyBytes(context.Background(), data, "pdfa1b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Millis, want.Millis = 0, 0
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("VerifyBytes = %+v\nVerify = %+v", got, want)
+	}
+}
+
+func TestVerifyBytesErrors(t *testing.T) {
+	ctx := context.Background()
+	if _, err := VerifyBytes(ctx, nil, "nope"); !errors.Is(err, ErrUnknownProfile) {
+		t.Errorf("unknown profile err = %v", err)
+	}
+	if _, err := VerifyBytes(ctx, []byte("hello"), "pdfa1b"); !errors.Is(err, gopdfrab.ErrNotPDF) {
+		t.Errorf("not a PDF err = %v", err)
+	}
+}
+
+func TestConvertBytes(t *testing.T) {
+	data, err := os.ReadFile(sample(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "copy.pdf")
+	cr, copied, err := ConvertBytes(context.Background(), data, out, "pdfa2b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cr.Output != out || cr.Iterations < 1 || !cr.Report.Valid || cr.Rasterized == nil || cr.Lost == nil {
+		t.Fatalf("ConvertBytes = %+v", cr)
+	}
+	if _, err := os.Stat(out); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("ConvertBytes saved the copy at %s: %v", out, err)
+	}
+	rep, err := VerifyBytes(context.Background(), copied, "pdfa2b")
+	if err != nil || !rep.Valid {
+		t.Fatalf("re-verify of the copy = %+v, %v; want valid", rep, err)
+	}
+}
+
+func TestConvertBytesErrors(t *testing.T) {
+	ctx := context.Background()
+	if _, _, err := ConvertBytes(ctx, nil, "out.pdf", "nope"); !errors.Is(err, ErrUnknownProfile) {
+		t.Errorf("unknown profile err = %v", err)
+	}
+	if _, _, err := ConvertBytes(ctx, []byte("hello"), "out.pdf", "pdfa1b"); !errors.Is(err, gopdfrab.ErrNotPDF) {
+		t.Errorf("not a PDF err = %v", err)
 	}
 }
 

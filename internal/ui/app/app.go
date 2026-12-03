@@ -48,6 +48,10 @@ type Options struct {
 	// suggested, and returns "" if they choose nowhere. Nil means the platform
 	// provides no save dialog, and copies are saved at the suggested path.
 	SaveFile func(suggested string) (string, error)
+	// Open opens the document at path and returns it with the file's size.
+	// Nil means from the file system; a platform without one, such as the
+	// browser, opens its files from where it keeps them.
+	Open func(path string) (doc *gopdfrab.Document, size int64, err error)
 	// Verify, Convert and Inspect default to the pdfa package's.
 	Verify  func(ctx context.Context, path, profile string) (pdfa.Report, error)
 	Convert func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error)
@@ -81,6 +85,9 @@ type Options struct {
 func (opts Options) withDefaults() Options {
 	if opts.Palette == (theme.Palette{}) {
 		opts.Palette = theme.Of(opts.Dark)
+	}
+	if opts.Open == nil {
+		opts.Open = openFile
 	}
 	if opts.Verify == nil {
 		opts.Verify = pdfa.Verify
@@ -505,13 +512,22 @@ func (a *App) find(path string) int {
 	return -1
 }
 
-// load opens path and builds its view.
-func (a *App) load(path string) (*document, error) {
+// openFile opens the document at path in the file system, for Options.Open.
+func openFile(path string) (*gopdfrab.Document, int64, error) {
 	st, err := os.Stat(path)
 	if err != nil {
-		return nil, errors.Unwrap(err)
+		return nil, 0, errors.Unwrap(err)
 	}
 	doc, err := gopdfrab.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	return doc, st.Size(), nil
+}
+
+// load opens path and builds its view.
+func (a *App) load(path string) (*document, error) {
+	doc, size, err := a.opts.Open(path)
 	if err != nil {
 		return nil, err
 	}
@@ -519,7 +535,7 @@ func (a *App) load(path string) (*document, error) {
 	// for the layout with it.
 	_, _, content, _ := a.layoutFor(true)
 	pal := a.opts.Palette
-	d := &document{path: path, name: filepath.Base(path), bytes: st.Size(), doc: doc}
+	d := &document{path: path, name: filepath.Base(path), bytes: size, doc: doc}
 	d.owner.Store(a)
 	// Inspect runs before newView, so the properties are read before any
 	// render of doc starts.

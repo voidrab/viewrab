@@ -6,11 +6,12 @@ import (
 	"context"
 	"errors"
 	"image"
+	"io/fs"
+	"strings"
 	"syscall/js"
 )
 
-// host is the object web/worker.js gives the program: its in-memory file
-// system, the canvas and what the page told the worker at the start, and the
+// host is the object web/worker.js gives the program: the canvas and what the page told the worker at the start, and the
 // way to the page's thread for what only the page can do.
 func host() js.Value { return js.Global().Get("viewrab") }
 
@@ -62,32 +63,48 @@ func stringsOf(a js.Value) []string {
 	return out
 }
 
-// paths calls the host's op with args and waits for the paths it promises.
-func paths(op string, args ...any) ([]string, error) {
+// imported stores the files in a, an array of objects with a name and the
+// bytes, in the program's store and returns their paths there.
+func imported(a js.Value) []string {
+	out := make([]string, a.Length())
+	for i := range out {
+		out[i] = importOne(a.Index(i))
+	}
+	return out
+}
+
+// importOne stores f, an object with a name and the bytes, in the program's
+// store and returns its path there.
+func importOne(f js.Value) string {
+	return files.put(f.Get("name").String(), bytesOf(f.Get("bytes")))
+}
+
+// importAll calls the host's op with args and stores the files it promises.
+func importAll(op string, args ...any) ([]string, error) {
 	v, err := Await(host().Call(op, args...))
 	if err != nil {
 		return nil, err
 	}
-	return stringsOf(v), nil
+	return imported(v), nil
 }
 
 // ImportFiles copies the browser's files, a FileList or an array of File, into
-// the in-memory file system and returns their paths there.
-func ImportFiles(files js.Value) ([]string, error) { return paths("importFiles", files) }
+// the program's store and returns their paths there.
+func ImportFiles(list js.Value) ([]string, error) { return importAll("importFiles", list) }
 
 // PickPDFs shows the browser's file chooser for PDFs and returns the paths of
-// the files chosen, copied into the in-memory file system; none if the user
+// the files chosen, copied into the program's store; none if the user
 // cancels.
-func PickPDFs() ([]string, error) { return paths("pickFiles") }
+func PickPDFs() ([]string, error) { return importAll("pickFiles") }
 
-// Fetch downloads the file at url into the in-memory file system and returns
-// its path there.
+// Fetch downloads the file at url into the program's store and returns its
+// path there.
 func Fetch(url string) (string, error) {
 	v, err := Await(host().Call("fetchFile", url))
 	if err != nil {
 		return "", err
 	}
-	return v.String(), nil
+	return importOne(v), nil
 }
 
 // FetchFont returns the gzip-compressed contents of the substitute font file
@@ -109,9 +126,44 @@ func bytesOf(a js.Value) []byte {
 	return b
 }
 
-// Download hands the file at path, in the in-memory file system, to the
-// browser to save among the user's downloads.
-func Download(path string) { host().Call("download", path) }
+// Download hands the file at path, in the program's store, to the browser to
+// save among the user's downloads.
+func Download(path string) error {
+	data, err := ReadFile(path)
+	if err != nil {
+		return err
+	}
+	host().Call("download", path[strings.LastIndexByte(path, '/')+1:], jsBytes(data))
+	return nil
+}
+
+// jsBytes copies b into a new Uint8Array.
+func jsBytes(b []byte) js.Value {
+	a := js.Global().Get("Uint8Array").New(len(b))
+	js.CopyBytesToJS(a, b)
+	return a
+}
+
+// ServeFiles lets the viewer's worker read the program's store, to send the
+// render workers the files they render: fileVersion(path) returns the
+// version of the file at path, and fileBytes(path) a copy of its bytes, both
+// null if there is no such file.
+func ServeFiles() {
+	host().Set("fileVersion", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		_, version, err := files.read(arg(args).String())
+		if err != nil {
+			return nil
+		}
+		return version
+	}))
+	host().Set("fileBytes", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		data, _, err := files.read(arg(args).String())
+		if err != nil {
+			return nil
+		}
+		return jsBytes(data)
+	}))
+}
 
 // OpenURI opens uri in a new browser tab.
 func OpenURI(uri string) { toPage("open", uri) }
@@ -199,11 +251,9 @@ func decodeImage(v js.Value) *image.RGBA {
 // EncodeImage converts img into the object that a render worker sends back.
 // decodeImage reads it.
 func EncodeImage(img *image.RGBA) js.Value {
-	pix := js.Global().Get("Uint8Array").New(len(img.Pix))
-	js.CopyBytesToJS(pix, img.Pix)
 	return js.ValueOf(map[string]any{
 		"x0": img.Rect.Min.X, "y0": img.Rect.Min.Y, "x1": img.Rect.Max.X, "y1": img.Rect.Max.Y,
-		"stride": img.Stride, "pix": pix,
+		"stride": img.Stride, "pix": jsBytes(img.Pix),
 	})
 }
 
@@ -257,8 +307,17 @@ func Finish(id int, img *image.RGBA, err error, dropped []string) {
 	host().Call("finish", result)
 }
 
-// Forget removes the file at path from the in-memory file system.
-func Forget(path string) { host().Call("forget", path) }
+// TakeFile returns the bytes of the file at path that the viewer sent this
+// render worker, and hands them over: the worker keeps no copy of its own. It
+// fails with an error matching fs.ErrNotExist if no such file was sent, or
+// it was taken already.
+func TakeFile(path string) ([]byte, error) {
+	v := host().Call("takeFile", path)
+	if !v.Truthy() {
+		return nil, &fs.PathError{Op: "open", Path: path, Err: fs.ErrNotExist}
+	}
+	return bytesOf(v), nil
+}
 
 // Started tells the page that the program has started.
 func Started() { host().Call("started") }
