@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"slices"
 
 	"github.com/voidrab/gopdfrab"
 
@@ -27,7 +26,7 @@ type sigCheck struct {
 }
 
 // checkSignatures starts reading and checking the signatures of d. The result
-// goes to the window that shows d once it is ready.
+// goes to the window once it is ready.
 func (a *App) checkSignatures(d *document) {
 	ctx, cancel := context.WithCancel(context.Background())
 	d.sigCheck = &sigCheck{cancel: cancel, done: make(chan struct{})}
@@ -39,9 +38,7 @@ func (a *App) checkSignatures(d *document) {
 		if ctx.Err() != nil {
 			return
 		}
-		if owner := d.owner.Load(); owner != nil {
-			owner.post(func() { owner.signaturesRead(d, sigs, err) })
-		}
+		a.post(func() { a.signaturesRead(d, sigs, err) })
 	}()
 }
 
@@ -55,26 +52,17 @@ func (d *document) stopSignatures() {
 }
 
 // signaturesRead takes the outcome of the check of d's signatures, on the
-// event loop of a. A document that has moved to another window has its
-// outcome passed on there.
+// window's event loop, unless another document has taken d's place.
 func (a *App) signaturesRead(d *document, sigs []gopdfrab.Signature, err error) {
-	if owner := d.owner.Load(); owner != a {
-		if owner != nil {
-			owner.post(func() { owner.signaturesRead(d, sigs, err) })
-		}
+	if a.doc != d {
 		return
 	}
 	d.sigs, d.sigsReady, d.sigErr = sigs, true, ""
 	if err != nil {
 		d.sigErr = err.Error()
 	}
-	// A document on its way here is not yet among the tabs: adopt marks its
-	// signatures when it arrives.
-	if !slices.Contains(a.docs, d) && !slices.Contains(a.pendingDocs, d) {
-		return
-	}
 	d.view.SetSignatures(a.signatureMarks(d))
-	if len(sigs) > 0 && !(a.side == sideSignatures && a.current() == d) {
+	if len(sigs) > 0 && a.side != sideSignatures {
 		line, ok := widget.SignatureSummary(sigs)
 		kind := widget.MessageOK
 		if !ok {
@@ -139,7 +127,7 @@ func (a *App) sigPanelAction(act widget.SignaturePanelAction) {
 }
 
 // sigChrome brings the signature panel and the toolbar's Signatures control
-// in line with the document d, the active one or nil. The control shows only
+// in line with the document d, or nil. The control shows only
 // for a document found to be signed, with a dot in the colour of its worst
 // signature.
 func (a *App) sigChrome(d *document) {

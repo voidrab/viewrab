@@ -35,12 +35,6 @@ func (b *Backend) onKey(ev []byte) {
 	in.mu.Unlock()
 	key, r := km.lookup(code, state)
 	down := ev[0]&0x7f == evKeyPress
-	if b.drag.active() {
-		if down && key == platform.KeyEscape {
-			b.drag.cancel(b)
-		}
-		return
-	}
 	w := b.windowFor(id)
 	if w == nil {
 		return
@@ -67,10 +61,6 @@ func (b *Backend) onPointer(ev []byte) {
 		if next, ok := b.c.Peek(); ok && next[0]&0x7f == evMotionNotify && u32At(next, 12) == id {
 			return
 		}
-	}
-	if b.drag.active() {
-		b.drag.onPointer(b, kind, rootX, rootY)
-		return
 	}
 	w := b.windowFor(id)
 	if w == nil {
@@ -137,7 +127,7 @@ func (b *Backend) onCrossing(ev []byte) {
 	x, y, state := float64(i16At(ev, 24)), float64(i16At(ev, 26)), u16At(ev, 28)
 	b.in.setTime(t)
 	w := b.windowFor(id)
-	if w == nil || detail == notifyInferior || b.drag.active() {
+	if w == nil || detail == notifyInferior {
 		return
 	}
 	enter := ev[0]&0x7f == evEnterNotify

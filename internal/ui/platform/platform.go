@@ -146,31 +146,19 @@ const (
 	DragLeave
 )
 
-// DragEvent reports a drag over the window at (X, Y), in device pixels from
-// its top-left corner. The drag is either files from another program or, with
-// Own set, the program's own drag begun by StartDrag. A drop ends it with a
+// DragEvent reports a drag of files from another program over the window at
+// (X, Y), in device pixels from its top-left corner. A drop ends it with a
 // DropEvent instead of a DragLeave.
 type DragEvent struct {
 	Kind DragKind
 	X, Y float64
-	Own  bool
 }
 
-// DropEvent reports a drop on the window at (X, Y): the program's own drag,
-// with Own set, or else the local files in Paths.
+// DropEvent reports a drop of the local files in Paths on the window at
+// (X, Y).
 type DropEvent struct {
 	X, Y  float64
-	Own   bool
 	Paths []string
-}
-
-// DragEndEvent reports, to the window that began it, the end of a drag begun
-// with StartDrag. Dropped reports that a window of the program took the drag;
-// otherwise the drag was cancelled. Outside reports that a cancelled drag
-// ended away from every window of the program.
-type DragEndEvent struct {
-	Dropped bool
-	Outside bool
 }
 
 // KeyEvent reports a key press or release. Rune is the text the key produces,
@@ -195,7 +183,6 @@ func (PasteEvent) isEvent()   {}
 func (StateEvent) isEvent()   {}
 func (DragEvent) isEvent()    {}
 func (DropEvent) isEvent()    {}
-func (DragEndEvent) isEvent() {}
 
 // Edge is a set of window edges, the side or corner a resize pulls on. The
 // values are those of xdg_toplevel's resize_edge.
@@ -318,11 +305,6 @@ type Window interface {
 	// ShowMenu opens the compositor's window menu at (x, y), following the
 	// button press last delivered.
 	ShowMenu(x, y int)
-	// StartDrag begins a drag of the program's own, made from the button press
-	// last delivered. If icon is not nil, it is shown under the pointer, with
-	// hotspot, a point in icon, placed at the pointer. It reports whether the
-	// drag began; a drag that did ends with a DragEndEvent.
-	StartDrag(icon *image.RGBA, hotspot image.Point) bool
 	// SetCursor sets the pointer's image while it is over the window.
 	SetCursor(c Cursor)
 	// Close destroys the window and closes the Events channel.

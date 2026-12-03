@@ -39,8 +39,6 @@ type Backend struct {
 	creating *window
 	closed   bool
 	done     chan struct{}
-
-	drag drag
 }
 
 // current is the running backend, the one the window procedure serves. Only

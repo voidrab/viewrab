@@ -9,24 +9,6 @@ import (
 	"viewrab/internal/ui/platform"
 )
 
-func TestOpenWithoutAnARGBVisual(t *testing.T) {
-	o := defaultSetup()
-	o.visuals = o.visuals[:1]
-	_, sock := newFakeX(t, o)
-	c, err := NewConn(sock, "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := Open(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer b.Close()
-	if b.argb != 0 {
-		t.Errorf("argb visual %#x", b.argb)
-	}
-}
-
 func TestOddEventsAndCachedCursors(t *testing.T) {
 	f, b := startBackend(t, func(f *fakeX) {
 		// A format list that claims more formats than it holds.

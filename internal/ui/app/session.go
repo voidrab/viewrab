@@ -1,8 +1,8 @@
 package app
 
 import (
-	"cmp"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -11,34 +11,26 @@ import (
 	"viewrab/internal/ui/pageview"
 	"viewrab/internal/ui/platform"
 	"viewrab/internal/ui/theme"
+	"viewrab/internal/ui/widget"
 )
 
 // errNoWindows is reported when the platform cannot open another window.
 var errNoWindows = errors.New("several windows are not available here")
 
-// session is what the windows of one run share: the options, the render pool,
-// which window launches go to, and the drag of tabs between windows. Each
-// window runs its own event loop; they reach one another by posting work to
-// each other's loop.
+// session is what the windows of one run share: the options, the render pool
+// and which window launches go to. Each window runs its own event loop; they
+// reach one another by posting work to each other's loop.
 type session struct {
 	opts Options
 	pool *pageview.Pool
 
 	mu     sync.Mutex
-	apps   []*App // the open windows, oldest first
-	active *App   // the window launches go to: the last one focused or opened
-	drag   *tabDrag
+	apps   []*App        // the open windows, oldest first
+	active *App          // the window launches go to: the last one focused or opened
 	empty  chan struct{} // closed when the last window has closed
 	ended  bool
 
 	wg sync.WaitGroup // the windows' event loops
-}
-
-// tabDrag is a drag of tabs: one, or every tab of a window when whole is set.
-type tabDrag struct {
-	from  *App
-	docs  []*document
-	whole bool
 }
 
 func newSession(opts Options) *session {
@@ -109,9 +101,6 @@ func (s *session) remove(a *App) {
 			s.active = s.apps[n-1]
 		}
 	}
-	if s.drag != nil && s.drag.from == a {
-		s.drag = nil
-	}
 	if len(s.apps) == 0 && !s.ended {
 		s.ended = true
 		s.pool.Close()
@@ -142,9 +131,9 @@ func (s *session) target() *App {
 	return s.active
 }
 
-// openWindow opens another window, showing docs, which it takes over, and
-// opening paths in it.
-func (s *session) openWindow(docs []*document, paths []string) error {
+// openWindow opens another window, which opens paths once it has a size and
+// then comes forward with the activation token, if there is one.
+func (s *session) openWindow(paths []string, token string) error {
 	if s.opts.NewWindow == nil {
 		return errNoWindows
 	}
@@ -157,10 +146,7 @@ func (s *session) openWindow(docs []*document, paths []string) error {
 		win.Close()
 		return err
 	}
-	for _, d := range docs {
-		d.owner.Store(a)
-	}
-	a.pendingDocs, a.pending = docs, paths
+	a.pending, a.token = paths, token
 	s.start(a)
 	return nil
 }
@@ -174,105 +160,74 @@ func (s *session) each(except *App, f func(*App)) {
 	}
 }
 
-// launch carries out a later launch's request: a file already open is
-// switched to in its window, and the others open as tabs in the window
-// launches go to. Each window concerned is brought forward.
+// launch carries out a later launch's request. A file that a window shows
+// already brings that window forward. Each other file opens in a window of its
+// own, the first of them in the window launches go to if it shows nothing. A
+// launch without files brings that window forward.
 func (s *session) launch(req instance.Request) {
-	var order []*App
-	byWindow := map[*App][]string{}
-	for _, p := range req.Paths {
-		abs, _ := filepath.Abs(p)
-		abs = cmp.Or(abs, p)
-		a := s.showing(abs)
-		if a == nil {
-			a = s.target()
-		}
-		if _, ok := byWindow[a]; !ok {
-			order = append(order, a)
-		}
-		byWindow[a] = append(byWindow[a], abs)
+	target := s.target()
+	if target == nil {
+		return // every window has closed
 	}
-	if len(order) == 0 {
-		order = []*App{s.target()}
+	paths := absPaths(req.Paths)
+	if len(paths) == 0 {
+		target.post(func() { target.win.Activate(req.Token) })
+		return
 	}
-	for _, a := range order {
-		if a == nil {
-			continue // every window has closed
+	if s.ask(target, target.empty) {
+		for i, p := range paths {
+			if s.showing(p, nil) == nil {
+				target.post(func() {
+					target.Open(p)
+					target.win.Activate(req.Token)
+				})
+				paths = slices.Delete(paths, i, i+1)
+				break
+			}
 		}
-		paths := byWindow[a]
-		a.post(func() {
-			a.Open(paths...)
-			a.win.Activate(req.Token)
-		})
+	}
+	s.openApart(paths, req.Token, target, nil)
+}
+
+// openApart opens each of paths in a window of its own, which comes forward
+// with the activation token, unless a window other than except shows it
+// already, which then comes forward instead. A window that cannot open is
+// reported in the status line of report. It waits on the event loops of the
+// windows it asks, so it must not run on one of theirs.
+func (s *session) openApart(paths []string, token string, report, except *App) {
+	for _, p := range paths {
+		if a := s.showing(p, except); a != nil {
+			a.post(func() { a.win.Activate(token) })
+			continue
+		}
+		if err := s.openWindow([]string{p}, token); err != nil {
+			msg := fmt.Sprintf("Could not open %s: %v", filepath.Base(p), err)
+			report.post(func() { report.say(widget.MessageWarn, msg) })
+		}
 	}
 }
 
-// showing returns the window with a tab showing path, or nil.
-func (s *session) showing(path string) *App {
+// showing returns the window other than except that shows path, or nil.
+func (s *session) showing(path string, except *App) *App {
 	for _, a := range s.windows() {
-		has := make(chan bool, 1)
-		if !a.post(func() { has <- a.find(path) >= 0 }) {
-			continue
-		}
-		select {
-		case ok := <-has:
-			if ok {
-				return a
-			}
-		case <-a.done:
+		if a != except && s.ask(a, func() bool { return a.shows(path) }) {
+			return a
 		}
 	}
 	return nil
 }
 
-// setDrag records the drag of tabs under way.
-func (s *session) setDrag(d *tabDrag) {
-	s.mu.Lock()
-	s.drag = d
-	s.mu.Unlock()
-}
-
-// currentDrag returns the drag of tabs under way, or nil.
-func (s *session) currentDrag() *tabDrag {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.drag
-}
-
-// takeDrag returns the drag of tabs under way, if it is d or d is nil, and
-// forgets it, so that each drag is taken once.
-func (s *session) takeDrag(d *tabDrag) *tabDrag {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	got := s.drag
-	if got == nil || d != nil && got != d {
-		return nil
+// ask runs f on a's event loop and returns its answer, or false once a has
+// closed.
+func (s *session) ask(a *App, f func() bool) bool {
+	got := make(chan bool, 1)
+	if !a.post(func() { got <- f() }) {
+		return false
 	}
-	s.drag = nil
-	return got
-}
-
-// transfer moves the tabs of drag d from their window to the gap at in window
-// to. The window they leave closes if they were all it had.
-func (s *session) transfer(d *tabDrag, to *App, at int) {
-	from := d.from
-	go from.post(func() {
-		docs := from.takeOut(d.docs)
-		if len(docs) == 0 {
-			return
-		}
-		for _, x := range docs {
-			x.owner.Store(to)
-		}
-		go func() {
-			if !to.post(func() { to.adopt(docs, at) }) {
-				for _, x := range docs {
-					x.close() // the window closed while they were on their way
-				}
-			}
-		}()
-		if len(from.docs) == 0 {
-			from.quitting = true
-		}
-	})
+	select {
+	case ok := <-got:
+		return ok
+	case <-a.done:
+		return false
+	}
 }

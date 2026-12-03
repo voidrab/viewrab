@@ -265,10 +265,6 @@ func (w *window) SetMaximized(bool)    {}
 func (w *window) Minimize()            {}
 func (w *window) ShowMenu(int, int)    {}
 
-// StartDrag implements platform.Window: with one window there is nowhere to
-// drag a tab to, so tabs are only reordered along the tab bar.
-func (w *window) StartDrag(*image.RGBA, image.Point) bool { return false }
-
 // SetCursor implements platform.Window.
 func (w *window) SetCursor(c platform.Cursor) { toPage("setCursor", c.CSSName()) }
 

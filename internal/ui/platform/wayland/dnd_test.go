@@ -3,13 +3,10 @@
 package wayland
 
 import (
-	"errors"
 	"fmt"
-	"image"
 	"io"
 	"os"
 	"slices"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,40 +18,17 @@ import (
 type dndSetup struct {
 	*clipSetup
 	reqs []string // guarded by mu
-	icon uint32   // the drag icon's surface
 }
 
 func newDnDSetup(t *testing.T, version uint32) *dndSetup {
 	t.Helper()
 	ds := &dndSetup{clipSetup: newClipSetupVersion(t, true, version)}
 	ds.wait("get_data_device")
-	ds.f.mu.Lock()
-	compositor := ds.f.ids["wl_compositor"]
-	ds.f.mu.Unlock()
 	ds.mu.Lock()
 	defer ds.mu.Unlock()
 	ds.extra = func(ev Event, d *Decoder) bool {
 		var line string
 		switch {
-		case ev.Object == compositor:
-			ds.icon = d.Uint()
-			line = "icon"
-		case ev.Object == ds.device && ev.Opcode == deviceStartDrag:
-			line = fmt.Sprintf("start_drag %d %d %d %d", d.Uint(), d.Uint(), d.Uint(), d.Uint())
-		case ds.isSource(ev.Object) && ev.Opcode == sourceSetActions:
-			line = fmt.Sprintf("source_actions %d", d.Uint())
-		case ds.icon != 0 && ev.Object == ds.icon:
-			switch ev.Opcode {
-			case surfaceAttach:
-				d.Uint() // the buffer, which is not checked
-				line = fmt.Sprintf("icon_attach %d %d", d.Int(), d.Int())
-			case surfaceDamageBuffer:
-				line = "icon_damage"
-			case surfaceCommit:
-				line = "icon_commit"
-			case surfaceDestroy:
-				line = "icon_destroy"
-			}
 		case ev.Object >= firstServerID && ev.Opcode == offerAccept:
 			serial, n := d.Uint(), d.Uint()
 			mime := "<null>"
@@ -119,15 +93,6 @@ func wantEvent[T comparable](t *testing.T, win platform.Window, ev T) {
 	}
 }
 
-// wantOwnDrop checks that the next event is a drop of the program's own drag
-// at (x, y).
-func wantOwnDrop(t *testing.T, win platform.Window, x, y float64) {
-	t.Helper()
-	if ev, ok := next(t, win).(platform.DropEvent); !ok || !ev.Own || ev.X != x || ev.Y != y || ev.Paths != nil {
-		t.Errorf("event %#v, want the program's own drop at %v, %v", ev, x, y)
-	}
-}
-
 func sameLines(t *testing.T, got []string, want ...string) {
 	t.Helper()
 	if !slices.Equal(got, want) {
@@ -165,7 +130,7 @@ func TestDroppedFilesArriveAsTheirPaths(t *testing.T) {
 	io.WriteString(w, "# a comment\r\nfile:///tmp/a.pdf\r\nhttp://example.com/b.pdf\nfile://elsewhere/c.pdf\n\nfile://localhost/d%20e.pdf\nfile://here/f.pdf\nfile:\n%zz\n")
 	w.Close()
 	ev, _ := next(t, ds.win).(platform.DropEvent)
-	if ev.X != 30 || ev.Y != 40 || ev.Own || !slices.Equal(ev.Paths, []string{"/tmp/a.pdf", "/d e.pdf", "/f.pdf"}) {
+	if ev.X != 30 || ev.Y != 40 || !slices.Equal(ev.Paths, []string{"/tmp/a.pdf", "/d e.pdf", "/f.pdf"}) {
 		t.Errorf("drop %#v", ev)
 	}
 	ds.wait("destroy_offer")
@@ -247,156 +212,21 @@ func TestWindowsRefuseWhatTheyCannotOpen(t *testing.T) {
 func TestAnOldDataDeviceNegotiatesNoActions(t *testing.T) {
 	ds := newDnDSetup(t, 2)
 	const offer = firstServerID + 1
-	ds.offer(offer, ownMime)
+	ds.offer(offer, uriListMime)
 	ds.enter(7, ds.surface, offer, 1, 1)
-	wantEvent(t, ds.win, platform.DragEvent{Kind: platform.DragEnter, X: 1, Y: 1, Own: true})
-	ds.srv.send(offer, offerAction, func(e *Encoder) { e.Uint(actionMove) })
+	wantEvent(t, ds.win, platform.DragEvent{Kind: platform.DragEnter, X: 1, Y: 1})
+	ds.srv.send(offer, offerAction, func(e *Encoder) { e.Uint(actionCopy) })
 	ds.event(deviceDrop)
-	wantOwnDrop(t, ds.win, 1, 1)
-	ds.pointerEnter(3)
-	if !ds.win.StartDrag(nil, image.Point{}) {
-		t.Fatal("no drag began")
-	}
-	start := fmt.Sprintf("start_drag %d %d 0 3", ds.newSource(), ds.surface)
-	ds.wait(start)
-	sameLines(t, ds.requests(), "accept 7 "+ownMime, start)
-}
-
-// newSource waits for the client to make a source, and returns it.
-func (ds *dndSetup) newSource() uint32 {
-	ds.f.t.Helper()
-	ds.wait("create_source")
+	ds.wait("receive")
 	ds.mu.Lock()
-	defer ds.mu.Unlock()
-	return ds.sources[len(ds.sources)-1]
-}
-
-func TestAProgramDragDroppedOnOneOfItsWindows(t *testing.T) {
-	ds := newDnDSetup(t, 3)
-	ds.pointerEnter(11)
-	icon := image.NewRGBA(image.Rect(0, 0, 4, 2))
-	icon.Pix[0], icon.Pix[2], icon.Pix[3] = 10, 30, 255
-	if !ds.win.StartDrag(icon, image.Pt(3, 1)) {
-		t.Fatal("no drag began")
-	}
-	if ds.win.StartDrag(nil, image.Point{}) {
-		t.Error("a second drag began while the first went on")
-	}
-	src := ds.newSource()
-	ds.wait("icon_commit")
-	ds.mu.Lock()
-	icon2 := ds.icon
-	if got := ds.mimes[src]; !slices.Equal(got, []string{ownMime}) {
-		t.Errorf("the source offers %q", got)
-	}
+	rq := ds.received[0]
 	ds.mu.Unlock()
-	sameLines(t, ds.requests(), "source_actions 2", "icon",
-		fmt.Sprintf("start_drag %d %d %d 11", src, ds.surface, icon2), "icon_attach -3 -1", "icon_damage", "icon_commit")
-	ds.f.mu.Lock()
-	var mem []byte
-	for _, m := range ds.f.bufMem {
-		mem = m
-	}
-	ds.f.mu.Unlock()
-	if mem[0] != 30 || mem[2] != 10 || mem[3] != 255 {
-		t.Errorf("icon pixels % x", mem[:4])
-	}
-
-	// The drag comes back over the window, which takes it.
-	const offer = firstServerID + 1
-	ds.offer(offer, ownMime)
-	ds.enter(12, ds.surface, offer, 5, 6)
-	wantEvent(t, ds.win, platform.DragEvent{Kind: platform.DragEnter, X: 5, Y: 6, Own: true})
-	ds.srv.send(offer, offerAction, func(e *Encoder) { e.Uint(actionMove) })
-	ds.event(deviceDrop)
-	wantOwnDrop(t, ds.win, 5, 6)
-	ds.wait("destroy_offer")
-	// The compositor asks for the data, which nothing needs, and then ends the
-	// drag as dropped.
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ds.srv.send(src, sourceSend, func(e *Encoder) { e.String(ownMime).FD(int(w.Fd())) })
+	w := os.NewFile(uintptr(rq.fd), "pipe")
+	io.WriteString(w, "file:///a.pdf\n")
 	w.Close()
-	r.SetReadDeadline(time.Now().Add(5 * time.Second))
-	if data, err := io.ReadAll(r); err != nil || len(data) != 0 {
-		t.Errorf("the drag's data: %q, %v", data, err)
+	if ev, _ := next(t, ds.win).(platform.DropEvent); !slices.Equal(ev.Paths, []string{"/a.pdf"}) {
+		t.Errorf("drop %#v", ev)
 	}
-	r.Close()
-	ds.srv.send(src, sourceFinished, nil)
-	wantEvent(t, ds.win, platform.DragEndEvent{Dropped: true})
-	ds.wait("destroy_source")
-	ds.f.wait("destroy_buffer")
-	sameLines(t, ds.requests(), "accept 12 "+ownMime, "offer_actions 2 2", "finish", "icon_destroy")
-	// The source is gone: a late event for it changes nothing.
-	ds.srv.send(src, sourceCancel, nil)
-	if !quiet(ds.win, 80*time.Millisecond) {
-		t.Error("a late cancel was reported")
-	}
-}
-
-func TestACancelledDragTellsWhetherItEndedOutside(t *testing.T) {
-	var at atomic.Int64 // seconds
-	override(t, &now, func() time.Time { return time.Unix(at.Load(), 0) })
-	ds := newDnDSetup(t, 3)
-	// Without memory for the icon, the drag goes on without one.
-	oldMemfd := memfdCreate
-	memfdCreate = func(string, int) (int, error) { return -1, errors.New("no memory") }
-	ds.pointerEnter(2)
-	if !ds.win.StartDrag(image.NewRGBA(image.Rect(0, 0, 2, 2)), image.Point{}) {
-		t.Fatal("no drag began")
-	}
-	src := ds.newSource()
-	ds.wait("icon_commit")
-	memfdCreate = oldMemfd
-	end := func(want platform.DragEndEvent) {
-		t.Helper()
-		ds.srv.send(src, sourceCancel, nil)
-		if got := next(t, ds.win); got != want {
-			t.Errorf("end %#v, want %#v", got, want)
-		}
-		ds.wait("destroy_source")
-	}
-	// Away from every window, the cancel is outside.
-	end(platform.DragEndEvent{Outside: true})
-	ds.requests()
-
-	// Over a window, it is not.
-	again := func() {
-		t.Helper()
-		ds.pointerEnter(3)
-		if !ds.win.StartDrag(nil, image.Point{}) {
-			t.Fatal("no drag began")
-		}
-		src = ds.newSource()
-		ds.wait(fmt.Sprintf("start_drag %d %d 0 3", src, ds.surface))
-	}
-	again()
-	const offer = firstServerID + 1
-	ds.offer(offer, ownMime)
-	ds.enter(4, ds.surface, offer, 1, 1)
-	wantEvent(t, ds.win, platform.DragEvent{Kind: platform.DragEnter, X: 1, Y: 1, Own: true})
-	end(platform.DragEndEvent{})
-
-	// A cancel just after the drag left a window is not outside either, as some
-	// compositors send that leave along with the cancel. It is outside once the
-	// drag has been away for at least leaveGrace.
-	for _, wait := range []int64{0, int64(leaveGrace/time.Second) + 1} {
-		again()
-		ds.offer(offer, ownMime)
-		ds.enter(4, ds.surface, offer, 1, 1)
-		wantEvent(t, ds.win, platform.DragEvent{Kind: platform.DragEnter, X: 1, Y: 1, Own: true})
-		ds.event(deviceLeave)
-		wantEvent(t, ds.win, platform.DragEvent{Kind: platform.DragLeave, X: 1, Y: 1, Own: true})
-		at.Add(wait)
-		end(platform.DragEndEvent{Outside: wait > 0})
-	}
-}
-
-func TestNoDragWithoutADataDevice(t *testing.T) {
-	cs := newClipSetup(t, false)
-	if cs.win.StartDrag(nil, image.Point{}) {
-		t.Error("a drag began without a data device")
-	}
+	ds.wait("destroy_offer")
+	sameLines(t, ds.requests(), "accept 7 text/uri-list")
 }

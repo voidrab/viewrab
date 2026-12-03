@@ -42,7 +42,6 @@ type fakeX struct {
 	atomNames map[uint32]string
 	props     map[[2]uint32]property
 	owners    map[uint32]uint32 // selection -> owner
-	parents   map[uint32]uint32 // window -> parent, the root if not listed
 	log       []request
 	logCh     chan request // if set, every request is also sent here
 
@@ -54,8 +53,6 @@ type fakeX struct {
 	fontless bool // ListFonts finds no cursor font
 	formats  []renderFormat
 	shmMinor uint16
-	grab     byte // GrabPointer's status
-	pointer  [2]int16
 	// translate answers TranslateCoordinates, given the source, destination
 	// and point; nil answers with the point unchanged and no child.
 	translate func(src, dst uint32, x, y int) (int, int, uint32)
@@ -133,7 +130,7 @@ func newFakeX(t *testing.T, opts setupOpts) (*fakeX, *net.UnixConn) {
 	f := &fakeX{
 		t: t, sock: server,
 		atoms: map[string]uint32{}, atomNames: map[uint32]string{},
-		props: map[[2]uint32]property{}, owners: map[uint32]uint32{}, parents: map[uint32]uint32{},
+		props: map[[2]uint32]property{}, owners: map[uint32]uint32{},
 		exts: map[string]extension{
 			"MIT-SHM": {present: true, major: 130, firstEvent: 65},
 			"SHAPE":   {present: true, major: 129, firstEvent: 64},
@@ -458,14 +455,6 @@ func (f *fakeX) answer(r request) {
 		f.mu.Lock()
 		f.owners[r.u32(4)] = r.u32(0)
 		f.mu.Unlock()
-	case opQueryTree:
-		f.mu.Lock()
-		parent, ok := f.parents[r.u32(0)]
-		f.mu.Unlock()
-		if !ok {
-			parent = fakeRoot
-		}
-		f.reply(r, 0, propU32(fakeRoot, parent))
 	case opGetSelectionOwner:
 		f.mu.Lock()
 		owner := f.owners[r.u32(0)]
@@ -480,16 +469,6 @@ func (f *fakeX) answer(r request) {
 			x, y, child = translate(r.u32(0), r.u32(4), x, y)
 		}
 		f.reply(r, 1, (&req{}).u32(child).i16(x).i16(y).b)
-	case opQueryPointer:
-		f.mu.Lock()
-		pt := f.pointer
-		f.mu.Unlock()
-		f.reply(r, 1, (&req{}).u32(fakeRoot).u32(0).i16(int(pt[0])).i16(int(pt[1])).b)
-	case opGrabPointer, opGrabKeyboard:
-		f.mu.Lock()
-		grab := f.grab
-		f.mu.Unlock()
-		f.reply(r, grab, nil)
 	case opListFonts:
 		n := uint16(1)
 		f.mu.Lock()

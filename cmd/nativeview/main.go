@@ -1,6 +1,6 @@
 // Command nativeview opens PDFs in a pure-Go window: no webview and no cgo,
-// on Wayland, X11 or Windows. Every argument opens in its own tab, in the
-// window last used by the instance already running if there is one.
+// on Wayland, X11 or Windows. Every argument opens in a window of its own, in
+// the instance already running if there is one.
 package main
 
 import (

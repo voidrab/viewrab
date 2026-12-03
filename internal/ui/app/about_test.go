@@ -81,13 +81,13 @@ func TestTheAboutDialog(t *testing.T) {
 	}
 }
 
-func TestTheApplicationMenuOutlivesTheLastDocument(t *testing.T) {
+func TestTheApplicationMenuOpensWithoutADocument(t *testing.T) {
 	f := newFixture(t)
-	f.open(f.pdf("a.pdf", 1))
+	f.start()
+	f.a.Handle(platform.FrameEvent{})
 	f.clickButton(widget.ButtonMenu)
-	f.key('w', platform.Ctrl)
 	f.a.Handle(platform.FrameEvent{})
 	if !f.a.menu.Open {
-		t.Error("closing the last tab closed the application menu")
+		t.Error("the application menu closed in a window with no document")
 	}
 }

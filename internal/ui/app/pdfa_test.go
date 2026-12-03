@@ -66,11 +66,12 @@ func TestThePDFAButtonTogglesThePanel(t *testing.T) {
 	// Escape with nothing to close does nothing.
 	f.special(platform.KeyEscape, 0)
 	// With no document, there is no panel to show, however it was left.
-	f.clickButton(widget.ButtonPDFA)
-	f.key('w', platform.Ctrl)
-	f.a.Handle(platform.FrameEvent{})
-	if !f.a.panelRect().Empty() || f.a.panel.Name != "" {
-		t.Errorf("a panel with no document: %v %q", f.a.panelRect(), f.a.panel.Name)
+	g := newFixture(t)
+	g.start()
+	g.a.setSide(sidePDFA)
+	g.a.Handle(platform.FrameEvent{})
+	if !g.a.panelRect().Empty() || g.a.panel.Name != "" {
+		t.Errorf("a panel with no document: %v %q", g.a.panelRect(), g.a.panel.Name)
 	}
 }
 
@@ -181,17 +182,16 @@ func TestAResultThePanelDoesNotShowIsReportedInTheStatusLine(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			f.a.opts.Verify = func(context.Context, string, string) (pdfa.Report, error) { return tc.report, tc.err }
-			f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1))
-			f.a.selectTab(0)
+			f.open(f.pdf("a.pdf", 1))
 			f.a.setSide(sidePDFA)
 			f.a.verify()
-			f.a.selectTab(1) // the result is for a tab no longer shown
+			f.a.setSide(sideNone) // the result is for a panel no longer shown
 			f.drain()
 			if f.a.message != tc.want || f.a.messageKind != tc.kind {
 				t.Errorf("message %q kind %d, want %q kind %d", f.a.message, f.a.messageKind, tc.want, tc.kind)
 			}
-			if tc.err != nil && f.a.docs[0].result.Error != tc.err.Error() {
-				t.Errorf("result %+v", f.a.docs[0].result)
+			if tc.err != nil && f.a.doc.result.Error != tc.err.Error() {
+				t.Errorf("result %+v", f.a.doc.result)
 			}
 		})
 	}
@@ -215,7 +215,7 @@ func TestCancelStopsTheCheck(t *testing.T) {
 	f.a.panelAction(widget.PanelAction{Kind: widget.PanelCancel})
 }
 
-func TestClosingATabStopsItsCheck(t *testing.T) {
+func TestReplacingTheDocumentStopsItsCheck(t *testing.T) {
 	f := newFixture(t)
 	f.a.opts.Verify = func(ctx context.Context, _, _ string) (pdfa.Report, error) {
 		<-ctx.Done()
@@ -223,12 +223,14 @@ func TestClosingATabStopsItsCheck(t *testing.T) {
 	}
 	f.open(f.pdf("a.pdf", 1))
 	f.a.verify()
-	f.key('w', platform.Ctrl)
+	f.a.Open(f.pdf("b.pdf", 1))
 	f.drain()
-	if f.a.job != nil || f.a.message != "" {
-		t.Errorf("job %v, message %q", f.a.job, f.a.message)
+	if f.a.job != nil || f.a.message != "" || f.a.doc.result != nil {
+		t.Errorf("job %v, message %q, result %+v", f.a.job, f.a.message, f.a.doc.result)
 	}
 	// With no document, the panel's actions have nothing to act on.
+	f = newFixture(t)
+	f.start()
 	f.a.verify()
 	f.a.convert()
 	f.a.panelAction(widget.PanelAction{Kind: widget.PanelPage, Page: 1})
@@ -273,9 +275,8 @@ func TestConvertWithoutADialogSavesBesideTheFile(t *testing.T) {
 		savedTo = o
 		return pdfa.ConvertReport{Output: o, Report: pdfa.Report{Total: 1, Issues: make([]pdfa.Issue, 1)}}, nil
 	}
-	f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1))
+	f.open(f.pdf("a.pdf", 1))
 	f.a.panel.Profile = 2 // the structural profile
-	f.a.selectTab(0)
 	f.a.convert()
 	f.drain()
 	f.drain()
@@ -326,25 +327,36 @@ func TestOpenConvertedOpensOrReloadsTheCopy(t *testing.T) {
 	a, b := f.pdf("a.pdf", 1), f.pdf("b.pdf", 2)
 	f.open(a)
 	f.a.setSide(sidePDFA)
-	// A copy not open yet opens in a new tab.
+	// A copy beside the file opens in a window of its own.
 	f.a.panelAction(widget.PanelAction{Kind: widget.PanelOpen, Path: b})
-	if got := f.names(); len(got) != 2 || f.a.active != 1 {
-		t.Fatalf("tabs %v, active %d", got, f.a.active)
+	if got := f.others(1); got[0] != "b.pdf — Viewrab" || f.name() != "a.pdf" {
+		t.Fatalf("other windows %v, shows %q", got, f.name())
 	}
-	// One that is open, such as a copy converted in place, reloads in its tab.
-	old := f.a.docs[0]
-	f.a.selectTab(1)
+	// A copy converted in place reloads in the window.
+	old := f.a.doc
 	f.a.panelAction(widget.PanelAction{Kind: widget.PanelOpen, Path: a})
-	if got := f.names(); len(got) != 2 || got[0] != "a.pdf" || f.a.active != 0 || f.a.docs[0] == old {
-		t.Errorf("tabs %v, active %d, reloaded %v", got, f.a.active, f.a.docs[0] != old)
+	if f.name() != "a.pdf" || f.a.doc == old {
+		t.Errorf("shows %q, reloaded %v", f.name(), f.a.doc != old)
 	}
-	// A copy that cannot be read any more is reported, and its tab kept.
+	// A copy that cannot be read any more is reported, and the document kept.
 	if err := writeFile(a, "not a pdf"); err != nil {
 		t.Fatal(err)
 	}
 	f.a.panelAction(widget.PanelAction{Kind: widget.PanelOpen, Path: a})
-	if len(f.a.docs) != 2 || f.a.messageKind != widget.MessageBad || !strings.HasPrefix(f.a.message, "Could not open a.pdf") {
-		t.Errorf("tabs %v, message %q", f.names(), f.a.message)
+	if f.name() != "a.pdf" || f.a.messageKind != widget.MessageBad || !strings.HasPrefix(f.a.message, "Could not open a.pdf") {
+		t.Errorf("shows %q, message %q", f.name(), f.a.message)
+	}
+	// Where there is a single window, the copy takes the document's place.
+	f.a.s.opts.NewWindow = nil
+	f.a.panelAction(widget.PanelAction{Kind: widget.PanelOpen, Path: b})
+	if f.name() != "b.pdf" {
+		t.Errorf("shows %q", f.name())
+	}
+	// A window that cannot open is reported.
+	f.a.s.opts.NewWindow = func() (platform.Window, error) { return nil, errors.New("no compositor") }
+	f.a.panelAction(widget.PanelAction{Kind: widget.PanelOpen, Path: a})
+	if f.name() != "b.pdf" || !strings.Contains(f.a.message, "no compositor") {
+		t.Errorf("shows %q, message %q", f.name(), f.a.message)
 	}
 }
 

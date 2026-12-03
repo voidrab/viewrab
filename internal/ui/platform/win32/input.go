@@ -1,7 +1,6 @@
 // Package win32 is the platform backend for Windows, through the Win32 API
 // called directly from Go: windows that show a bitmap and deliver input, the
-// clipboard, drags between the program's windows and files dropped from
-// Explorer. It also holds what the program needs of the Windows desktop
+// clipboard and files dropped from Explorer. It also holds what the program needs of the Windows desktop
 // beyond its windows: the common file dialogs, the system's light or dark
 // preference and the opening of links.
 //

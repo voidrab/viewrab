@@ -107,25 +107,17 @@ func TestThePageFieldKeepsTheKeysUntilItLosesTheFocus(t *testing.T) {
 	}
 }
 
-func TestThePageFieldBelongsToItsTab(t *testing.T) {
+func TestThePageFieldBelongsToItsDocument(t *testing.T) {
 	f := newFixture(t)
-	f.open(f.pdf("a.pdf", 9), f.pdf("b.pdf", 2))
+	f.open(f.pdf("a.pdf", 9))
 	f.a.Handle(platform.FrameEvent{})
 	f.clickButton(widget.ButtonPage)
 	f.typeKeys("2")
-	// Switching tabs drops what was typed.
-	f.a.selectTab(0)
+	// Another document taking its place drops what was typed.
+	f.a.Open(f.pdf("b.pdf", 2))
 	f.a.Handle(platform.FrameEvent{})
-	if f.a.toolbar.EditingPage || f.a.docs[0].view.Page() != 0 || f.a.docs[1].view.Page() != 0 {
-		t.Error("the page typed outlived its tab")
-	}
-	// Closing the last tab ends the edit too.
-	f.clickButton(widget.ButtonPage)
-	f.key('w', platform.Ctrl)
-	f.key('w', platform.Ctrl)
-	f.a.Handle(platform.FrameEvent{})
-	if f.a.toolbar.EditingPage || f.a.pageDoc != nil {
-		t.Error("the page field is still being edited with no document")
+	if f.a.toolbar.EditingPage || f.a.pageDoc != nil || f.a.doc.view.Page() != 0 {
+		t.Error("the page typed outlived its document")
 	}
 }
 
@@ -204,7 +196,7 @@ func TestTheThemeSwitch(t *testing.T) {
 	// passes the choice to SaveTheme.
 	f.clickButton(widget.ButtonTheme)
 	dark := theme.Dark()
-	if !f.a.opts.Palette.Dark || f.a.toolbar.Palette != dark || f.a.tabs.Palette != dark || f.a.status.Palette != dark ||
+	if !f.a.opts.Palette.Dark || f.a.toolbar.Palette != dark || f.a.status.Palette != dark ||
 		f.a.findBar.Palette != dark || f.a.panel.Palette != dark || f.a.menu.Palette != dark {
 		t.Error("the switch did not make every part dark")
 	}

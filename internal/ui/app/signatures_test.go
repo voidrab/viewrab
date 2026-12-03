@@ -182,17 +182,19 @@ func TestClickingASignatureOnThePageShowsItsDetails(t *testing.T) {
 	}
 }
 
-func TestClosingATabStopsItsSignatureCheck(t *testing.T) {
+func TestReplacingTheDocumentStopsItsSignatureCheck(t *testing.T) {
 	f := newFixture(t)
-	started := make(chan struct{})
+	started := make(chan struct{}, 2)
 	f.a.opts.Signatures = func(ctx context.Context, _ *gopdfrab.Document) ([]gopdfrab.Signature, error) {
-		close(started)
+		started <- struct{}{}
 		<-ctx.Done()
 		return twoSignatures, nil // too late: the document has closed
 	}
 	f.open(f.pdf("a.pdf", 1))
 	<-started
-	f.a.closeTab(0)
+	f.a.opts.Signatures = func(context.Context, *gopdfrab.Document) ([]gopdfrab.Signature, error) { return nil, nil }
+	f.a.Open(f.pdf("b.pdf", 1))
+	f.drain() // the check of b
 	select {
 	case fn := <-f.a.inbox:
 		t.Errorf("a closed document's check posted %p", fn)
@@ -200,24 +202,19 @@ func TestClosingATabStopsItsSignatureCheck(t *testing.T) {
 	}
 }
 
-func TestSignatureOutcomeFollowsAMovedDocument(t *testing.T) {
+func TestASignatureOutcomeForAReplacedDocumentIsDropped(t *testing.T) {
 	f := newFixture(t)
-	f.signed(twoSignatures, nil)
+	f.signed(nil, nil)
 	f.open(f.pdf("a.pdf", 1))
 	d := f.a.current()
-	// The outcome arrives while the document is on its way to the window,
-	// not yet among its tabs: it is kept, and marked when the tab arrives.
-	f.a.docs = nil
-	f.a.signaturesRead(d, twoSignatures, nil)
-	if !d.sigsReady || len(d.sigs) != 2 {
-		t.Error("the outcome for a document on its way was lost")
-	}
-	d.view.SetSignatures(nil)
-	f.a.adopt([]*document{d}, 0)
-	if _, ok := d.view.SignatureRect(0); !ok {
-		t.Error("the adopted document's signature has no mark")
-	}
+	f.drain() // the check's own outcome
+	f.a.Open(f.pdf("b.pdf", 1))
 	f.drain()
+	d.sigsReady = false
+	f.a.signaturesRead(d, twoSignatures, nil)
+	if d.sigsReady || len(f.a.doc.sigs) > 0 {
+		t.Error("the outcome for a replaced document was taken")
+	}
 }
 
 func TestThemeChangesRecolourTheMarks(t *testing.T) {
@@ -249,34 +246,5 @@ func TestTheDialogAndThePanelTakeTheWheel(t *testing.T) {
 	f.a.openSignature(f.a.current(), 9)
 	if f.a.certs.Open {
 		t.Error("a missing signature opened the dialog")
-	}
-}
-
-func TestSignatureOutcomeGoesWhereTheDocumentWent(t *testing.T) {
-	f, g := newFixture(t), newFixture(t)
-	f.signed(nil, nil)
-	f.open(f.pdf("a.pdf", 1))
-	d := f.a.current()
-	f.drain() // the check's own outcome
-	d.sigsReady = false
-	// The document now belongs to g: f passes the outcome on.
-	d.owner.Store(g.a)
-	g.a.docs = []*document{d}
-	f.a.signaturesRead(d, twoSignatures, nil)
-	if d.sigsReady {
-		t.Error("the window the document left took its signatures")
-	}
-	g.drain()
-	if !d.sigsReady || len(d.sigs) != 2 {
-		t.Error("the window the document went to did not take its signatures")
-	}
-	// A document that belongs to no window takes nothing.
-	d.sigsReady = false
-	d.owner.Store(nil)
-	f.a.signaturesRead(d, twoSignatures, nil)
-	g.a.docs = nil
-	d.owner.Store(f.a)
-	if d.sigsReady {
-		t.Error("an unowned document took its signatures")
 	}
 }

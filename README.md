@@ -16,7 +16,7 @@ Check out out the live demo at [voidrab.github.io/viewrab](https://voidrab.githu
 
 ## Features
 
-- Tabs, zoom, page field, text selection and copy,
+- One document per window: zoom, page field, text selection and copy,
   find, and links
 - PDF/A panel to verify against PDF/A-1b, PDF/A-2b or plain PDF structure, jump
   to the pages an issue is on, and convert to a conformant copy
@@ -28,7 +28,7 @@ Check out out the live demo at [voidrab.github.io/viewrab](https://voidrab.githu
   trusted lists, which Viewrab carries with it (`make trust-list` refreshes
   them). Revocation is checked only against the data the document carries, so
   nothing goes online
-- Support for multiple document tabs, re-ordering of tabs and creation of new instances via drag-and-drop
+- Drop a PDF on a window to show it there in place of its document
 - Memory efficient
 - Console-style minimalistic UI
 
@@ -52,16 +52,15 @@ sudo make install               # with desktop entry, metainfo, icon and licence
 make default                    # make Viewrab your default PDF application
 make test                       # Go tests
 make dist                       # release archives for Linux and Windows in dist/
-viewrab a.pdf b.pdf             # each file opens in its own tab
+viewrab a.pdf b.pdf             # each file opens in its own window
 viewrab --version
 ```
 
 | Shortcut                  | Action                          |
 | ------------------------- | ------------------------------- |
-| Ctrl+O                    | Open (into new tabs)            |
-| Ctrl+T / Ctrl+W           | New tab / close tab             |
-| Ctrl+Tab, Ctrl+PgDn/PgUp  | Next / previous tab             |
-| Ctrl+N / Ctrl+Q           | New window / close every window |
+| Ctrl+O                    | Open, in place of the document  |
+| Ctrl+N / Ctrl+W           | New window / close the window   |
+| Ctrl+Q                    | Close every window              |
 | ← / →                     | Previous / next page            |
 | Ctrl+F, Enter/Shift+Enter | Find, next / previous match     |
 | Ctrl+A / Ctrl+C           | Select all / copy               |

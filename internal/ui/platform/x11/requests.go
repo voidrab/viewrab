@@ -13,8 +13,6 @@ const (
 	opChangeWindowAttribute = 2
 	opDestroyWindow         = 4
 	opMapWindow             = 8
-	opConfigureWindow       = 12
-	opQueryTree             = 15
 	opInternAtom            = 16
 	opChangeProperty        = 18
 	opDeleteProperty        = 19
@@ -23,11 +21,7 @@ const (
 	opGetSelectionOwner     = 23
 	opConvertSelection      = 24
 	opSendEvent             = 25
-	opGrabPointer           = 26
 	opUngrabPointer         = 27
-	opGrabKeyboard          = 31
-	opUngrabKeyboard        = 32
-	opQueryPointer          = 38
 	opTranslateCoordinates  = 40
 	opGetInputFocus         = 43
 	opOpenFont              = 45

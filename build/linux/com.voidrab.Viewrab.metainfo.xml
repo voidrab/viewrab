@@ -17,11 +17,11 @@
       conformant copy.
     </p>
     <ul>
-      <li>Tabs, zoom, a page field, find, text selection and copy, and links</li>
+      <li>One document per window, with zoom, a page field, find, text
+        selection and copy, and links</li>
       <li>Verify against PDF/A-1b, PDF/A-2b or plain PDF structure, jump to the
         pages an issue is on, and convert to a conformant copy</li>
-      <li>Drag tabs to reorder them, move them between windows or tear them off
-        into a new one</li>
+      <li>Drop a PDF on a window to show it there</li>
       <li>Light on memory: files are read by byte range and pages rendered in
         tiles under a bitmap budget</li>
       <li>A light and a dark theme that follow the desktop</li>

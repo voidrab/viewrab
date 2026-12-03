@@ -6,8 +6,8 @@ import "image/color"
 
 // Palette is the set of colours the UI is drawn with.
 type Palette struct {
-	Chrome    color.NRGBA // toolbar, tab bar and status line
-	Canvas    color.NRGBA // behind the pages, and the active tab
+	Chrome    color.NRGBA // toolbar and status line
+	Canvas    color.NRGBA // behind the pages
 	Raised    color.NRGBA // inputs and panels
 	Border    color.NRGBA
 	Text      color.NRGBA
@@ -68,7 +68,6 @@ const (
 	FontSize      = 13.0
 	SmallFontSize = 12.5
 	ToolbarHeight = 36
-	TabBarHeight  = 32
 	StatusHeight  = 28
 	// PageGap is the space between pages and PageMargin the space around
 	// them.

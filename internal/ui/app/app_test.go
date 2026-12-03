@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ import (
 type fixture struct {
 	t      *testing.T
 	a      *App
+	plat   *platform.Fake
 	win    *platform.FakeWindow
 	dir    string
 	now    time.Time
@@ -40,13 +42,17 @@ const winW, winH = 900, 600
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	var plat platform.Fake
+	plat := new(platform.Fake)
 	w, err := plat.NewWindow(platform.WindowOptions{Size: platform.Size{W: winW, H: winH}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, win: w.(*platform.FakeWindow), dir: t.TempDir(), now: time.Unix(1000, 0)}
+	f := &fixture{t: t, plat: plat, win: w.(*platform.FakeWindow), dir: t.TempDir(), now: time.Unix(1000, 0)}
 	a, err := New(w, Options{
+		// Further windows run their own event loops, as Run runs them.
+		NewWindow: func() (platform.Window, error) {
+			return plat.NewWindow(platform.WindowOptions{Size: platform.Size{W: winW, H: winH}})
+		},
 		Now:       func() time.Time { return f.now },
 		AfterFunc: func(d time.Duration, fn func()) { f.timers = append(f.timers, fn) },
 		Inspect:   func(*gopdfrab.Document) pdfa.Info { return pdfa.Info{Claimed: "PDF/A-1b"} },
@@ -62,8 +68,32 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f.a = a
-	t.Cleanup(a.closeAll)
+	t.Cleanup(func() {
+		a.closeAll()
+		for _, b := range a.s.windows() {
+			b.post(func() { b.quitting = true })
+		}
+		a.s.wg.Wait()
+	})
 	return f
+}
+
+// others waits until the program has opened n windows besides the fixture's,
+// and returns their titles once each shows a document.
+func (f *fixture) others(n int) []string {
+	f.t.Helper()
+	var titles []string
+	waitFor(f.t, "the other windows", func() bool {
+		ws := f.plat.Windows()[1:]
+		titles = titles[:0]
+		for _, w := range ws {
+			if w.Title() != "" && w.Title() != "Viewrab" {
+				titles = append(titles, w.Title())
+			}
+		}
+		return len(ws) == n && len(titles) == n
+	})
+	return titles
 }
 
 // pdf writes a PDF of n pages and returns its path.
@@ -88,12 +118,12 @@ func (f *fixture) open(paths ...string) {
 	f.a.Open(paths...)
 }
 
-func (f *fixture) names() []string {
-	var out []string
-	for _, d := range f.a.docs {
-		out = append(out, d.name)
+// name returns the name of the document shown, or "" when there is none.
+func (f *fixture) name() string {
+	if f.a.doc == nil {
+		return ""
 	}
-	return out
+	return f.a.doc.name
 }
 
 func (f *fixture) key(r rune, mods platform.Modifiers) {
@@ -120,55 +150,82 @@ func (f *fixture) clickButton(id widget.ButtonID) {
 	f.click((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2)
 }
 
-// tabPoint returns the window coordinates of the middle of tab i.
-func (f *fixture) tabPoint(i int) (x, y int) {
-	_, tabs, _, _ := f.a.layout()
-	r := f.a.tabs.TabRect(i).Add(tabs.Min)
-	return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2
-}
-
 func TestFilesGivenBeforeTheWindowHasASizeOpenWhenItGetsOne(t *testing.T) {
 	f := newFixture(t)
 	f.a.Open(f.pdf("a.pdf", 2)) // no size yet: waits
-	if len(f.a.docs) != 0 || len(f.a.pending) != 1 {
-		t.Fatalf("docs %d, pending %d", len(f.a.docs), len(f.a.pending))
+	if f.a.doc != nil || len(f.a.pending) != 1 {
+		t.Fatalf("doc %v, pending %d", f.a.doc, len(f.a.pending))
 	}
 	f.start()
-	if got := f.names(); len(got) != 1 || got[0] != "a.pdf" || len(f.a.pending) != 0 {
-		t.Errorf("after the first resize: %v, pending %d", got, len(f.a.pending))
+	if got := f.name(); got != "a.pdf" || len(f.a.pending) != 0 {
+		t.Errorf("after the first resize: %q, pending %d", got, len(f.a.pending))
 	}
-	// A view sized to the content area, below the toolbar and tab bar.
-	_, _, content, _ := f.a.layout()
-	if vp := f.a.docs[0].view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content.Min.Y != theme.ToolbarHeight+theme.TabBarHeight {
+	// A view sized to the content area, below the toolbar.
+	_, content, _ := f.a.layout()
+	if vp := f.a.doc.view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content.Min.Y != theme.ToolbarHeight {
 		t.Errorf("viewport %v for content %v", vp, content)
 	}
 }
 
-func TestOpenReportsFailuresAndSwitchesToOpenFiles(t *testing.T) {
+func TestOpenShowsOneFileAndOpensTheOthersInWindowsOfTheirOwn(t *testing.T) {
 	f := newFixture(t)
 	a := f.pdf("a.pdf", 1)
 	b := f.pdf("b.pdf", 1)
-	notPDF := testpdf.Write(t, f.dir, "notes.pdf", []byte("this is not a PDF"))
-	f.open(a, filepath.Join(f.dir, "missing.pdf"), notPDF, b)
-	if got := f.names(); len(got) != 2 || got[0] != "a.pdf" || got[1] != "b.pdf" {
-		t.Fatalf("opened %v", got)
+	c := f.pdf("c.pdf", 1)
+	f.open(a, b, a, c) // a file given twice opens once
+	if got := f.name(); got != "a.pdf" {
+		t.Fatalf("shows %q", got)
 	}
-	if f.a.messageKind != widget.MessageBad || f.a.message == "" {
-		t.Errorf("message %q kind %d, want a failure", f.a.message, f.a.messageKind)
+	if got := f.others(2); !slices.Equal(got, []string{"b.pdf — Viewrab", "c.pdf — Viewrab"}) {
+		t.Errorf("other windows %v", got)
 	}
-	// Opening a file that is open switches to it instead of opening it twice.
-	f.a.Open(a)
-	if len(f.a.docs) != 2 || f.a.active != 0 {
-		t.Errorf("docs %d, active %d", len(f.a.docs), f.a.active)
+	// A file opened in a window takes the place of its document.
+	first := f.a.doc
+	f.a.Open(b)
+	if got := f.name(); got != "b.pdf" || f.a.doc == first {
+		t.Errorf("after opening b: %q", got)
 	}
-	// A relative path resolves against the working directory and switches to
-	// the tab already open.
+	// A relative path resolves against the working directory.
 	cwd, _ := os.Getwd()
 	defer os.Chdir(cwd)
 	os.Chdir(f.dir)
-	f.a.Open("b.pdf")
-	if len(f.a.docs) != 2 || f.a.active != 1 {
-		t.Errorf("a relative path opened a copy: docs %d active %d", len(f.a.docs), f.a.active)
+	f.a.Open("c.pdf")
+	if f.a.doc.path != c {
+		t.Errorf("a relative path opened %q", f.a.doc.path)
+	}
+	// A file another window shows brings that window forward instead.
+	d := f.pdf("d.pdf", 1)
+	f.a.Open(c, b, d)
+	if got := f.others(3); !slices.Equal(got, []string{"b.pdf — Viewrab", "c.pdf — Viewrab", "d.pdf — Viewrab"}) {
+		t.Errorf("other windows %v", got)
+	}
+	waitFor(t, "the window showing b to come forward", func() bool { return len(f.plat.Windows()[1].Activations()) == 1 })
+	// Where there is a single window, the files beyond the first are reported.
+	f.a.s.opts.NewWindow = nil
+	f.a.Open(a, f.pdf("e.pdf", 1))
+	f.drain()
+	if f.name() != "a.pdf" || f.a.message != "Could not open e.pdf: "+errNoWindows.Error() {
+		t.Errorf("shows %q, message %q", f.name(), f.a.message)
+	}
+}
+
+func TestOpenReportsFailuresAndKeepsTheDocument(t *testing.T) {
+	f := newFixture(t)
+	notPDF := testpdf.Write(t, f.dir, "notes.pdf", []byte("this is not a PDF"))
+	f.open(filepath.Join(f.dir, "missing.pdf"))
+	if f.a.doc != nil || f.a.messageKind != widget.MessageBad || f.a.message == "" {
+		t.Errorf("doc %v, message %q kind %d, want a failure", f.a.doc, f.a.message, f.a.messageKind)
+	}
+	f.a.Open(f.pdf("a.pdf", 1))
+	f.a.message = ""
+	f.a.Open(notPDF)
+	if f.name() != "a.pdf" || f.a.messageKind != widget.MessageBad || f.a.message == "" {
+		t.Errorf("shows %q, message %q", f.name(), f.a.message)
+	}
+	// Opening nothing changes nothing.
+	f.a.Open()
+	if f.name() != "a.pdf" {
+		t.Errorf("shows %q", f.name())
 	}
 }
 
@@ -184,11 +241,12 @@ func TestOpenUsesTheOpenOption(t *testing.T) {
 		doc, err := gopdfrab.OpenBytes(data)
 		return doc, int64(len(data)), err
 	}
-	f.open("/files/1/kept.pdf", "/files/2/gone.pdf")
-	if got := f.names(); len(got) != 1 || got[0] != "kept.pdf" {
-		t.Fatalf("opened %v, want kept.pdf alone", got)
+	f.open("/files/2/gone.pdf")
+	f.a.Open("/files/1/kept.pdf")
+	if got := f.name(); got != "kept.pdf" {
+		t.Fatalf("opened %q, want kept.pdf", got)
 	}
-	if d := f.a.docs[0]; d.bytes != int64(len(data)) || d.view.Pages() != 2 {
+	if d := f.a.doc; d.bytes != int64(len(data)) || d.view.Pages() != 2 {
 		t.Errorf("bytes %d, pages %d; want %d, 2", d.bytes, d.view.Pages(), len(data))
 	}
 	if len(asked) != 2 {
@@ -276,91 +334,26 @@ func TestNoDocumentShowsAHintAndDisablesTheToolbar(t *testing.T) {
 	f.a.Handle(platform.ScrollEvent{DY: 5})
 }
 
-func TestTabShortcuts(t *testing.T) {
+func TestCtrlWClosesTheWindow(t *testing.T) {
 	f := newFixture(t)
-	f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1), f.pdf("c.pdf", 1))
-	if f.a.active != 2 {
-		t.Fatalf("active = %d, want the last opened", f.a.active)
+	f.open(f.pdf("a.pdf", 1))
+	if !f.a.Handle(platform.KeyEvent{Rune: 'w', Down: true, Mods: platform.Ctrl}) {
+		t.Error("Ctrl+W did not close the window")
 	}
-	f.key('1', platform.Ctrl)
-	if f.a.active != 0 {
-		t.Errorf("Ctrl+1 -> %d", f.a.active)
-	}
-	f.special(platform.KeyTab, platform.Ctrl)
-	if f.a.active != 1 {
-		t.Errorf("Ctrl+Tab -> %d", f.a.active)
-	}
-	f.special(platform.KeyPageDown, platform.Ctrl)
-	f.special(platform.KeyPageDown, platform.Ctrl) // wraps around
-	if f.a.active != 0 {
-		t.Errorf("Ctrl+PgDn twice -> %d, want 0", f.a.active)
-	}
-	f.special(platform.KeyTab, platform.Ctrl|platform.Shift)
-	if f.a.active != 2 {
-		t.Errorf("Ctrl+Shift+Tab from the first -> %d, want 2", f.a.active)
-	}
-	f.special(platform.KeyPageUp, platform.Ctrl)
-	if f.a.active != 1 {
-		t.Errorf("Ctrl+PgUp -> %d", f.a.active)
-	}
-	f.key('9', platform.Ctrl) // there is no ninth tab
-	if f.a.active != 1 {
-		t.Errorf("Ctrl+9 -> %d", f.a.active)
-	}
-	// Ctrl+W closes the active tab.
-	f.key('w', platform.Ctrl)
-	if got := f.names(); len(got) != 2 || got[0] != "a.pdf" || got[1] != "c.pdf" || f.a.active != 1 {
-		t.Errorf("after Ctrl+W: %v active %d", got, f.a.active)
-	}
-}
-
-func TestClosingTabsKeepsTheRightOneActive(t *testing.T) {
-	cases := []struct {
-		name          string
-		active, close int
-		wantActive    int
-		remaining     []string
-	}{
-		{"close before the active tab", 2, 0, 1, []string{"b.pdf", "c.pdf"}},
-		{"close the active tab in the middle", 1, 1, 1, []string{"a.pdf", "c.pdf"}},
-		{"close the active last tab", 2, 2, 1, []string{"a.pdf", "b.pdf"}},
-		{"close after the active tab", 0, 2, 0, []string{"a.pdf", "b.pdf"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t)
-			f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1), f.pdf("c.pdf", 1))
-			f.a.active = tc.active
-			f.a.closeTab(tc.close)
-			got := f.names()
-			if f.a.active != tc.wantActive || len(got) != len(tc.remaining) {
-				t.Fatalf("active %d, docs %v", f.a.active, got)
-			}
-			for i := range got {
-				if got[i] != tc.remaining[i] {
-					t.Errorf("docs %v, want %v", got, tc.remaining)
-				}
-			}
-		})
-	}
-	f := newFixture(t)
-	f.open(f.pdf("only.pdf", 1))
-	f.a.closeTab(5)  // past the last tab
-	f.a.closeTab(-1) // a negative index
-	f.a.closeTab(0)
-	if len(f.a.docs) != 0 || f.a.active != -1 || f.a.current() != nil {
-		t.Errorf("closing the only tab: docs %d active %d", len(f.a.docs), f.a.active)
-	}
-	// With no documents open, the layout gives the tab bar no space.
-	if _, tabs, _, _ := f.a.layout(); !tabs.Empty() {
-		t.Error("the tab bar stayed after the last tab closed")
+	// The shortcuts of tabs are gone: Ctrl+T and Ctrl+1 do nothing.
+	g := newFixture(t)
+	g.open(g.pdf("a.pdf", 1))
+	g.key('t', platform.Ctrl)
+	g.key('1', platform.Ctrl)
+	if g.a.quitting || g.name() != "a.pdf" {
+		t.Error("a former tab shortcut acted")
 	}
 }
 
 func TestToolbarButtonsDriveTheDocument(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 4))
-	view := f.a.docs[0].view
+	view := f.a.doc.view
 	f.a.Handle(platform.FrameEvent{}) // brings the toolbar state up to date
 
 	if !f.a.toolbar.Disabled[widget.ButtonPrev] || f.a.toolbar.Disabled[widget.ButtonNext] {
@@ -413,6 +406,7 @@ func TestToolbarOpenFindAndPDFA(t *testing.T) {
 	if !f.a.findBar.Open {
 		t.Error("the Find button did not open the find bar")
 	}
+	f.a.s.opts.NewWindow = nil // as on a platform with a single window
 	f.key('n', platform.Ctrl)
 	if f.a.message != "Could not open a window: "+errNoWindows.Error() {
 		t.Errorf("Ctrl+N message %q", f.a.message)
@@ -438,19 +432,8 @@ func TestPickOpensWhatTheDialogReturns(t *testing.T) {
 	f.open(f.pdf("a.pdf", 1))
 	f.key('o', platform.Ctrl)
 	f.drain()
-	if got := f.names(); len(got) != 2 || got[1] != "picked.pdf" {
-		t.Errorf("after Ctrl+O: %v", got)
-	}
-	f.key('t', platform.Ctrl) // already open: just switches to it
-	f.drain()
-	f.a.Handle(platform.FrameEvent{})
-	// The new-tab button asks for files too.
-	n := f.a.tabs.NewTabRect()
-	_, tabs, _, _ := f.a.layout()
-	f.click(tabs.Min.X+(n.Min.X+n.Max.X)/2, tabs.Min.Y+n.Dy()/2)
-	f.drain()
-	if len(f.a.docs) != 2 {
-		t.Errorf("docs = %d", len(f.a.docs))
+	if got := f.name(); got != "picked.pdf" {
+		t.Errorf("after Ctrl+O: %q", got)
 	}
 	f.a.opts.PickFiles = func() ([]string, error) { return nil, errors.New("dialog failed") }
 	f.key('o', platform.Ctrl)
@@ -520,52 +503,6 @@ func TestMessagesExpire(t *testing.T) {
 	}
 }
 
-func TestTabBarClicksAndDrags(t *testing.T) {
-	f := newFixture(t)
-	f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1), f.pdf("c.pdf", 1))
-	f.a.Handle(platform.FrameEvent{})
-
-	x, y := f.tabPoint(0)
-	f.click(x, y)
-	if f.a.active != 0 {
-		t.Errorf("clicking tab 0 -> active %d", f.a.active)
-	}
-	// The close button of tab 1.
-	_, tabs, _, _ := f.a.layout()
-	cr := f.a.tabs.CloseRect(1).Add(tabs.Min)
-	f.click((cr.Min.X+cr.Max.X)/2, (cr.Min.Y+cr.Max.Y)/2)
-	if got := f.names(); len(got) != 2 || got[1] != "c.pdf" {
-		t.Errorf("after closing tab 1: %v", got)
-	}
-	f.a.Handle(platform.FrameEvent{})
-
-	// Drag the first tab past the last and release it just below the bar. The
-	// press keeps the pointer until the button is released, so the drop still
-	// reorders.
-	f.a.Handle(platform.FrameEvent{})
-	x, y = f.tabPoint(0)
-	last := f.a.tabs.TabRect(1)
-	f.pointer(platform.Press, platform.Left, x, y)
-	f.pointer(platform.Move, platform.None, x+30, y)
-	below := tabs.Max.Y + 5
-	f.pointer(platform.Move, platform.None, tabs.Min.X+last.Max.X-3, below)
-	f.pointer(platform.Release, platform.Left, tabs.Min.X+last.Max.X-3, below)
-	if got := f.names(); got[0] != "c.pdf" || got[1] != "a.pdf" || f.a.docs[f.a.active].name != "a.pdf" {
-		t.Errorf("after the drag: %v, active %q", got, f.a.docs[f.a.active].name)
-	}
-	// Reordering with indexes outside the tabs does nothing.
-	f.a.move(-1, 0)
-	f.a.move(0, 9)
-	f.a.move(1, 1)
-	if got := f.names(); got[0] != "c.pdf" {
-		t.Errorf("a bad move changed the order: %v", got)
-	}
-	// Selecting a tab that does not exist is ignored.
-	f.a.tabAction(widget.Action{Kind: widget.ActionSelect, Index: 7})
-	f.a.tabAction(widget.Action{Kind: widget.ActionNone})
-	f.a.toolbarAction(widget.Action{Kind: widget.ActionSelect})
-}
-
 func TestPointerRoutingAndHover(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 2))
@@ -602,7 +539,7 @@ func TestPointerRoutingAndHover(t *testing.T) {
 func TestScrollAndKeysReachTheView(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 5))
-	view := f.a.docs[0].view
+	view := f.a.doc.view
 	f.a.Handle(platform.ScrollEvent{DY: 10})
 	if view.Layout().Scroll().Y == 0 {
 		t.Error("the wheel did not scroll")
@@ -624,21 +561,19 @@ func TestScrollAndKeysReachTheView(t *testing.T) {
 	}
 }
 
-func TestResizeRelaysOutEveryDocument(t *testing.T) {
+func TestResizeRelaysOutTheDocument(t *testing.T) {
 	f := newFixture(t)
-	f.open(f.pdf("a.pdf", 1), f.pdf("b.pdf", 1))
+	f.open(f.pdf("a.pdf", 1))
 	f.a.Handle(platform.ResizeEvent{Size: platform.Size{W: 500, H: 400}, Scale: 1})
-	_, _, content, _ := f.a.layout()
-	for _, d := range f.a.docs {
-		if vp := d.view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content.Dx() != 500 {
-			t.Errorf("%s viewport %v, content %v", d.name, vp, content)
-		}
+	_, content, _ := f.a.layout()
+	if vp := f.a.doc.view.Layout().Viewport(); vp != image.Pt(content.Dx(), content.Dy()) || content.Dx() != 500 {
+		t.Errorf("viewport %v, content %v", vp, content)
 	}
 	// In a window too small for the chrome, the content area is empty and the
 	// status line does not overlap it.
 	f.a.Handle(platform.ResizeEvent{Size: platform.Size{W: 40, H: 30}, Scale: 1})
 	f.a.Handle(platform.FrameEvent{})
-	_, _, tiny, status := f.a.layout()
+	_, tiny, status := f.a.layout()
 	if tiny.Dy() != 0 || status.Min.Y < tiny.Max.Y {
 		t.Errorf("tiny layout: content %v status %v", tiny, status)
 	}
@@ -695,8 +630,8 @@ func TestOpenReportsAViewThatCannotBeBuilt(t *testing.T) {
 		return nil, boom
 	}
 	f.a.Open(f.pdf("a.pdf", 1))
-	if len(f.a.docs) != 0 || f.a.messageKind != widget.MessageBad {
-		t.Errorf("docs %d, message %q", len(f.a.docs), f.a.message)
+	if f.a.doc != nil || f.a.messageKind != widget.MessageBad {
+		t.Errorf("doc %v, message %q", f.a.doc, f.a.message)
 	}
 }
 
@@ -852,7 +787,7 @@ func TestRunReportsFailuresToCreateTheApp(t *testing.T) {
 
 // content returns the content area, the page view's place in the window.
 func (f *fixture) content() image.Rectangle {
-	_, _, content, _ := f.a.layout()
+	_, content, _ := f.a.layout()
 	return content
 }
 
@@ -941,37 +876,42 @@ func TestWheelZoomUsesPointerPositionRelativeToTheContent(t *testing.T) {
 	}
 }
 
-func TestLaterLaunchesOpenTabsAndRaiseTheWindow(t *testing.T) {
+func TestLaterLaunchesOpenInWindowsOfTheirOwn(t *testing.T) {
 	var plat platform.Fake
-	w, _ := plat.NewWindow(platform.WindowOptions{Size: platform.Size{W: winW, H: winH}})
+	newWindow := func() (platform.Window, error) {
+		return plat.NewWindow(platform.WindowOptions{Size: platform.Size{W: winW, H: winH}})
+	}
+	w, _ := newWindow()
 	fw := w.(*platform.FakeWindow)
 	dir := t.TempDir()
 	first := testpdf.Write(t, dir, "first.pdf", testpdf.BuildPages([][2]int{{200, 300}}))
 	second := testpdf.Write(t, dir, "second.pdf", testpdf.BuildPages([][2]int{{200, 300}}))
 	requests := make(chan instance.Request)
 	done := make(chan error, 1)
-	go func() { done <- Run(w, []string{first}, Options{Requests: requests}) }()
+	go func() { done <- Run(w, []string{first}, Options{Requests: requests, NewWindow: newWindow}) }()
+	waitFor(t, "the first file", func() bool { return fw.Title() == "first.pdf — Viewrab" })
 
+	// The file opens in a new window, which comes forward with the
+	// launcher's token.
 	requests <- instance.Request{Paths: []string{second}, Token: "launcher-token"}
-	waitFor(t, "the window to be activated", func() bool { return len(fw.Activations()) == 1 })
-	if got := fw.Activations()[0]; got != "launcher-token" {
-		t.Errorf("activated with %q", got)
+	waitFor(t, "a second window", func() bool { return len(plat.Windows()) == 2 })
+	sw := plat.Windows()[1]
+	waitFor(t, "the second file", func() bool { return sw.Title() == "second.pdf — Viewrab" })
+	waitFor(t, "the window to be activated", func() bool { return slices.Equal(sw.Activations(), []string{"launcher-token"}) })
+	if fw.Title() != "first.pdf — Viewrab" || len(fw.Activations()) != 0 {
+		t.Errorf("the first window changed: %q, activations %v", fw.Title(), fw.Activations())
 	}
-	waitFor(t, "both tabs", func() bool {
-		return fw.Title() == "second.pdf — Viewrab"
-	})
 	// The window keeps working after the request channel is closed.
 	close(requests)
-	if err := fw.Send(platform.CloseEvent{}); err != nil {
-		t.Fatal(err)
-	}
+	fw.Send(platform.CloseEvent{})
+	sw.Send(platform.CloseEvent{})
 	select {
 	case err := <-done:
 		if err != nil {
 			t.Errorf("Run = %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("Run did not return after the close event")
+		t.Fatal("Run did not return after the close events")
 	}
 }
 
@@ -1217,15 +1157,13 @@ func TestFindBarTakesKeysAndPointerButNotNavigation(t *testing.T) {
 	}
 }
 
-func TestSwitchingTabsClosesTheFindBar(t *testing.T) {
+func TestReplacingTheDocumentClosesTheFindBar(t *testing.T) {
 	f := textFixture(t)
-	f.open(f.pdf("other.pdf", 1))
-	f.a.selectTab(0)
 	f.key('f', platform.Ctrl)
-	f.a.selectTab(1)
+	f.a.Open(f.pdf("other.pdf", 1))
 	f.a.Handle(platform.FrameEvent{})
-	if f.a.findBar.Open {
-		t.Error("the find bar stayed open on another tab")
+	if f.a.findBar.Open || f.a.findDoc != nil {
+		t.Error("the find bar stayed open on another document")
 	}
 }
 
@@ -1286,8 +1224,8 @@ func TestRenderOptionRendersThePagesOfEachPath(t *testing.T) {
 	a.Handle(platform.FrameEvent{})
 	select {
 	case c := <-calls:
-		if c.path != a.docs[0].path || c.page != 0 {
-			t.Errorf("rendered page %d of %q, want page 0 of %q", c.page, c.path, a.docs[0].path)
+		if c.path != a.doc.path || c.page != 0 {
+			t.Errorf("rendered page %d of %q, want page 0 of %q", c.page, c.path, a.doc.path)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no page rendered through Options.Render")

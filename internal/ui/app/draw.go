@@ -49,14 +49,6 @@ func statusInfo(d *document) string {
 func (a *App) chrome() {
 	d := a.current()
 	tb := a.toolbar
-	a.tabs.Titles = a.tabs.Titles[:0]
-	for _, x := range a.docs {
-		a.tabs.Titles = append(a.tabs.Titles, x.name)
-	}
-	a.tabs.Active = a.active
-	for i, x := range a.docs {
-		x.view.SetActive(i == a.active)
-	}
 
 	tb.NoDocument = d == nil // which hides the controls that need one
 	if d == nil {
@@ -77,12 +69,6 @@ func (a *App) chrome() {
 		a.status.Right = append(a.status.Right[:0], d.view.ZoomPercent())
 		a.setTitle(d.name + " — Viewrab")
 	}
-	if a.findBar.Open && a.findDoc != d {
-		a.closeFind() // A search belongs to the tab it began in.
-	}
-	if a.toolbar.EditingPage && a.pageDoc != d {
-		a.endPageEdit(false) // A page number being typed is discarded too.
-	}
 	a.syncFind()
 	tb.On[widget.ButtonZoomMode] = a.menu.Open && a.menuKind == menuZoom
 	tb.On[widget.ButtonMenu] = a.menu.Open && a.menuKind == menuApp
@@ -91,7 +77,6 @@ func (a *App) chrome() {
 	a.panelChrome(d)
 	a.sigChrome(d) // which shows or hides a control, before the layout
 	tb.Layout(a.size.W)
-	a.tabs.Layout(a.size.W)
 
 	if a.message != "" && !a.opts.Now().Before(a.messageUntil) {
 		a.message = ""
@@ -106,8 +91,7 @@ func (a *App) syncFind() {
 	}
 }
 
-// panelChrome brings the PDF/A panel in line with the document d, the active
-// one or nil.
+// panelChrome brings the PDF/A panel in line with the document d, or nil.
 func (a *App) panelChrome(d *document) {
 	p := a.panel
 	if d != a.panelDoc {
@@ -140,11 +124,10 @@ func (a *App) draw() {
 	a.chrome()
 	c := a.canvas
 	c.Fill(c.Bounds(), a.opts.Palette.Canvas)
-	toolbar, tabs, content, status := a.layout()
+	toolbar, content, status := a.layout()
 	a.toolbar.Draw(c, toolbar.Min)
 	if d := a.current(); d != nil {
 		a.findBar.Draw(c, a.findRect())
-		a.tabs.Draw(c, tabs.Min)
 		d.view.DrawIn(c, content)
 		switch r := a.panelRect(); {
 		case r.Empty():

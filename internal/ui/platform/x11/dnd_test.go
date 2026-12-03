@@ -3,7 +3,6 @@
 package x11
 
 import (
-	"image"
 	"slices"
 	"testing"
 	"time"
@@ -69,7 +68,7 @@ func TestXdndDropOfFiles(t *testing.T) {
 	uris := f.atom(uriListMimeName)
 	xdnd(f, w, "XdndEnter", dragSource, 5<<24, f.atom("text/plain"), uris)
 	xdnd(f, w, "XdndPosition", dragSource, 0, 140<<16|250, 0, f.atom("XdndActionCopy"))
-	if d := want[platform.DragEvent](t, w); d.Kind != platform.DragEnter || d.X != 40 || d.Y != 50 || d.Own {
+	if d := want[platform.DragEvent](t, w); d.Kind != platform.DragEnter || d.X != 40 || d.Y != 50 {
 		t.Errorf("enter = %+v", d)
 	}
 	xdnd(f, w, "XdndPosition", dragSource, 0, 150<<16|260, 0, 0)
@@ -86,7 +85,7 @@ func TestXdndDropOfFiles(t *testing.T) {
 	}
 	xdnd(f, w, "XdndDrop", dragSource, 0, 77)
 	d := want[platform.DropEvent](t, w)
-	if !slices.Equal(d.Paths, []string{"/tmp/a.pdf", "/b.pdf"}) || d.X != 50 || d.Own {
+	if !slices.Equal(d.Paths, []string{"/tmp/a.pdf", "/b.pdf"}) || d.X != 50 {
 		t.Errorf("drop = %+v", d)
 	}
 	r := f.waitRequest(func(r request) bool { return r.op == opConvertSelection })
@@ -241,188 +240,5 @@ func TestXdndDropTimesOut(t *testing.T) {
 	fire() // already over
 	if n := len(f.requests(opConvertSelection)); n != 1 {
 		t.Errorf("conversions %d", n)
-	}
-}
-
-// dragWorld has the fake server lay out two windows of the program: a at
-// (100, 200) inside a window manager's frame, b at (500, 200) without one,
-// with the frame covering root x below 400 and b x from 400 to 800.
-func dragWorld(f *fakeX, a, b *window) {
-	const frame = 0x8001
-	f.set(func(f *fakeX) {
-		f.parents[a.id] = frame
-		f.pointer = [2]int16{140, 250}
-		f.translate = func(src, dst uint32, x, y int) (int, int, uint32) {
-			switch {
-			case src == a.id && dst == fakeRoot:
-				return x + 100, y + 200, 0
-			case src == b.id && dst == fakeRoot:
-				return x + 500, y + 200, 0
-			case x < 400:
-				return x, y, frame
-			case x < 800:
-				return x, y, b.id
-			}
-			return x, y, 0
-		}
-	})
-}
-
-func TestOwnDragAcrossWindows(t *testing.T) {
-	f, b := startBackend(t, nil)
-	wa := openWindow(t, f, b, platform.WindowOptions{})
-	wb := openWindow(t, f, b, platform.WindowOptions{})
-	dragWorld(f, wa, wb)
-	icon := image.NewRGBA(image.Rect(0, 0, 8, 4))
-	if !wa.StartDrag(icon, image.Pt(2, 1)) {
-		t.Fatal("StartDrag failed")
-	}
-	if wa.StartDrag(nil, image.Point{}) {
-		t.Error("a second drag began")
-	}
-	if d := want[platform.DragEvent](t, wa); d.Kind != platform.DragEnter || d.X != 40 || d.Y != 50 || !d.Own {
-		t.Errorf("enter a = %+v", d)
-	}
-	created := f.requests(opCreateWindow)
-	iconWin := created[len(created)-1]
-	if iconWin.data != 32 || i16At(iconWin.body, 8) != 138 || i16At(iconWin.body, 10) != 249 {
-		t.Errorf("icon window depth %d at %d,%d", iconWin.data, i16At(iconWin.body, 8), i16At(iconWin.body, 10))
-	}
-	if len(f.requests(129)) != 1 { // SHAPE: no input region
-		t.Error("icon takes input")
-	}
-	// Crossing events during the drag are not the pointer's.
-	f.event(crossEv(evLeaveNotify, 0, wa.id, 1, 2, 0, notifyNormal))
-	f.events(inputEv(evMotionNotify, 0, 40, wa.id, 300, 260, 0, 0, 0), inputEv(evMotionNotify, 0, 40, wa.id, 520, 260, 0, 0, 0))
-	if d := want[platform.DragEvent](t, wa); d.Kind != platform.DragLeave {
-		t.Errorf("leave a = %+v", d)
-	}
-	if d := want[platform.DragEvent](t, wb); d.Kind != platform.DragEnter || d.X != 20 || d.Y != 60 {
-		t.Errorf("enter b = %+v", d)
-	}
-	f.event(inputEv(evMotionNotify, 0, 41, wa.id, 530, 270, 0, 0, 0))
-	if d := want[platform.DragEvent](t, wb); d.Kind != platform.DragMove || d.X != 30 {
-		t.Errorf("move b = %+v", d)
-	}
-	f.event(inputEv(evButtonPress, 3, 42, wa.id, 530, 270, 0, 0, 0))   // another button: ignored
-	f.event(inputEv(evKeyPress, 8, 42, wa.id, 0, 0, 0, 0, 0))          // a key other than Escape
-	f.event(inputEv(evKeyRelease, 11, 42, wa.id, 0, 0, 0, 0, 0))       // Escape's release
-	f.event(inputEv(evButtonRelease, 1, 43, wa.id, 540, 270, 0, 0, 0)) // the drop
-	if d := want[platform.DragEvent](t, wb); d.Kind != platform.DragMove || d.X != 40 {
-		t.Errorf("last move = %+v", d)
-	}
-	if d := want[platform.DropEvent](t, wb); !d.Own || d.X != 40 || d.Y != 70 {
-		t.Errorf("drop = %+v", d)
-	}
-	if e := want[platform.DragEndEvent](t, wa); !e.Dropped || e.Outside {
-		t.Errorf("end = %+v", e)
-	}
-	settle(t, f, wa)
-	if b.drag.active() || len(f.requests(opUngrabPointer)) != 1 || len(f.requests(opUngrabKeyboard)) != 1 {
-		t.Error("drag not ended")
-	}
-	if n := len(f.requests(opDestroyWindow)); n != 1 {
-		t.Errorf("icon windows destroyed: %d", n)
-	}
-	quiet(t, f, wa)
-	quiet(t, f, wb)
-}
-
-func TestOwnDragEndsOutsideOrCancelled(t *testing.T) {
-	f, b := startBackend(t, nil)
-	wa := openWindow(t, f, b, platform.WindowOptions{})
-	wb := openWindow(t, f, b, platform.WindowOptions{})
-	dragWorld(f, wa, wb)
-	// No icon, dropped away from every window.
-	wa.StartDrag(nil, image.Point{})
-	want[platform.DragEvent](t, wa)
-	f.event(inputEv(evMotionNotify, 0, 40, wa.id, 900, 10, 0, 0, 0))
-	want[platform.DragEvent](t, wa) // leave
-	f.event(inputEv(evButtonRelease, 1, 41, wa.id, 900, 10, 0, 0, 0))
-	if e := want[platform.DragEndEvent](t, wa); e.Dropped || !e.Outside {
-		t.Errorf("outside = %+v", e)
-	}
-	// Escape over a window, then over none.
-	b.argb, b.shape.present = 0, false // an opaque icon that takes input
-	wa.StartDrag(image.NewRGBA(image.Rect(0, 0, 2, 2)), image.Point{})
-	want[platform.DragEvent](t, wa)
-	f.event(inputEv(evKeyPress, 11, 50, wa.id, 0, 0, 0, 0, 0))
-	if d := want[platform.DragEvent](t, wa); d.Kind != platform.DragLeave {
-		t.Errorf("cancel leave = %+v", d)
-	}
-	if e := want[platform.DragEndEvent](t, wa); e.Dropped || e.Outside {
-		t.Errorf("cancel over a window = %+v", e)
-	}
-	created := f.requests(opCreateWindow)
-	if icon := created[len(created)-1]; icon.data != 24 || len(f.requests(129)) != 0 {
-		t.Errorf("opaque icon depth %d", icon.data)
-	}
-	f.set(func(f *fakeX) { f.pointer = [2]int16{900, 10} })
-	wa.StartDrag(nil, image.Point{})
-	f.event(inputEv(evKeyPress, 11, 51, wa.id, 0, 0, 0, 0, 0))
-	if e := want[platform.DragEndEvent](t, wa); !e.Outside {
-		t.Errorf("cancel outside = %+v", e)
-	}
-	// Ending or cancelling a drag that is over does nothing.
-	b.drag.cancel(b)
-	b.drag.onPointer(b, evButtonRelease, 0, 0)
-	quiet(t, f, wa)
-}
-
-func TestStartDragFailures(t *testing.T) {
-	f, b := startBackend(t, nil)
-	w := openWindow(t, f, b, platform.WindowOptions{})
-	f.set(func(f *fakeX) { f.grab = 1 }) // AlreadyGrabbed
-	if w.StartDrag(nil, image.Point{}) {
-		t.Error("drag began without the pointer")
-	}
-	f.set(func(f *fakeX) {
-		f.grab = 0
-		f.handle = func(f *fakeX, r request) bool {
-			if r.op == opGrabPointer {
-				f.fail(r, 3, 0)
-				return true
-			}
-			return false
-		}
-	})
-	if w.StartDrag(nil, image.Point{}) {
-		t.Error("drag began after a refused grab")
-	}
-	// The pointer's place, the window tree and the windows' places all
-	// unknown: the drag goes on over no window.
-	f.set(func(f *fakeX) {
-		f.parents[w.id] = w.id // a tree that never reaches the root
-		f.handle = func(f *fakeX, r request) bool {
-			switch r.op {
-			case opQueryPointer, opTranslateCoordinates:
-				f.fail(r, 3, 0)
-				return true
-			}
-			return false
-		}
-	})
-	if !w.StartDrag(nil, image.Point{}) {
-		t.Fatal("StartDrag failed")
-	}
-	if len(b.drag.spots) != 0 {
-		t.Errorf("spots %v", b.drag.spots)
-	}
-	f.event(inputEv(evButtonRelease, 1, 60, w.id, 0, 0, 0, 0, 0))
-	if e := want[platform.DragEndEvent](t, w); !e.Outside {
-		t.Errorf("end = %+v", e)
-	}
-	// A tree that cannot be read.
-	f.set(func(f *fakeX) {
-		f.handle = func(f *fakeX, r request) bool {
-			if r.op == opQueryTree {
-				f.fail(r, 3, 0)
-				return true
-			}
-			return false
-		}
-	})
-	if b.topLevel(w.id) != 0 {
-		t.Error("top level of an unreadable tree")
 	}
 }

@@ -15,7 +15,6 @@ import (
 	"viewrab/internal/ui/instance"
 	"viewrab/internal/ui/platform"
 	"viewrab/internal/ui/text"
-	"viewrab/internal/ui/theme"
 	"viewrab/internal/ui/widget"
 )
 
@@ -51,30 +50,26 @@ func newMulti(t *testing.T) *multi {
 	return m
 }
 
-// window opens a window showing paths and runs it.
-func (m *multi) window(paths ...string) (*App, *platform.FakeWindow) {
+// window opens a window showing path, if there is one, and runs it.
+func (m *multi) window(path ...string) (*App, *platform.FakeWindow) {
 	m.t.Helper()
 	w, _ := m.plat.NewWindow(platform.WindowOptions{Size: platform.Size{W: winW, H: winH}})
 	a, err := m.s.newApp(w)
 	if err != nil {
 		m.t.Fatal(err)
 	}
-	a.pending = paths
+	a.pending = path
 	m.s.start(a)
-	m.waitNames(a, names(paths)...)
+	name := ""
+	if len(path) > 0 {
+		name = filepath.Base(path[0])
+	}
+	m.waitName(a, name)
 	return a, w.(*platform.FakeWindow)
 }
 
 func (m *multi) pdf(name string) string {
 	return testpdf.Write(m.t, m.dir, name, testpdf.BuildPages([][2]int{{200, 300}}))
-}
-
-func names(paths []string) []string {
-	var out []string
-	for _, p := range paths {
-		out = append(out, filepath.Base(p))
-	}
-	return out
 }
 
 // on runs f on a's event loop and returns its result.
@@ -99,21 +94,20 @@ func onPoint(t *testing.T, a *App, at func() (int, int)) (int, int) {
 	return p[0], p[1]
 }
 
-// tabNames returns the names of a's tabs.
-func (m *multi) tabNames(a *App) []string {
-	return on(m.t, a, func() []string {
-		var out []string
-		for _, d := range a.docs {
-			out = append(out, d.name)
+// docName returns the name of the document a shows, or "" for none.
+func (m *multi) docName(a *App) string {
+	return on(m.t, a, func() string {
+		if a.doc == nil {
+			return ""
 		}
-		return out
+		return a.doc.name
 	})
 }
 
-// waitNames waits until a's tabs are those named.
-func (m *multi) waitNames(a *App, want ...string) {
+// waitName waits until a shows the document named, or none for "".
+func (m *multi) waitName(a *App, want string) {
 	m.t.Helper()
-	waitFor(m.t, "tabs "+strings.Join(want, ", "), func() bool { return slices.Equal(m.tabNames(a), want) })
+	waitFor(m.t, "the document "+want, func() bool { return m.docName(a) == want })
 }
 
 // opened waits until the program has opened n windows, and returns the last
@@ -149,42 +143,43 @@ func (m *multi) closed() int {
 	return n
 }
 
-// dragOut drags tab i of a off its bar, which begins a drag.
-func (m *multi) dragOut(a *App, w *platform.FakeWindow, i int) {
-	m.t.Helper()
-	x, y := onPoint(m.t, a, func() (int, int) { return (&fixture{a: a}).tabPoint(i) })
-	w.Send(platform.PointerEvent{Kind: platform.Move, X: float64(x), Y: float64(y)})
-	w.Send(platform.PointerEvent{Kind: platform.Press, Button: platform.Left, X: float64(x), Y: float64(y)})
-	w.Send(platform.PointerEvent{Kind: platform.Move, X: float64(x), Y: float64(y + 100)})
-	waitFor(m.t, "the drag to begin", func() bool { return on(m.t, a, func() bool { return a.drag != nil }) })
-}
-
-func TestCtrlNOpensAnotherWindowAndLaunchesGoToTheLastFocused(t *testing.T) {
+func TestCtrlNOpensAnotherWindowAndLaunchesOpenAWindowAFile(t *testing.T) {
 	m := newMulti(t)
 	first, fw := m.window(m.pdf("a.pdf"))
 	fw.Send(platform.KeyEvent{Rune: 'n', Down: true, Mods: platform.Ctrl})
 	second, sw := m.opened(2)
-	// A launch goes to the window opened last, until another is focused.
+	// A launch goes to the window opened last, while it shows nothing.
 	b := m.pdf("b.pdf")
 	m.s.launch(instance.Request{Paths: []string{b}, Token: "t1"})
-	m.waitNames(second, "b.pdf")
+	m.waitName(second, "b.pdf")
+	waitFor(t, "the window to come forward", func() bool { return slices.Contains(sw.Activations(), "t1") })
+	// A window that shows a document keeps it: a launch opens a window of its
+	// own, which comes forward.
 	fw.Send(platform.FocusEvent{Focused: true})
 	sw.Send(platform.FocusEvent{}) // losing the focus changes nothing
 	waitFor(t, "the focus", func() bool { return m.s.target() == first })
 	c := m.pdf("c.pdf")
 	m.s.launch(instance.Request{Paths: []string{c}, Token: "t2"})
-	m.waitNames(first, "a.pdf", "c.pdf")
-	// A file already open is switched to in its own window, which comes
-	// forward, while the rest open in the focused one.
+	third, tw := m.opened(3)
+	m.waitName(third, "c.pdf")
+	waitFor(t, "the new window to come forward", func() bool { return slices.Contains(tw.Activations(), "t2") })
+	m.waitName(first, "a.pdf")
+	// A file already open brings its window forward, while the others open in
+	// windows of their own.
 	d := m.pdf("d.pdf")
 	m.s.launch(instance.Request{Paths: []string{b, d}, Token: "t3"})
-	m.waitNames(first, "a.pdf", "c.pdf", "d.pdf")
+	fourth, ow := m.opened(4)
+	m.waitName(fourth, "d.pdf")
 	waitFor(t, "both windows to come forward", func() bool {
-		return slices.Contains(sw.Activations(), "t3") && slices.Contains(fw.Activations(), "t3")
+		return slices.Contains(sw.Activations(), "t3") && slices.Contains(ow.Activations(), "t3")
 	})
-	// A launch without files brings the focused window forward.
+	// A launch without files brings the window launches go to forward: the
+	// one opened last.
 	m.s.launch(instance.Request{Token: "t4"})
-	waitFor(t, "the window to come forward", func() bool { return slices.Contains(fw.Activations(), "t4") })
+	waitFor(t, "the window to come forward", func() bool { return slices.Contains(ow.Activations(), "t4") })
+	if len(fw.Activations()) != 0 {
+		t.Errorf("the first window came forward: %v", fw.Activations())
+	}
 
 	// Ctrl+Q closes every window.
 	sw.Send(platform.KeyEvent{Rune: 'q', Down: true, Mods: platform.Ctrl})
@@ -193,7 +188,7 @@ func TestCtrlNOpensAnotherWindowAndLaunchesGoToTheLastFocused(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Ctrl+Q left windows open")
 	}
-	if !fw.Closed() || !sw.Closed() || m.s.target() != nil {
+	if !fw.Closed() || !sw.Closed() || !tw.Closed() || !ow.Closed() || m.s.target() != nil {
 		t.Error("a window is still open")
 	}
 	// With every window closed, a launch has nowhere to go.
@@ -218,7 +213,7 @@ func TestWindowsThatCannotOpenAreReported(t *testing.T) {
 	orig := newFace
 	defer func() { newFace = orig }()
 	newFace = func(float64, bool) (*text.Face, error) { return nil, errors.New("no font") }
-	if err := m.s.openWindow(nil, nil); err == nil {
+	if err := m.s.openWindow(nil, ""); err == nil {
 		t.Error("openWindow succeeded without a font")
 	}
 	ws := m.plat.Windows()
@@ -228,75 +223,27 @@ func TestWindowsThatCannotOpenAreReported(t *testing.T) {
 	a.closeAll()
 }
 
-func TestATabDraggedOutsideOpensInANewWindow(t *testing.T) {
+func TestALaunchWithoutAWindowForItIsReported(t *testing.T) {
 	m := newMulti(t)
-	first, fw := m.window(m.pdf("a.pdf"), m.pdf("b.pdf"))
-	m.dragOut(first, fw, 1)
-	fw.Send(platform.DragEndEvent{Outside: true})
-	second, sw := m.opened(2)
-	m.waitNames(second, "b.pdf")
-	m.waitNames(first, "a.pdf")
-	waitFor(t, "the new window's title", func() bool { return sw.Title() == "b.pdf — Viewrab" })
-	// Its only tab dragged out too, the window moves to a new one and closes.
-	m.dragOut(second, sw, 0)
-	sw.Send(platform.DragEndEvent{Outside: true})
-	waitFor(t, "the window to close", sw.Closed)
-	third, _ := m.opened(3)
-	m.waitNames(third, "b.pdf")
+	first, _ := m.window(m.pdf("a.pdf"))
+	m.newWindowErr = errors.New("no compositor")
+	m.s.launch(instance.Request{Paths: []string{m.pdf("b.pdf")}})
+	waitFor(t, "the failure in the status line", func() bool {
+		return on(t, first, func() bool { return strings.Contains(first.message, "Could not open b.pdf: no compositor") })
+	})
+	m.waitName(first, "a.pdf")
 }
 
-func TestTabsMoveBetweenWindows(t *testing.T) {
+func TestAClosedWindowIsNoLongerAsked(t *testing.T) {
 	m := newMulti(t)
-	first, fw := m.window(m.pdf("a.pdf"), m.pdf("b.pdf"))
-	second, sw := m.window(m.pdf("c.pdf"))
-	// A tab dropped on another window's tab bar goes where it was dropped.
-	m.dragOut(first, fw, 0)
-	x, y := onPoint(t, second, func() (int, int) { return (&fixture{a: second}).barPoint(0) })
-	sw.Send(platform.DragEvent{Kind: platform.DragEnter, X: float64(x), Y: float64(y), Own: true})
-	waitFor(t, "the drop mark", func() bool { return on(t, second, func() bool { return second.tabs.DropGap == 0 }) })
-	sw.Send(platform.DropEvent{X: float64(x), Y: float64(y), Own: true})
-	m.waitNames(second, "a.pdf", "c.pdf")
-	m.waitNames(first, "b.pdf")
-	fw.Send(platform.DragEndEvent{Dropped: true})
-	if d := on(t, second, func() *document { return second.current() }); d.name != "a.pdf" || d.owner.Load() != second {
-		t.Errorf("the moved tab is not the active one of its new window: %q", d.name)
-	}
-	// The logo carries every tab of a window; dropped on another window's
-	// pages, they go after its tabs, and the window they left closes.
-	// Events and posted functions travel apart, so wait until the first drag
-	// has ended; otherwise it is taken for the beginning of the next.
-	waitFor(t, "the first drag to end", func() bool { return on(t, first, func() bool { return first.drag == nil }) })
-	fw.Send(platform.PointerEvent{Kind: platform.Press, Button: platform.Left, X: 18, Y: theme.ToolbarHeight / 2})
-	fw.Send(platform.PointerEvent{Kind: platform.Move, X: 40, Y: theme.ToolbarHeight / 2})
-	waitFor(t, "the drag to begin", func() bool { return on(t, first, func() bool { return first.drag != nil }) })
-	sw.Send(platform.DropEvent{X: winW / 2, Y: winH / 2, Own: true})
-	m.waitNames(second, "a.pdf", "c.pdf", "b.pdf")
-	waitFor(t, "the emptied window to close", fw.Closed)
-}
-
-func TestTabsGivenToAClosedWindowAreClosed(t *testing.T) {
-	m := newMulti(t)
-	first, _ := m.window(m.pdf("a.pdf"), m.pdf("b.pdf"))
-	second, sw := m.window()
-	sw.Close()
-	<-second.done
-	d := &tabDrag{from: first, docs: on(t, first, func() []*document { return first.docs[:1] })}
-	m.s.transfer(d, second, 0)
-	m.waitNames(first, "b.pdf")
-	// A drag taken by nothing, or of tabs the window no longer has, moves
-	// nothing.
-	m.s.transfer(&tabDrag{from: first, docs: d.docs}, second, 0)
-	m.waitNames(first, "b.pdf")
-	// A window that closes is no longer asked what it shows, and a drag it
-	// began is forgotten.
-	m.s.setDrag(&tabDrag{from: first})
-	if got := m.s.showing("/nowhere.pdf"); got != nil {
+	first, _ := m.window(m.pdf("a.pdf"))
+	if got := m.s.showing("/nowhere.pdf", nil); got != nil {
 		t.Errorf("showing = %v", got)
 	}
 	on(t, first, func() bool { first.quitting = true; return true })
 	<-first.done
-	if m.s.currentDrag() != nil || m.s.showing("/nowhere.pdf") != nil {
-		t.Error("the closed window is still known")
+	if m.s.showing("/nowhere.pdf", nil) != nil || m.s.ask(first, func() bool { return true }) {
+		t.Error("the closed window is still asked")
 	}
 	if first.post(func() {}) {
 		t.Error("a closed window took work")
@@ -308,7 +255,7 @@ func TestShowingAsksEveryWindow(t *testing.T) {
 	a := m.pdf("a.pdf")
 	first, _ := m.window(a)
 	second, _ := m.window()
-	if got := m.s.showing(a); got != first {
+	if got := m.s.showing(a, nil); got != first {
 		t.Errorf("showing = %v, want the first window", got)
 	}
 	m.s.focus(second)
@@ -364,11 +311,11 @@ func TestShowingSkipsAWindowThatClosesBeforeAnswering(t *testing.T) {
 		}
 		close(f.a.done)
 	}()
-	if got := f.a.s.showing("/a.pdf"); got != nil {
+	if got := f.a.s.showing("/a.pdf", nil); got != nil {
 		t.Errorf("showing = %v", got)
 	}
 	// Once closed, it is not asked.
-	if got := f.a.s.showing("/a.pdf"); got != nil {
+	if got := f.a.s.showing("/a.pdf", nil); got != nil {
 		t.Errorf("showing = %v", got)
 	}
 }

@@ -1,5 +1,5 @@
-// Package app is the viewer's window: it owns the open documents and wires the
-// toolbar, tab bar, page view and status bar to one platform window.
+// Package app is the viewer's window: it owns the document open in it, at most
+// one, and wires the toolbar, page view and status bar to one platform window.
 package app
 
 import (
@@ -10,7 +10,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
-	"sync/atomic"
+	"slices"
 	"time"
 
 	"github.com/voidrab/gopdfrab"
@@ -66,11 +66,10 @@ type Options struct {
 	// to addresses do nothing.
 	OpenURI func(uri string)
 	// Requests, if not nil, delivers requests from later launches of the
-	// program to open files, which are opened in new tabs of the window last
-	// focused.
+	// program to open files, each of which opens in a window of its own.
 	Requests <-chan instance.Request
-	// NewWindow opens another window, for Ctrl+N and for tabs dragged out of
-	// every window. Nil means the program has a single window.
+	// NewWindow opens another window, for Ctrl+N and for each file opened
+	// beyond the first. Nil means the program has a single window.
 	NewWindow func() (platform.Window, error)
 	// Version is the program's version, shown in the About dialog; empty
 	// means a development build.
@@ -126,11 +125,8 @@ var (
 	newView = pageview.New
 )
 
-// document is one open PDF, shown in one tab.
+// document is one open PDF, shown in one window.
 type document struct {
-	// owner is the window whose tab shows the document, which its view asks
-	// to redraw. It changes when the tab moves to another window.
-	owner            atomic.Pointer[App]
 	path, name       string
 	bytes            int64
 	version, claimed string
@@ -154,18 +150,10 @@ type section int
 const (
 	sectionNone section = iota
 	sectionToolbar
-	sectionTabs
 	sectionContent
 	sectionPanel
 	sectionFrame // the window's edges, which resize it
 )
-
-// invalidate asks the window showing d to redraw.
-func (d *document) invalidate() {
-	if a := d.owner.Load(); a != nil {
-		a.win.Invalidate()
-	}
-}
 
 // App is one of the viewer's windows.
 type App struct {
@@ -175,28 +163,26 @@ type App struct {
 
 	face *text.Face
 
-	// pool renders the pages of every document of every window, under one
+	// pool renders the pages of the documents of every window, under one
 	// memory budget.
 	pool *pageview.Pool
 
 	toolbar  *widget.Toolbar
-	tabs     *widget.TabBar
 	status   *widget.StatusBar
 	menu     *widget.Menu // the zoom, profile or application drop-down's list
 	menuKind menuKind     // which of them it is
 	about    *widget.About
 	certs    *widget.CertDialog // the details of a signature
 
-	docs   []*document
-	active int
+	doc *document // the document shown, or nil
 
 	size    platform.Size
 	scale   float64 // the window's device pixels per logical pixel
 	canvas  *paint.Canvas
 	pending []string // files to open once the window has a size
-	// pendingDocs are documents moved here from another window before this
-	// one had a size, which it shows once it has one.
-	pendingDocs []*document
+	// token, if set, is the activation token to bring the window forward with
+	// once it has a size.
+	token string
 
 	capture section // the section a pressed pointer button belongs to
 	hover   section
@@ -233,8 +219,7 @@ type App struct {
 	inbox   chan func()   // work finished off the event loop, run on it
 	done    chan struct{} // closed when the event loop has ended
 
-	drag     *tabDrag // the drag of this window's tabs under way, or nil
-	dropTint bool     // whether a drop on the content area is wanted
+	dropTint bool // whether a drop on the content area is wanted
 }
 
 // New returns an App for win, the only window of its own session.
@@ -257,13 +242,12 @@ func newApp(s *session, win platform.Window) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{s: s, win: win, opts: opts, face: face, pool: s.pool, active: -1, inbox: make(chan func(), 64), done: make(chan struct{})}
+	a := &App{s: s, win: win, opts: opts, face: face, pool: s.pool, inbox: make(chan func(), 64), done: make(chan struct{})}
 	a.toolbar = widget.NewToolbar(opts.Palette, face)
 	a.menu = widget.NewMenu(opts.Palette, face)
 	for _, p := range pageview.ZoomPresets {
 		a.toolbar.ZoomChoices = append(a.toolbar.ZoomChoices, p.Label)
 	}
-	a.tabs = widget.NewTabBar(opts.Palette, face)
 	a.status = widget.NewStatusBar(opts.Palette, small)
 	a.findBar = widget.NewFindBar(opts.Palette, face)
 	a.profiles = pdfa.Profiles()
@@ -357,15 +341,15 @@ func (a *App) post(f func()) bool {
 func (a *App) bounds() image.Rectangle { return image.Rect(0, 0, a.size.W, a.size.H) }
 
 // layout returns the rectangles of the parts of the window as it is now.
-func (a *App) layout() (toolbar, tabs, content, status image.Rectangle) {
-	return a.layoutFor(len(a.docs) > 0)
+func (a *App) layout() (toolbar, content, status image.Rectangle) {
+	return a.layoutFor(a.doc != nil)
 }
 
 // panelRect returns where the PDF/A panel is, which is empty when it is not
 // showing: right of the content, beside the pages.
 func (a *App) panelRect() image.Rectangle {
-	_, _, content, _ := a.layout()
-	if !a.showsPanel(len(a.docs) > 0) {
+	_, content, _ := a.layout()
+	if !a.showsPanel(a.doc != nil) {
 		return image.Rectangle{}
 	}
 	return image.Rect(content.Max.X, content.Min.Y, a.size.W, content.Max.Y)
@@ -375,22 +359,18 @@ func (a *App) panelRect() image.Rectangle {
 // panel, with documents open or not.
 func (a *App) showsPanel(docs bool) bool { return a.side != sideNone && docs }
 
-// layoutFor returns the rectangles of the parts of the window, with documents
-// open or not. The tab bar appears with the first document, as does the panel
-// if it is open; the panel takes the right of the content.
-func (a *App) layoutFor(tabBar bool) (toolbar, tabs, content, status image.Rectangle) {
+// layoutFor returns the rectangles of the parts of the window, with a document
+// open or not. The panel, if it is open, appears with the document and takes
+// the right of the content.
+func (a *App) layoutFor(doc bool) (toolbar, content, status image.Rectangle) {
 	w, h := a.size.W, a.size.H
 	y := theme.ToolbarHeight
 	toolbar = image.Rect(0, 0, w, y)
-	if tabBar {
-		tabs = image.Rect(0, y, w, y+theme.TabBarHeight)
-		y += theme.TabBarHeight
-	}
 	// In a window too small for the chrome, the content area is empty and the
 	// status line gets the height that is left, so the rectangles never invert.
 	bottom := max(y, h-theme.StatusHeight)
 	right := w
-	if a.showsPanel(tabBar) {
+	if a.showsPanel(doc) {
 		right = w - min(widget.PanelWidth, w/2)
 	}
 	content = image.Rect(0, y, right, bottom)
@@ -411,8 +391,6 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 		a.dragOver(ev)
 	case platform.DropEvent:
 		a.dropped(ev)
-	case platform.DragEndEvent:
-		a.dragEnded(ev)
 	case platform.ResizeEvent:
 		a.scale = ev.Scale
 		a.resize(ev.Size)
@@ -439,7 +417,9 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 		ev.X, ev.Y = a.inContent(ev.X, ev.Y)
 		a.viewEvent(ev)
 	case platform.KeyEvent:
-		return a.key(ev)
+		if a.key(ev) {
+			return true
+		}
 	case platform.PasteEvent:
 		if a.findBar.Open {
 			a.findAction(a.findBar.Paste(ev.Text))
@@ -474,72 +454,94 @@ func (a *App) inContent(x, y float64) (float64, float64) {
 	return x - float64(o.X), y - float64(o.Y)
 }
 
-// viewEvent hands ev to the active document's view, and asks for a frame if
-// it changed the view.
+// viewEvent hands ev to the document's view, and asks for a frame if it
+// changed the view.
 func (a *App) viewEvent(ev platform.Event) {
 	if d := a.current(); d != nil && d.view.HandleEvent(ev) {
 		a.win.Invalidate()
 	}
 }
 
-// current returns the active document, or nil.
-func (a *App) current() *document {
-	if a.active < 0 || a.active >= len(a.docs) {
-		return nil
-	}
-	return a.docs[a.active]
-}
+// current returns the document, or nil.
+func (a *App) current() *document { return a.doc }
 
 func (a *App) resize(size platform.Size) {
 	// The canvas is made when drawing, at the size then, so that a burst of
 	// resizes while the window is dragged allocates one canvas, not one each.
 	a.size = size
 	a.toolbar.Layout(size.W)
-	if docs := a.pendingDocs; len(docs) > 0 {
-		a.pendingDocs = nil
-		a.adopt(docs, 0)
-	}
 	if len(a.pending) > 0 {
 		paths := a.pending
 		a.pending = nil
 		a.Open(paths...)
 	}
+	if a.token != "" {
+		a.win.Activate(a.token)
+		a.token = ""
+	}
 	a.afterChange()
 }
 
-// Open opens each file in its own tab, or switches to the tab already showing
-// it. Files that cannot be opened are reported in the status line.
+// Open shows the first of paths in the window, in place of the document it
+// shows, and each of the others in a window of its own, unless another window
+// shows it already, which then comes forward. Files that cannot be opened are
+// reported in the status line.
 func (a *App) Open(paths ...string) {
 	if a.size == (platform.Size{}) {
 		a.pending = append(a.pending, paths...)
 		return
 	}
-	for _, p := range paths {
-		abs, _ := filepath.Abs(p)
-		abs = cmp.Or(abs, p) // Abs fails only when the working directory is gone
-		if i := a.find(abs); i >= 0 {
-			a.active = i
-			continue
-		}
-		d, err := a.load(abs)
-		if err != nil {
-			a.say(widget.MessageBad, fmt.Sprintf("Could not open %s: %v", filepath.Base(p), err))
-			continue
-		}
-		a.docs = append(a.docs, d)
-		a.active = len(a.docs) - 1
+	paths = absPaths(paths)
+	if len(paths) == 0 {
+		return
+	}
+	a.show(paths[0])
+	if rest := paths[1:]; len(rest) > 0 {
+		// It asks the other windows what they show, so it waits on their
+		// event loops, not on this one.
+		go a.s.openApart(rest, "", a, a)
 	}
 	a.afterChange()
 }
 
-func (a *App) find(path string) int {
-	for i, d := range a.docs {
-		if d.path == path {
-			return i
+// absPaths returns paths made absolute, each once, in order.
+func absPaths(paths []string) []string {
+	var out []string
+	for _, p := range paths {
+		abs, _ := filepath.Abs(p)
+		abs = cmp.Or(abs, p) // Abs fails only when the working directory is gone
+		if !slices.Contains(out, abs) {
+			out = append(out, abs)
 		}
 	}
-	return -1
+	return out
 }
+
+// show opens path and shows it in place of the window's document, which is
+// closed. A file that cannot be opened is reported in the status line, and the
+// document stays.
+func (a *App) show(path string) {
+	d, err := a.load(path)
+	if err != nil {
+		a.say(widget.MessageBad, fmt.Sprintf("Could not open %s: %v", filepath.Base(path), err))
+		return
+	}
+	if old := a.doc; old != nil {
+		// A search, or a page number being typed, belongs to the document.
+		a.closeFind()
+		a.endPageEdit(false)
+		a.drop(old)
+	}
+	a.doc = d
+}
+
+// shows reports whether the window shows path, or will once it has a size.
+func (a *App) shows(path string) bool {
+	return a.doc != nil && a.doc.path == path || slices.Contains(a.pending, path)
+}
+
+// empty reports whether the window shows no document, and none is on its way.
+func (a *App) empty() bool { return a.doc == nil && len(a.pending) == 0 }
 
 // openFile opens the document at path in the file system, for Options.Open.
 func openFile(path string) (*gopdfrab.Document, int64, error) {
@@ -560,25 +562,20 @@ func (a *App) load(path string) (*document, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Once the document is added the tab bar is shown, so the view is sized
-	// for the layout with it.
-	_, _, content, _ := a.layoutFor(true)
+	// The view is sized for the layout with a document, which may show the
+	// panel.
+	_, content, _ := a.layoutFor(true)
 	pal := a.opts.Palette
 	d := &document{path: path, name: filepath.Base(path), bytes: size, doc: doc}
-	d.owner.Store(a)
 	// Inspect runs before newView, so the properties are read before any
 	// render of doc starts.
 	info := a.opts.Inspect(doc)
 	d.version, d.claimed = info.Version, info.Claimed
 	opts := pageview.Options{
 		Pool: a.pool, OpenURI: a.opts.OpenURI, Gap: theme.PageGap, Margin: theme.PageMargin,
-		// The view calls it on the event loop of the window that shows d.
-		OpenSignature: func(i int) {
-			if owner := d.owner.Load(); owner != nil {
-				owner.openSignature(d, i)
-			}
-		},
-		Background: pal.Canvas, Selection: pal.Selection, Zoom: pageview.DefaultZoom,
+		// The view calls it on the window's event loop.
+		OpenSignature: func(i int) { a.openSignature(d, i) },
+		Background:    pal.Canvas, Selection: pal.Selection, Zoom: pageview.DefaultZoom,
 	}
 	if render := a.opts.Render; render != nil {
 		opts.Render = func(ctx context.Context, p *gopdfrab.Page, scale float64, region image.Rectangle) (*image.RGBA, error) {
@@ -586,34 +583,16 @@ func (a *App) load(path string) (*document, error) {
 		}
 		opts.Parallel = a.opts.RenderWorkers
 	}
-	d.view, err = newView(doc, image.Pt(content.Dx(), content.Dy()), opts, d.invalidate)
+	d.view, err = newView(doc, image.Pt(content.Dx(), content.Dy()), opts, a.win.Invalidate)
 	if err != nil {
 		doc.Close()
 		return nil, err
 	}
-	// The first pages are rendered in the background, so that the tab is ready
-	// when it is shown.
+	// The first pages are rendered in the background, while the window
+	// still shows what it showed.
 	d.view.Prefetch()
 	a.checkSignatures(d)
 	return d, nil
-}
-
-// closeTab closes the document in tab i.
-func (a *App) closeTab(i int) {
-	if i < 0 || i >= len(a.docs) {
-		return
-	}
-	a.drop(a.docs[i])
-	a.docs = append(a.docs[:i], a.docs[i+1:]...)
-	if len(a.docs) == 0 {
-		a.active = -1
-	} else {
-		if a.active > i {
-			a.active--
-		}
-		a.active = min(a.active, len(a.docs)-1)
-	}
-	a.afterChange()
 }
 
 // drop closes d, stopping its check if one is running.
@@ -624,21 +603,20 @@ func (a *App) drop(d *document) {
 	d.close()
 }
 
-// closeAll closes every document, those still to be shown too, and takes
-// the window out of its session.
+// closeAll closes the document and takes the window out of its session.
 func (a *App) closeAll() {
-	for _, d := range append(a.docs, a.pendingDocs...) {
-		a.drop(d)
+	if a.doc != nil {
+		a.drop(a.doc)
+		a.doc = nil
 	}
-	a.docs, a.pendingDocs, a.active = nil, nil, -1
 	a.s.remove(a)
 }
 
-// afterChange relays out what a change of tabs affects and asks for a frame.
+// afterChange relays out what a change of the document or the panel affects
+// and asks for a frame.
 func (a *App) afterChange() {
-	a.tabs.Layout(a.size.W)
-	_, _, content, _ := a.layout()
-	for _, d := range a.docs {
+	_, content, _ := a.layout()
+	if d := a.doc; d != nil {
 		d.view.HandleEvent(platform.ResizeEvent{Size: platform.Size{W: content.Dx(), H: content.Dy()}, Scale: a.scale})
 	}
 	a.win.Invalidate()
@@ -650,23 +628,6 @@ func (a *App) say(kind widget.MessageKind, msg string) {
 	a.messageUntil = a.opts.Now().Add(messageTime)
 	a.opts.AfterFunc(messageTime, a.win.Invalidate)
 	a.win.Invalidate()
-}
-
-// move reorders the tabs: the tab at from goes to position to.
-func (a *App) move(from, to int) {
-	if from < 0 || from >= len(a.docs) || to < 0 || to >= len(a.docs) || from == to {
-		return
-	}
-	d := a.docs[from]
-	cur := a.current()
-	a.docs = append(a.docs[:from], a.docs[from+1:]...)
-	a.docs = append(a.docs[:to], append([]*document{d}, a.docs[to:]...)...)
-	for i, x := range a.docs {
-		if x == cur {
-			a.active = i
-		}
-	}
-	a.afterChange()
 }
 
 // pick asks for files to open and opens them.
@@ -701,10 +662,10 @@ func (a *App) setTheme(dark bool) {
 	p := theme.Of(dark)
 	a.s.setPalette(p)
 	a.opts.Palette = p
-	a.toolbar.Palette, a.tabs.Palette, a.status.Palette = p, p, p
+	a.toolbar.Palette, a.status.Palette = p, p
 	a.findBar.Palette, a.panel.Palette, a.menu.Palette, a.about.Palette = p, p, p, p
 	a.sigPanel.Palette, a.certs.Palette = p, p
-	for _, d := range a.docs {
+	if d := a.doc; d != nil {
 		d.view.SetColors(p.Canvas, p.Selection)
 		d.view.SetSignatures(a.signatureMarks(d))
 	}

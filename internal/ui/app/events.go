@@ -15,7 +15,7 @@ import (
 // hit returns the section at p. The window's frame lies over the edges of the
 // sections it borders.
 func (a *App) hit(p image.Point) section {
-	toolbar, tabs, content, _ := a.layout()
+	toolbar, content, _ := a.layout()
 	switch {
 	case a.edgeAt(p) != 0:
 		return sectionFrame
@@ -23,8 +23,6 @@ func (a *App) hit(p image.Point) section {
 		return sectionPanel
 	case p.In(toolbar):
 		return sectionToolbar
-	case p.In(tabs):
-		return sectionTabs
 	case p.In(content):
 		return sectionContent
 	}
@@ -33,12 +31,10 @@ func (a *App) hit(p image.Point) section {
 
 // origin returns the origin of a section's own coordinates.
 func (a *App) origin(s section) image.Point {
-	toolbar, tabs, content, _ := a.layout()
+	toolbar, content, _ := a.layout()
 	switch s {
 	case sectionToolbar:
 		return toolbar.Min
-	case sectionTabs:
-		return tabs.Min
 	case sectionContent:
 		return content.Min
 	case sectionPanel:
@@ -48,8 +44,8 @@ func (a *App) origin(s section) image.Point {
 }
 
 // pointer routes a pointer event to the section it belongs to. While a button
-// is held, every event goes to the section the press began in, so a tab can
-// be dragged beyond the bar.
+// is held, every event goes to the section the press began in, so a drag can
+// go beyond it.
 func (a *App) pointer(ev platform.PointerEvent) {
 	// An open menu takes every event, and a press elsewhere closes it.
 	if chosen, taken := a.menu.HandlePointer(ev); taken {
@@ -124,8 +120,8 @@ func (a *App) pointer(ev platform.PointerEvent) {
 	a.win.Invalidate()
 }
 
-// deliver passes ev, in section coordinates, to the toolbar, the tab bar, the
-// page view, the panel or the frame and carries out what it asks for. The
+// deliver passes ev, in section coordinates, to the toolbar, the page view,
+// the panel or the frame and carries out what it asks for. The
 // status section takes no pointer events.
 func (a *App) deliver(s section, ev platform.PointerEvent) {
 	switch s {
@@ -148,8 +144,6 @@ func (a *App) deliver(s section, ev platform.PointerEvent) {
 			}
 		}
 		a.toolbarAction(a.toolbar.HandleEvent(ev))
-	case sectionTabs:
-		a.tabAction(a.tabs.HandleEvent(ev))
 	case sectionContent:
 		d := a.current()
 		if d == nil {
@@ -165,30 +159,8 @@ func (a *App) deliver(s section, ev platform.PointerEvent) {
 	}
 }
 
-// tabAction carries out what the tab bar asked for.
-func (a *App) tabAction(act widget.Action) {
-	switch act.Kind {
-	case widget.ActionSelect:
-		if act.Index >= 0 && act.Index < len(a.docs) {
-			a.active = act.Index
-		}
-	case widget.ActionClose:
-		a.closeTab(act.Index)
-	case widget.ActionNew:
-		a.pick()
-	case widget.ActionReorder:
-		a.move(act.Index, act.To)
-	case widget.ActionDragOut:
-		a.beginDrag(act.Index, act.At.Add(a.origin(sectionTabs)))
-	}
-}
-
 // toolbarAction carries out what the toolbar asked for.
 func (a *App) toolbarAction(act widget.Action) {
-	if act.Kind == widget.ActionDragOut {
-		a.beginDrag(act.Index, act.At.Add(a.origin(sectionToolbar)))
-		return
-	}
 	if act.Kind != widget.ActionButton {
 		a.titleAction(act)
 		return
@@ -371,7 +343,7 @@ func (a *App) pageKey(ev platform.KeyEvent) bool {
 // state: its open button lights up under the pointer and opens a file when
 // clicked.
 func (a *App) hintPointer(ev platform.PointerEvent) {
-	_, _, content, _ := a.layout()
+	_, content, _ := a.layout()
 	_, _, _, button := a.hintLayout(content)
 	over := image.Pt(int(ev.X), int(ev.Y)).Add(content.Min).In(button)
 	a.hintHover = over && ev.Kind != platform.Leave
@@ -380,16 +352,8 @@ func (a *App) hintPointer(ev platform.PointerEvent) {
 	}
 }
 
-// selectTab makes tab i, wrapped around the ends, the active one.
-func (a *App) selectTab(i int) {
-	if n := len(a.docs); n > 0 {
-		a.active = (i%n + n) % n
-		a.win.Invalidate()
-	}
-}
-
-// key handles shortcuts, passing everything else to the active view. It
-// reports whether the shortcut asks to quit.
+// key handles shortcuts, passing everything else to the view. It reports
+// whether the shortcut asks to quit.
 func (a *App) key(ev platform.KeyEvent) (quit bool) {
 	if !ev.Down {
 		return false
@@ -414,7 +378,7 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 		return false
 	}
 	if ev.Mods&platform.Ctrl != 0 && a.shortcut(ev) {
-		return ev.Rune == 'q'
+		return ev.Rune == 'q' || ev.Rune == 'w'
 	}
 	if a.findBar.Open && ev.Mods&platform.Ctrl == 0 {
 		a.findAction(a.findBar.HandleKey(ev))
@@ -437,7 +401,7 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 	return false
 }
 
-// openFind shows the find bar for the active document, starting from the text
+// openFind shows the find bar for the document, starting from the text
 // selected in it.
 func (a *App) openFind() {
 	d := a.current()
@@ -519,35 +483,27 @@ func (a *App) copySelection() {
 }
 
 // shortcut runs the action of the Ctrl shortcut ev and reports whether ev is
-// one. Ctrl+Q closes the other windows here; the caller closes this one.
+// one. Ctrl+Q closes the other windows here; the caller closes this one, as it
+// does for Ctrl+W.
 func (a *App) shortcut(ev platform.KeyEvent) bool {
-	switch {
-	case ev.Rune == 'q':
+	switch ev.Rune {
+	case 'q':
 		a.s.each(a, func(b *App) { b.quitting = true })
-	case ev.Rune == 'o' || ev.Rune == 't':
+	case 'w':
+	case 'o':
 		a.pick()
-	case ev.Rune == 'w':
-		a.closeTab(a.active)
-	case ev.Rune == 'n':
-		if err := a.s.openWindow(nil, nil); err != nil {
+	case 'n':
+		if err := a.s.openWindow(nil, ""); err != nil {
 			a.say(widget.MessageWarn, "Could not open a window: "+err.Error())
 		}
-	case ev.Rune == 'f':
+	case 'f':
 		a.openFind()
-	case ev.Rune == 'c':
+	case 'c':
 		a.copySelection()
-	case ev.Rune == 'v':
+	case 'v':
 		if a.findBar.Open {
 			a.win.RequestPaste()
 		}
-	case ev.Rune >= '1' && ev.Rune <= '9':
-		if i := int(ev.Rune - '1'); i < len(a.docs) {
-			a.selectTab(i)
-		}
-	case ev.Key == platform.KeyTab && ev.Mods&platform.Shift != 0, ev.Key == platform.KeyPageUp:
-		a.selectTab(a.active - 1)
-	case ev.Key == platform.KeyTab, ev.Key == platform.KeyPageDown:
-		a.selectTab(a.active + 1)
 	default:
 		return false
 	}

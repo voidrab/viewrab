@@ -68,14 +68,7 @@ type Backend struct {
 	colormap uint32
 	pixels   pixelFormat
 
-	// argb is a 32-bit visual with alpha, for the drag icon, with its
-	// colormap; zero when the server has none.
-	argb         uint32
-	argbColormap uint32
-	argbPixels   pixelFormat
-
 	shm    extension // MIT-SHM, usable only with descriptor passing
-	shape  extension
 	render extension
 	// argbPict is RENDER's 32-bit ARGB picture format, for cursors.
 	argbPict uint32
@@ -92,7 +85,6 @@ type Backend struct {
 	in      input
 	clip    clipboard
 	drop    xdndTarget
-	drag    drag
 	cursors cursors
 
 	// startupID is the startup notification the launch began with, which the
@@ -199,31 +191,20 @@ func (b *Backend) pickVisual() error {
 	b.visual, b.depth, b.pixels, b.colormap = chosen.ID, chosen.Depth, pf, b.screen.Colormap
 	if chosen.ID != b.screen.RootVisual {
 		b.colormap = b.c.NewID()
-		if err := b.c.Send(newReq(opCreateColormap, 0).u32(b.colormap).u32(b.root).u32(chosen.ID)); err != nil {
-			return err
-		}
-	}
-	for _, v := range b.screen.Visuals {
-		if v.Class == visualTrueColor && v.Depth == 32 && bpp[32] == 32 {
-			if pf, ok := newPixelFormat(v, b.c.Setup.ImageByteOrder); ok {
-				b.argb, b.argbPixels = v.ID, pf
-				b.argbColormap = b.c.NewID()
-				return b.c.Send(newReq(opCreateColormap, 0).u32(b.argbColormap).u32(b.root).u32(v.ID))
-			}
-		}
+		return b.c.Send(newReq(opCreateColormap, 0).u32(b.colormap).u32(b.root).u32(chosen.ID))
 	}
 	return nil
 }
 
 // queryExtensions looks up the extensions the backend can use.
 func (b *Backend) queryExtensions() error {
-	exts, err := b.c.queryExtensions("MIT-SHM", "SHAPE", "RENDER", "XKEYBOARD")
+	exts, err := b.c.queryExtensions("MIT-SHM", "RENDER", "XKEYBOARD")
 	if err != nil {
 		return err
 	}
-	b.shm, b.shape, b.render = exts[0], exts[1], exts[2]
-	if exts[3].present {
-		b.detectableRepeat(exts[3].major)
+	b.shm, b.render = exts[0], exts[1]
+	if exts[2].present {
+		b.detectableRepeat(exts[2].major)
 	}
 	// Shared memory segments are passed as file descriptors, which needs
 	// MIT-SHM 1.2 or later and a Unix socket.

@@ -40,11 +40,8 @@ func TestOpenReadsTheServer(t *testing.T) {
 	if b.visual != 0x21 || b.depth != 24 || b.colormap != 0x20 || !b.pixels.bgrx() {
 		t.Errorf("visual %#x depth %d colormap %#x", b.visual, b.depth, b.colormap)
 	}
-	if b.argb != 0x22 || b.argbColormap == 0 || !b.argbPixels.alpha {
-		t.Errorf("argb %#x", b.argb)
-	}
-	if !b.shm.present || !b.shape.present || !b.render.present || b.argbPict != argbFormat.id {
-		t.Errorf("extensions shm %v shape %v render %v pict %#x", b.shm.present, b.shape.present, b.render.present, b.argbPict)
+	if !b.shm.present || !b.render.present || b.argbPict != argbFormat.id {
+		t.Errorf("extensions shm %v render %v pict %#x", b.shm.present, b.render.present, b.argbPict)
 	}
 	if b.noWM || !b.supports("_NET_WM_MOVERESIZE") || b.supports("_GTK_SHOW_WINDOW_MENU") || !b.clientDecorated() {
 		t.Errorf("wm %v %v", b.noWM, b.wm)
@@ -124,7 +121,7 @@ func TestOpenPicksAnotherVisualWhenTheRootsWillNotDo(t *testing.T) {
 	if b.visual != 0x21 || b.colormap == 0x20 {
 		t.Errorf("visual %#x colormap %#x", b.visual, b.colormap)
 	}
-	if len(fx.requests(opCreateColormap)) != 2 { // the window's and the icon's
+	if len(fx.requests(opCreateColormap)) != 1 { // the window's
 		t.Errorf("colormaps made: %d", len(fx.requests(opCreateColormap)))
 	}
 }

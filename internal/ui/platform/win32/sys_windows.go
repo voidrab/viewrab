@@ -17,59 +17,53 @@ var (
 	comdlg32 = windows.NewLazySystemDLL("comdlg32.dll")
 	dwmapi   = windows.NewLazySystemDLL("dwmapi.dll")
 
-	procRegisterClassEx     = user32.NewProc("RegisterClassExW")
-	procCreateWindowEx      = user32.NewProc("CreateWindowExW")
-	procDestroyWindow       = user32.NewProc("DestroyWindow")
-	procDefWindowProc       = user32.NewProc("DefWindowProcW")
-	procGetMessage          = user32.NewProc("GetMessageW")
-	procTranslateMessage    = user32.NewProc("TranslateMessage")
-	procDispatchMessage     = user32.NewProc("DispatchMessageW")
-	procPostMessage         = user32.NewProc("PostMessageW")
-	procPostQuitMessage     = user32.NewProc("PostQuitMessage")
-	procShowWindow          = user32.NewProc("ShowWindow")
-	procSetWindowPos        = user32.NewProc("SetWindowPos")
-	procSetWindowText       = user32.NewProc("SetWindowTextW")
-	procGetClientRect       = user32.NewProc("GetClientRect")
-	procIsZoomed            = user32.NewProc("IsZoomed")
-	procIsIconic            = user32.NewProc("IsIconic")
-	procSetForeground       = user32.NewProc("SetForegroundWindow")
-	procAllowSetForeground  = user32.NewProc("AllowSetForegroundWindow")
-	procBeginPaint          = user32.NewProc("BeginPaint")
-	procEndPaint            = user32.NewProc("EndPaint")
-	procGetDC               = user32.NewProc("GetDC")
-	procReleaseDC           = user32.NewProc("ReleaseDC")
-	procLoadCursor          = user32.NewProc("LoadCursorW")
-	procSetCursor           = user32.NewProc("SetCursor")
-	procGetCursorPos        = user32.NewProc("GetCursorPos")
-	procSetCapture          = user32.NewProc("SetCapture")
-	procReleaseCapture      = user32.NewProc("ReleaseCapture")
-	procTrackMouseEvent     = user32.NewProc("TrackMouseEvent")
-	procScreenToClient      = user32.NewProc("ScreenToClient")
-	procClientToScreen      = user32.NewProc("ClientToScreen")
-	procWindowFromPoint     = user32.NewProc("WindowFromPoint")
-	procGetAncestor         = user32.NewProc("GetAncestor")
-	procGetKeyState         = user32.NewProc("GetKeyState")
-	procMapVirtualKey       = user32.NewProc("MapVirtualKeyW")
-	procGetSystemMetrics    = user32.NewProc("GetSystemMetrics")
-	procGetSystemMenu       = user32.NewProc("GetSystemMenu")
-	procEnableMenuItem      = user32.NewProc("EnableMenuItem")
-	procTrackPopupMenu      = user32.NewProc("TrackPopupMenu")
-	procOpenClipboard       = user32.NewProc("OpenClipboard")
-	procCloseClipboard      = user32.NewProc("CloseClipboard")
-	procEmptyClipboard      = user32.NewProc("EmptyClipboard")
-	procSetClipboardData    = user32.NewProc("SetClipboardData")
-	procGetClipboardData    = user32.NewProc("GetClipboardData")
-	procCreateIconIndirect  = user32.NewProc("CreateIconIndirect")
-	procDestroyIcon         = user32.NewProc("DestroyIcon")
-	procUpdateLayeredWindow = user32.NewProc("UpdateLayeredWindow")
-	procSendMessage         = user32.NewProc("SendMessageW")
+	procRegisterClassEx    = user32.NewProc("RegisterClassExW")
+	procCreateWindowEx     = user32.NewProc("CreateWindowExW")
+	procDestroyWindow      = user32.NewProc("DestroyWindow")
+	procDefWindowProc      = user32.NewProc("DefWindowProcW")
+	procGetMessage         = user32.NewProc("GetMessageW")
+	procTranslateMessage   = user32.NewProc("TranslateMessage")
+	procDispatchMessage    = user32.NewProc("DispatchMessageW")
+	procPostMessage        = user32.NewProc("PostMessageW")
+	procPostQuitMessage    = user32.NewProc("PostQuitMessage")
+	procShowWindow         = user32.NewProc("ShowWindow")
+	procSetWindowPos       = user32.NewProc("SetWindowPos")
+	procSetWindowText      = user32.NewProc("SetWindowTextW")
+	procGetClientRect      = user32.NewProc("GetClientRect")
+	procIsZoomed           = user32.NewProc("IsZoomed")
+	procIsIconic           = user32.NewProc("IsIconic")
+	procSetForeground      = user32.NewProc("SetForegroundWindow")
+	procAllowSetForeground = user32.NewProc("AllowSetForegroundWindow")
+	procBeginPaint         = user32.NewProc("BeginPaint")
+	procEndPaint           = user32.NewProc("EndPaint")
+	procGetDC              = user32.NewProc("GetDC")
+	procReleaseDC          = user32.NewProc("ReleaseDC")
+	procLoadCursor         = user32.NewProc("LoadCursorW")
+	procSetCursor          = user32.NewProc("SetCursor")
+	procGetCursorPos       = user32.NewProc("GetCursorPos")
+	procSetCapture         = user32.NewProc("SetCapture")
+	procReleaseCapture     = user32.NewProc("ReleaseCapture")
+	procTrackMouseEvent    = user32.NewProc("TrackMouseEvent")
+	procScreenToClient     = user32.NewProc("ScreenToClient")
+	procClientToScreen     = user32.NewProc("ClientToScreen")
+	procGetKeyState        = user32.NewProc("GetKeyState")
+	procMapVirtualKey      = user32.NewProc("MapVirtualKeyW")
+	procGetSystemMetrics   = user32.NewProc("GetSystemMetrics")
+	procGetSystemMenu      = user32.NewProc("GetSystemMenu")
+	procEnableMenuItem     = user32.NewProc("EnableMenuItem")
+	procTrackPopupMenu     = user32.NewProc("TrackPopupMenu")
+	procOpenClipboard      = user32.NewProc("OpenClipboard")
+	procCloseClipboard     = user32.NewProc("CloseClipboard")
+	procEmptyClipboard     = user32.NewProc("EmptyClipboard")
+	procSetClipboardData   = user32.NewProc("SetClipboardData")
+	procGetClipboardData   = user32.NewProc("GetClipboardData")
+	procCreateIconIndirect = user32.NewProc("CreateIconIndirect")
+	procDestroyIcon        = user32.NewProc("DestroyIcon")
+	procSendMessage        = user32.NewProc("SendMessageW")
 
 	procSetDIBitsToDevice = gdi32.NewProc("SetDIBitsToDevice")
 	procCreateDIBSection  = gdi32.NewProc("CreateDIBSection")
 	procCreateBitmap      = gdi32.NewProc("CreateBitmap")
-	procCreateCompatDC    = gdi32.NewProc("CreateCompatibleDC")
-	procDeleteDC          = gdi32.NewProc("DeleteDC")
-	procSelectObject      = gdi32.NewProc("SelectObject")
 	procDeleteObject      = gdi32.NewProc("DeleteObject")
 
 	procGetModuleHandle = kernel32.NewProc("GetModuleHandleW")
@@ -131,17 +125,10 @@ const (
 // Window styles, extended styles and other flags.
 const (
 	wsOverlappedWindow = 0x00cf0000
-	wsPopup            = 0x80000000
 	wsExAppWindow      = 0x00040000
-	wsExLayered        = 0x00080000
-	wsExTransparent    = 0x00000020
-	wsExToolWindow     = 0x00000080
-	wsExTopmost        = 0x00000008
-	wsExNoActivate     = 0x08000000
 
 	cwUseDefault = ^uintptr(0x7fffffff) // 0x80000000 as an int
 
-	swShowNA     = 8
 	swShow       = 5
 	swMaximize   = 3
 	swMinimize   = 6
@@ -161,8 +148,6 @@ const (
 
 	tmeLeave = 0x00000002
 
-	gaRoot = 2
-
 	iconSmall = 0
 	iconBig   = 1
 
@@ -172,9 +157,6 @@ const (
 	dibRGBColors = 0
 	biRGB        = 0
 
-	ulwAlpha    = 0x00000002
-	acSrcOver   = 0x00
-	acSrcAlpha  = 0x01
 	mapvkVKChar = 2
 
 	mfByCommand = 0x0000
@@ -296,10 +278,6 @@ type iconInfo struct {
 }
 
 type margins struct{ left, right, top, bottom int32 }
-
-type size struct{ cx, cy int32 }
-
-type blendFunction struct{ op, flags, alpha, format byte }
 
 type openFileName struct {
 	structSize    uint32

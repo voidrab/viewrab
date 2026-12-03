@@ -182,14 +182,14 @@ func (w *window) handle(message uint32, wp, lp uintptr) (uintptr, bool) {
 		// Alt+F4 and Alt+Space are left to DefWindowProc.
 		return 0, message == wmKeyDown
 	case wmKeyUp, wmSysKeyUp:
-		if ev, ok := keyUp(wp, currentMods()); ok && w.b.drag.from == nil {
+		if ev, ok := keyUp(wp, currentMods()); ok {
 			w.emit(ev)
 		}
 		// Alt or F10 on their own would open the window menu's keyboard
 		// mode, which swallows the next key.
 		return 0, true
 	case wmChar:
-		if ev, ok := w.chars.keyChar(uint16(wp), currentMods()); ok && w.b.drag.from == nil {
+		if ev, ok := w.chars.keyChar(uint16(wp), currentMods()); ok {
 			w.emit(ev)
 		}
 		return 0, true
@@ -469,9 +469,6 @@ func (w *window) Close() {
 	close(w.events)
 	w.mu.Unlock()
 	w.b.post(func() {
-		if g := &w.b.drag; g.from != nil && (g.from == w || g.over == w) {
-			g.cancel()
-		}
 		w.b.mu.Lock()
 		delete(w.b.windows, w.hwnd)
 		w.b.mu.Unlock()
@@ -487,17 +484,6 @@ func (w *window) Close() {
 // releases until the last button is up, even outside the window.
 func (w *window) onButton(message uint32, lp uintptr) {
 	px, py := lparamPoint(lp)
-	if g := &w.b.drag; g.from != nil {
-		p := point{px, py}
-		procClientToScreen.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
-		switch message {
-		case wmMouseMove:
-			g.update(p)
-		case wmLButtonUp, wmMButtonUp, wmRButtonUp:
-			g.drop(p)
-		}
-		return
-	}
 	x, y := float64(px), float64(py)
 	mods := currentMods()
 	if !w.inside {
@@ -553,9 +539,6 @@ func (w *window) contains(x, y int32) bool {
 // onWheel reports the turn of a wheel, which Windows gives in screen
 // coordinates.
 func (w *window) onWheel(message uint32, wp, lp uintptr) {
-	if w.b.drag.from != nil {
-		return
-	}
 	sx, sy := lparamPoint(lp)
 	p := point{sx, sy}
 	procScreenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
@@ -583,13 +566,10 @@ func (w *window) leave() {
 }
 
 // onCaptureLost handles the window losing the pointer to another, newcap,
-// or to none: a drag from it is cancelled, and the buttons count as up.
+// or to none: the buttons count as up.
 func (w *window) onCaptureLost(newcap uintptr) {
 	if newcap == w.hwnd {
 		return
-	}
-	if g := &w.b.drag; g.from == w {
-		g.cancel()
 	}
 	w.buttons = 0
 	if w.heldLeave {
@@ -597,15 +577,8 @@ func (w *window) onCaptureLost(newcap uintptr) {
 	}
 }
 
-// onKeyDown handles a key press. Escape cancels a drag under way, and other
-// keys do nothing meanwhile.
+// onKeyDown handles a key press.
 func (w *window) onKeyDown(vk uintptr) {
-	if g := &w.b.drag; g.from != nil {
-		if vk == vkEscape {
-			g.cancel()
-		}
-		return
-	}
 	char, _, _ := procMapVirtualKey.Call(vk, mapvkVKChar)
 	if ev, ok := keyDown(vk, char, currentMods()); ok {
 		w.emit(ev)

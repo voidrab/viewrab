@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"viewrab/internal/pdfa"
@@ -91,7 +91,7 @@ func (a *App) panelAction(act widget.PanelAction) {
 // profile returns the profile chosen in the panel.
 func (a *App) profile() pdfa.Profile { return a.profiles[a.panel.Profile] }
 
-// begin starts a job on the active document, showing busy in its panel, and
+// begin starts a job on the document, showing busy in its panel, and
 // returns the job's context. It returns nil when there is no document or a job
 // is already running.
 func (a *App) begin(busy string) (*document, context.Context) {
@@ -113,15 +113,15 @@ func (a *App) begin(busy string) (*document, context.Context) {
 func (a *App) finish(d *document, res *widget.PanelResult, err error, summary string) {
 	a.job.cancel()
 	a.job = nil
-	if !slices.Contains(a.docs, d) {
-		return // its tab was closed
+	if a.doc != d {
+		return // another document took its place
 	}
 	if err != nil {
 		res = &widget.PanelResult{Error: err.Error()}
 		summary = err.Error()
 	}
 	d.result = res
-	if a.side != sidePDFA || a.current() != d {
+	if a.side != sidePDFA {
 		kind := widget.MessageOK
 		if err != nil || !resultValid(res) {
 			kind = widget.MessageBad
@@ -138,7 +138,7 @@ func resultValid(res *widget.PanelResult) bool {
 	return res.Report.Valid
 }
 
-// verify checks the active document against the chosen profile in the
+// verify checks the document against the chosen profile in the
 // background.
 func (a *App) verify() {
 	prof := a.profile()
@@ -158,7 +158,7 @@ func (a *App) verify() {
 	}()
 }
 
-// convert asks where to save a conformant copy of the active document, then
+// convert asks where to save a conformant copy of the document, then
 // converts it there in the background. Choosing nowhere leaves the result the
 // panel showed before.
 func (a *App) convert() {
@@ -186,14 +186,14 @@ func (a *App) convert() {
 			a.inbox <- func() {
 				a.job.cancel()
 				a.job = nil
-				if slices.Contains(a.docs, d) {
+				if a.doc == d {
 					d.result = before
 				}
 			}
 			return
 		default:
 			a.inbox <- func() {
-				if slices.Contains(a.docs, d) { // not moved to another window
+				if a.doc == d {
 					d.result = &widget.PanelResult{Busy: "Converting to " + prof.Label + "…"}
 				}
 			}
@@ -209,20 +209,19 @@ func (a *App) convert() {
 	}()
 }
 
-// openConverted opens the converted copy at path. A tab that already shows
-// that file, such as one converted in place, reloads to show the new content.
+// openConverted opens the converted copy at path in a window of its own. A
+// copy converted in place, or one where the platform has a single window,
+// takes the place of the window's document instead.
 func (a *App) openConverted(path string) {
-	i := a.find(path)
-	if i < 0 {
-		a.Open(path)
-		return
+	if a.doc == nil || a.doc.path != path {
+		err := a.s.openWindow([]string{path}, "")
+		if err == nil {
+			return
+		}
+		if !errors.Is(err, errNoWindows) {
+			a.say(widget.MessageBad, fmt.Sprintf("Could not open %s: %v", filepath.Base(path), err))
+			return
+		}
 	}
-	d, err := a.load(path)
-	if err != nil {
-		a.say(widget.MessageBad, fmt.Sprintf("Could not open %s: %v", filepath.Base(path), err))
-		return
-	}
-	a.drop(a.docs[i])
-	a.docs[i], a.active = d, i
-	a.afterChange()
+	a.Open(path)
 }

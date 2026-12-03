@@ -193,65 +193,8 @@ func TestLiveDropFiles(t *testing.T) {
 	post(w, wmDropFiles, h, 0)
 	ev := waitFor(t, w, func(ev platform.Event) bool { _, ok := ev.(platform.DropEvent); return ok })
 	d := ev.(platform.DropEvent)
-	if d.Own || d.X != 12 || d.Y != 34 || len(d.Paths) != 2 || d.Paths[0] != paths[0] || d.Paths[1] != paths[1] {
+	if d.X != 12 || d.Y != 34 || len(d.Paths) != 2 || d.Paths[0] != paths[0] || d.Paths[1] != paths[1] {
 		t.Errorf("the drop reported %+v", d)
-	}
-}
-
-func TestLiveDragBetweenWindows(t *testing.T) {
-	b := liveBackend(t)
-	from := open(t, b, 40, 40, platform.Size{W: 300, H: 200})
-	to := open(t, b, 400, 40, platform.Size{W: 300, H: 200})
-	if from.StartDrag(nil, image.Point{}) {
-		t.Fatal("a drag began with no button held")
-	}
-	post(from, wmLButtonDown, 1, packPoint(10, 10))
-	waitFor(t, from, func(ev platform.Event) bool { _, ok := ev.(platform.PointerEvent); return ok })
-	icon := image.NewRGBA(image.Rect(0, 0, 40, 20))
-	if !from.StartDrag(icon, image.Pt(20, 10)) {
-		t.Fatal("the drag did not begin")
-	}
-	if from.StartDrag(icon, image.Point{}) {
-		t.Error("a second drag began while one was under way")
-	}
-	// The pointer moves to (50, 60) in the client area of to. The message
-	// carries that point in from's client coordinates.
-	var a, c point
-	b.call(func() {
-		procClientToScreen.Call(from.hwnd, uintptr(unsafe.Pointer(&a)))
-		procClientToScreen.Call(to.hwnd, uintptr(unsafe.Pointer(&c)))
-	})
-	at := packPoint(c.X-a.X+50, c.Y-a.Y+60)
-	post(from, wmMouseMove, 1, at)
-	ev := waitFor(t, to, func(ev platform.Event) bool { _, ok := ev.(platform.DragEvent); return ok })
-	if d := ev.(platform.DragEvent); d.Kind != platform.DragEnter || !d.Own || d.X != 50 || d.Y != 60 {
-		t.Errorf("the drag entered with %+v", d)
-	}
-	post(from, wmLButtonUp, 0, at)
-	ev = waitFor(t, to, func(ev platform.Event) bool { _, ok := ev.(platform.DropEvent); return ok })
-	if d := ev.(platform.DropEvent); !d.Own || d.X != 50 || d.Y != 60 {
-		t.Errorf("the drop reported %+v", d)
-	}
-	ev = waitFor(t, from, func(ev platform.Event) bool { _, ok := ev.(platform.DragEndEvent); return ok })
-	if e := ev.(platform.DragEndEvent); !e.Dropped || e.Outside {
-		t.Errorf("the drag ended with %+v", e)
-	}
-
-	// Escape cancels a drag, which ends outside every window when the
-	// pointer is away from them.
-	post(from, wmLButtonDown, 1, packPoint(10, 10))
-	waitFor(t, from, func(ev platform.Event) bool {
-		p, ok := ev.(platform.PointerEvent)
-		return ok && p.Kind == platform.Press
-	})
-	if !from.StartDrag(nil, image.Point{}) {
-		t.Fatal("the second drag did not begin")
-	}
-	post(from, wmMouseMove, 1, packPoint(-30000, -30000))
-	post(from, wmKeyDown, vkEscape, 1)
-	ev = waitFor(t, from, func(ev platform.Event) bool { _, ok := ev.(platform.DragEndEvent); return ok })
-	if e := ev.(platform.DragEndEvent); e.Dropped || !e.Outside {
-		t.Errorf("the cancelled drag ended with %+v", e)
 	}
 }
 
