@@ -72,6 +72,11 @@ type fakeWM struct {
 	dest                 [2]int32
 	bufferScale          int32
 
+	// created are the window's objects, as the requests that made them came:
+	// the surface, its viewport and fractional scale, xdg_surface, toplevel
+	// and decoration.
+	created []uint32
+
 	// afterBind, if set, runs after the compositor handles a bind.
 	afterBind func(s *server, iface string, id uint32)
 }
@@ -100,11 +105,13 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 	switch ev.Object {
 	case f.ids["wl_compositor"]:
 		f.surface = d.Uint()
+		f.created = append(f.created, f.surface)
 		f.log <- "create_surface"
 	case f.ids["xdg_wm_base"]:
 		switch ev.Opcode {
 		case wmBaseGetXdgSurface:
 			f.xdgSurface = d.Uint()
+			f.created = append(f.created, f.xdgSurface)
 		case wmBasePong:
 			f.pongs = append(f.pongs, d.Uint())
 			f.log <- "pong"
@@ -113,6 +120,7 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 		switch ev.Opcode {
 		case xdgSurfaceGetToplevel:
 			f.toplevel = d.Uint()
+			f.created = append(f.created, f.toplevel)
 		case xdgSurfaceAckConfigure:
 			f.acked = d.Uint()
 			f.log <- "ack"
@@ -157,11 +165,13 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 	case f.ids["wp_viewporter"]:
 		if ev.Opcode == viewporterGetViewport {
 			f.viewport = d.Uint()
+			f.created = append(f.created, f.viewport)
 			f.log <- "get_viewport"
 		}
 	case f.ids["wp_fractional_scale_manager_v1"]:
 		if ev.Opcode == fractionalGetScale {
 			f.fractional = d.Uint()
+			f.created = append(f.created, f.fractional)
 			f.log <- "get_fractional_scale"
 		}
 	case f.viewport:
@@ -184,6 +194,7 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 		}
 	case f.ids["zxdg_decoration_manager_v1"]:
 		f.decoration = d.Uint()
+		f.created = append(f.created, f.decoration)
 		f.log <- "get_toplevel_decoration"
 	case f.decoration:
 		switch ev.Opcode {

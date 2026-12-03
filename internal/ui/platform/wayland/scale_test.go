@@ -40,6 +40,25 @@ var fractionalGlobals = append(slices.Clone(wmGlobals),
 	Global{Name: 11, Interface: "wp_fractional_scale_manager_v1", Version: 1},
 )
 
+// TestNewWindowUsesItsObjectIDsInOrder verifies that a window's objects are
+// made in the order of their IDs. A compositor built on libwayland refuses a
+// new ID beyond the next one, as a protocol error that ends the connection, so
+// an ID allocated before another's but sent after it closes every window.
+func TestNewWindowUsesItsObjectIDsInOrder(t *testing.T) {
+	globals := append(slices.Clone(fractionalGlobals), Global{Name: 12, Interface: "zxdg_decoration_manager_v1", Version: 1})
+	be, f, _ := wmSetup(t, globals)
+	if _, err := be.NewWindow(platform.WindowOptions{Size: platform.Size{W: 100, H: 100}}); err != nil {
+		t.Fatal(err)
+	}
+	f.wait("commit")
+	f.mu.Lock()
+	created := slices.Clone(f.created)
+	f.mu.Unlock()
+	if len(created) != 6 || !slices.IsSorted(created) {
+		t.Errorf("objects made with IDs %v, want six in ascending order", created)
+	}
+}
+
 // TestFractionalScaleDrawsSharp verifies that with wp_fractional_scale_v1 and
 // wp_viewporter, a window reports the compositor's fractional scale, takes
 // frames of its size at that scale, and shows them at its size through the

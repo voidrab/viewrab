@@ -124,13 +124,11 @@ func (b *Backend) onSeat(opcode uint16, d *Decoder) {
 	}
 	caps := d.Uint()
 	if caps&seatCapPointer != 0 && b.in.pointer == 0 {
-		b.in.pointer = b.c.NewID(b.onPointer)
-		b.c.Send(b.seat, seatGetPointer, func(e *Encoder) { e.Uint(b.in.pointer) })
+		b.in.pointer, _ = b.c.Create(b.seat, seatGetPointer, b.onPointer, func(id uint32, e *Encoder) { e.Uint(id) })
 		b.newCursorDevice()
 	}
 	if caps&seatCapKeyboard != 0 && b.in.keyboard == 0 {
-		b.in.keyboard = b.c.NewID(b.onKeyboard)
-		b.c.Send(b.seat, seatGetKeyboard, func(e *Encoder) { e.Uint(b.in.keyboard) })
+		b.in.keyboard, _ = b.c.Create(b.seat, seatGetKeyboard, b.onKeyboard, func(id uint32, e *Encoder) { e.Uint(id) })
 	}
 }
 

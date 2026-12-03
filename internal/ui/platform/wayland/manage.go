@@ -32,8 +32,7 @@ func (b *Backend) newCursorDevice() {
 	if b.cursorShape == 0 {
 		return
 	}
-	id := b.c.NewID(nil)
-	b.c.Send(b.cursorShape, cursorManagerGetPointer, func(e *Encoder) { e.Uint(id).Uint(b.in.pointer) })
+	id, _ := b.c.Create(b.cursorShape, cursorManagerGetPointer, nil, func(id uint32, e *Encoder) { e.Uint(id).Uint(b.in.pointer) })
 	b.in.cursorDevice.Store(id)
 }
 

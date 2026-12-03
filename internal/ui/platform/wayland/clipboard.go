@@ -95,9 +95,8 @@ func (b *Backend) setClipboard(text string) {
 		return
 	}
 	old := cb.source
-	src := b.c.NewID(b.onDataSource)
+	src, _ := b.c.Create(b.dataManager, dataManagerCreateSource, b.onDataSource, func(id uint32, e *Encoder) { e.Uint(id) })
 	cb.source, cb.text = src, text
-	b.c.Send(b.dataManager, dataManagerCreateSource, func(e *Encoder) { e.Uint(src) })
 	for _, m := range textMimes {
 		b.c.Send(src, sourceOffer, func(e *Encoder) { e.String(m) })
 	}

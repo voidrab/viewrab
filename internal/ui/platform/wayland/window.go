@@ -156,8 +156,7 @@ func Open(conn *Conn) (*Backend, error) {
 	// The clipboard, and drag and drop, are optional too, and need a seat.
 	if b.seat != 0 {
 		if b.dataManager, b.dataVersion, err = b.c.Bind("wl_data_device_manager", 3, nil); err == nil {
-			b.clip.device = b.c.NewID(b.onDataDevice)
-			b.c.Send(b.dataManager, dataManagerGetDevice, func(e *Encoder) { e.Uint(b.clip.device).Uint(b.seat) })
+			b.clip.device, _ = b.c.Create(b.dataManager, dataManagerGetDevice, b.onDataDevice, func(id uint32, e *Encoder) { e.Uint(id).Uint(b.seat) })
 		}
 	}
 	// zxdg_decoration_manager_v1 is optional. With it, windows ask to draw
@@ -223,21 +222,34 @@ func (b *Backend) onWmBase(opcode uint16, d *Decoder) {
 func (b *Backend) NewWindow(opts platform.WindowOptions) (platform.Window, error) {
 	w := &window{b: b, events: make(chan platform.Event, eventQueue), size: opts.Size, scale: 1, bufferScale: 1}
 	c := b.c
-	w.surface = c.NewID(w.onSurface)
-	w.xdgSurface = c.NewID(w.onXdgSurface)
-	w.toplevel = c.NewID(w.onToplevel)
-	err := errors.Join(
-		c.Send(b.compositor, compositorCreateSurface, func(e *Encoder) { e.Uint(w.surface) }),
-		w.requestFractionalScale(),
-		c.Send(b.wmBase, wmBaseGetXdgSurface, func(e *Encoder) { e.Uint(w.xdgSurface).Uint(w.surface) }),
-		c.Send(w.xdgSurface, xdgSurfaceGetToplevel, func(e *Encoder) { e.Uint(w.toplevel) }),
-		w.requestClientDecoration(),
-		c.Send(w.toplevel, toplevelSetTitle, func(e *Encoder) { e.String(opts.Title) }),
-		c.Send(w.toplevel, toplevelSetAppID, func(e *Encoder) { e.String(opts.AppID) }),
-		c.Send(w.toplevel, toplevelSetMinSize, func(e *Encoder) { e.Int(int32(opts.MinSize.W)).Int(int32(opts.MinSize.H)) }),
+	// The requests go one after another, as each uses the objects the ones
+	// before it made.
+	var err error
+	for _, step := range []func() error{
+		func() (err error) {
+			w.surface, err = c.Create(b.compositor, compositorCreateSurface, w.onSurface, func(id uint32, e *Encoder) { e.Uint(id) })
+			return err
+		},
+		w.requestFractionalScale,
+		func() (err error) {
+			w.xdgSurface, err = c.Create(b.wmBase, wmBaseGetXdgSurface, w.onXdgSurface, func(id uint32, e *Encoder) { e.Uint(id).Uint(w.surface) })
+			return err
+		},
+		func() (err error) {
+			w.toplevel, err = c.Create(w.xdgSurface, xdgSurfaceGetToplevel, w.onToplevel, func(id uint32, e *Encoder) { e.Uint(id) })
+			return err
+		},
+		w.requestClientDecoration,
+		func() error { return c.Send(w.toplevel, toplevelSetTitle, func(e *Encoder) { e.String(opts.Title) }) },
+		func() error { return c.Send(w.toplevel, toplevelSetAppID, func(e *Encoder) { e.String(opts.AppID) }) },
+		func() error {
+			return c.Send(w.toplevel, toplevelSetMinSize, func(e *Encoder) { e.Int(int32(opts.MinSize.W)).Int(int32(opts.MinSize.H)) })
+		},
 		// The initial commit, without a buffer, asks for the first configure.
-		c.Send(w.surface, surfaceCommit, nil),
-	)
+		func() error { return c.Send(w.surface, surfaceCommit, nil) },
+	} {
+		err = errors.Join(err, step())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -255,12 +267,10 @@ func (w *window) requestFractionalScale() error {
 		return nil
 	}
 	c := w.b.c
-	w.viewport = c.NewID(nil)
-	w.fractional = c.NewID(w.onFractionalScale)
-	return errors.Join(
-		c.Send(w.b.viewporter, viewporterGetViewport, func(e *Encoder) { e.Uint(w.viewport).Uint(w.surface) }),
-		c.Send(w.b.fractional, fractionalGetScale, func(e *Encoder) { e.Uint(w.fractional).Uint(w.surface) }),
-	)
+	var errV, errF error
+	w.viewport, errV = c.Create(w.b.viewporter, viewporterGetViewport, nil, func(id uint32, e *Encoder) { e.Uint(id).Uint(w.surface) })
+	w.fractional, errF = c.Create(w.b.fractional, fractionalGetScale, w.onFractionalScale, func(id uint32, e *Encoder) { e.Uint(id).Uint(w.surface) })
+	return errors.Join(errV, errF)
 }
 
 // onFractionalScale takes the scale the compositor prefers for the window.
@@ -330,11 +340,9 @@ func (w *window) requestClientDecoration() error {
 		return nil
 	}
 	c := w.b.c
-	w.decoration = c.NewID(w.onDecoration)
-	return errors.Join(
-		c.Send(w.b.decoration, decorationGetToplevel, func(e *Encoder) { e.Uint(w.decoration).Uint(w.toplevel) }),
-		c.Send(w.decoration, decorationSetMode, func(e *Encoder) { e.Uint(decorationModeClient) }),
-	)
+	var err error
+	w.decoration, err = c.Create(w.b.decoration, decorationGetToplevel, w.onDecoration, func(id uint32, e *Encoder) { e.Uint(id).Uint(w.toplevel) })
+	return errors.Join(err, c.Send(w.decoration, decorationSetMode, func(e *Encoder) { e.Uint(decorationModeClient) }))
 }
 
 // onDecoration records the decoration mode the compositor chose. It takes
@@ -555,8 +563,7 @@ func (w *window) Present(img *image.RGBA) {
 	c.Send(w.surface, surfaceDamageBuffer, func(e *Encoder) { e.Int(0).Int(0).Int(int32(size.W)).Int(int32(size.H)) })
 	// The compositor signals on this callback when it is ready for the next
 	// frame, which paces drawing to what it shows.
-	w.frameCallback = c.NewID(w.onFrame)
-	c.Send(w.surface, surfaceFrame, func(e *Encoder) { e.Uint(w.frameCallback) })
+	w.frameCallback, _ = c.Create(w.surface, surfaceFrame, w.onFrame, func(id uint32, e *Encoder) { e.Uint(id) })
 	c.Send(w.surface, surfaceCommit, nil)
 }
 
@@ -589,15 +596,13 @@ func (b *Backend) newBuffer(size platform.Size, release func()) *buffer {
 	}
 	c := b.c
 	buf := &buffer{mem: mem, size: size, stride: stride}
-	buf.pool = c.NewID(nil)
-	buf.id = c.NewID(func(opcode uint16, _ *Decoder) {
+	buf.pool, _ = c.Create(b.shm, shmCreatePool, nil, func(id uint32, e *Encoder) { e.Uint(id).FD(mem.fd).Int(int32(len(mem.data))) })
+	buf.id, _ = c.Create(buf.pool, poolCreateBuffer, func(opcode uint16, _ *Decoder) {
 		if opcode == bufferRelease {
 			release()
 		}
-	})
-	c.Send(b.shm, shmCreatePool, func(e *Encoder) { e.Uint(buf.pool).FD(mem.fd).Int(int32(len(mem.data))) })
-	c.Send(buf.pool, poolCreateBuffer, func(e *Encoder) {
-		e.Uint(buf.id).Int(0).Int(int32(size.W)).Int(int32(size.H)).Int(int32(stride)).Uint(shmFormatARGB8888)
+	}, func(id uint32, e *Encoder) {
+		e.Uint(id).Int(0).Int(int32(size.W)).Int(int32(size.H)).Int(int32(stride)).Uint(shmFormatARGB8888)
 	})
 	// The buffer keeps the pool's memory alive; the pool object is not needed.
 	c.Send(buf.pool, poolDestroy, nil)

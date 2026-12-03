@@ -70,8 +70,12 @@ func (c *Conn) Close() error {
 }
 
 // Send writes one request built by build, passing along any descriptors it
-// added with Encoder.FD.
+// added with Encoder.FD. build runs while no other request is written, so an
+// object ID it allocates goes out before any allocated after it; build must
+// not send.
 func (c *Conn) Send(obj uint32, opcode uint16, build func(*Encoder)) error {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
 	var e Encoder
 	if build != nil {
 		build(&e)
@@ -84,8 +88,6 @@ func (c *Conn) Send(obj uint32, opcode uint16, build func(*Encoder)) error {
 	if len(e.fds) > 0 {
 		oob = syscall.UnixRights(e.fds...)
 	}
-	c.wmu.Lock()
-	defer c.wmu.Unlock()
 	_, _, err = c.sock.WriteMsgUnix(msg, oob, nil)
 	return err
 }

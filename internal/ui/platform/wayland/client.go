@@ -91,6 +91,23 @@ func (c *Client) NewID(h Handler) uint32 {
 	return id
 }
 
+// Create sends a request on obj that makes a new object, whose events go to h,
+// and returns the object's ID. build encodes the request with the ID.
+//
+// A compositor refuses a new ID beyond the next one, as a protocol error that
+// ends the connection, so IDs must reach it in the order they are allocated.
+// Create allocates the ID as the request is written, so that it does, whichever
+// goroutines make objects at once. Objects are made with Create, not with
+// NewID and a Send of their own.
+func (c *Client) Create(obj uint32, opcode uint16, h Handler, build func(id uint32, e *Encoder)) (uint32, error) {
+	var id uint32
+	err := c.conn.Send(obj, opcode, func(e *Encoder) {
+		id = c.NewID(h)
+		build(id, e)
+	})
+	return id, err
+}
+
 // Handle routes the events of obj, an object the compositor created and named
 // in an event, to h.
 func (c *Client) Handle(obj uint32, h Handler) {
@@ -157,8 +174,7 @@ func (c *Client) onDisplay(opcode uint16, d *Decoder) {
 // far, dispatching events meanwhile.
 func (c *Client) Roundtrip() error {
 	done := false
-	cb := c.NewID(func(uint16, *Decoder) { done = true })
-	if err := c.Send(displayID, displaySync, func(e *Encoder) { e.Uint(cb) }); err != nil {
+	if _, err := c.Create(displayID, displaySync, func(uint16, *Decoder) { done = true }, func(id uint32, e *Encoder) { e.Uint(id) }); err != nil {
 		return err
 	}
 	for !done {
@@ -171,7 +187,7 @@ func (c *Client) Roundtrip() error {
 
 // LoadGlobals fetches the registry and records every advertised global.
 func (c *Client) LoadGlobals() error {
-	c.registry = c.NewID(func(opcode uint16, d *Decoder) {
+	registry, err := c.Create(displayID, displayGetRegistry, func(opcode uint16, d *Decoder) {
 		switch opcode {
 		case registryGlobal:
 			g := Global{Name: d.Uint(), Interface: d.String(), Version: d.Uint()}
@@ -184,10 +200,11 @@ func (c *Client) LoadGlobals() error {
 				}
 			}
 		}
-	})
-	if err := c.Send(displayID, displayGetRegistry, func(e *Encoder) { e.Uint(c.registry) }); err != nil {
+	}, func(id uint32, e *Encoder) { e.Uint(id) })
+	if err != nil {
 		return err
 	}
+	c.registry = registry
 	return c.Roundtrip()
 }
 
@@ -205,8 +222,7 @@ func (c *Client) Bind(iface string, want uint32, h Handler) (id, version uint32,
 		return 0, 0, fmt.Errorf("wayland: compositor does not offer %s", iface)
 	}
 	version = min(want, g.Version)
-	id = c.NewID(h)
-	err = c.Send(c.registry, registryBind, func(e *Encoder) {
+	id, err = c.Create(c.registry, registryBind, h, func(id uint32, e *Encoder) {
 		e.Uint(g.Name).String(iface).Uint(version).Uint(id)
 	})
 	return id, version, err
