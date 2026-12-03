@@ -50,6 +50,13 @@ func newFixture(t *testing.T) *fixture {
 		Now:       func() time.Time { return f.now },
 		AfterFunc: func(d time.Duration, fn func()) { f.timers = append(f.timers, fn) },
 		Inspect:   func(*gopdfrab.Document) pdfa.Info { return pdfa.Info{Claimed: "PDF/A-1b"} },
+		// The check of a document's signatures waits until the document
+		// closes, so that it posts nothing a test does not expect; the
+		// signature tests set their own.
+		Signatures: func(ctx context.Context, _ *gopdfrab.Document) ([]gopdfrab.Signature, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -743,7 +750,7 @@ func TestRunDrivesTheWindow(t *testing.T) {
 	ref.a.Handle(platform.FrameEvent{})
 	btn := ref.a.toolbar.ButtonRect(widget.ButtonPDFA)
 	bx, by := (btn.Min.X+btn.Max.X)/2, (btn.Min.Y+btn.Max.Y)/2
-	ref.a.setPanel(true)
+	ref.a.setSide(sidePDFA)
 	ref.a.Handle(platform.FrameEvent{})
 	panel := ref.a.panelRect()
 	vr := ref.a.panel.ItemRect(widget.PanelAction{Kind: widget.PanelVerify}, panel.Dx()).Add(panel.Min)

@@ -172,7 +172,7 @@ func TestTheZoomDropDownOffersThePresets(t *testing.T) {
 func TestTheProfileDropDownChoosesTheProfile(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 1))
-	f.a.setPanel(true)
+	f.a.setSide(sidePDFA)
 	f.panelClick(widget.PanelAction{Kind: widget.PanelProfiles})
 	m := f.a.menu
 	if !m.Open || len(m.Items) != len(f.a.profiles) || m.Checked != 0 {

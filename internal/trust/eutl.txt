@@ -1,0 +1,739 @@
+# The qualified CAs for electronic signatures, status granted, of the EU
+# trusted lists: 735 certificates, in eutl.der.gz.
+# Generated 2026-11-18 from https://ec.europa.eu/tools/lotl/eu-lotl.xml by tools/eutl.
+# territory · provider · subject · valid until · SHA-256
+AT · A-Trust GmbH · EU-Identity-mobile-05 · 2023-09-20 · 0c82598cf728faeff63d3e4e7582f071980966947ebb206eb25c1cd0ff905438
+AT · A-Trust GmbH · EU-Identity-mobile-05 · 2029-07-10 · 63b53218981859afef7aa2b2bca149177bb5c013e2b96d8ce3c145c5c205c99e
+AT · A-Trust GmbH · EU-Identity-mobile-09 · 2036-07-14 · 6bd15368ea1589e8c84121a540de96d8c4785085d326ee028663c223c24087c0
+AT · A-Trust GmbH · EU-Identity-mobile-10 · 2038-01-13 · 97da26f808dbed28ecd9a7193a5b86969f6468012a58cfe97d44ce07a4d9f16b
+AT · A-Trust GmbH · a-sign-Premium-Once-10 · 2038-01-13 · c2308ea574134d78b5f41ceefaa5da3fe9e7ccf7e9e5b9c1c2d23d61b8efa6e1
+AT · A-Trust GmbH · a-sign-Premium-Sig-05 · 2023-09-20 · 9a6138767271380b0d9c6f3f5a5bee29502fe3192cd82c7f5068b8a20aeb1f7b
+AT · A-Trust GmbH · a-sign-Premium-Sig-05 · 2029-07-10 · 820dd3b2d716adaf2e935c2f196e779d1947f31517488400cb5e616b87b42698
+AT · A-Trust GmbH · a-sign-Premium-Sig-07 · 2036-11-13 · 17d13622f3a190f41c0e9be2bcc271b3e3686400b15a4bcf23f69daa5dce9e66
+AT · A-Trust GmbH · a-sign-Premium-Sig-09 · 2036-07-14 · b900e04138e0555147c98b728b2df0028fcacce798f10cc8fa4a4a9e56532cd9
+AT · A-Trust GmbH · a-sign-Premium-Sig-10 · 2038-01-13 · 437651abea4835d0adc583131b6ee6d7462ba770b04f5bcbba6082273fd109e7
+AT · A-Trust GmbH · a-sign-premium-mobile-05 · 2029-07-10 · aba75039f522b132b7c3b766dfe450ec813e292a533167c463636be043837b36
+AT · A-Trust GmbH · a-sign-premium-mobile-05 · 2023-09-20 · 930ff2e32340229b1750c71e73ce797eb2af7bfd66bf94871fe56e0c9380a640
+AT · A-Trust GmbH · a-sign-premium-mobile-07 · 2036-11-13 · 0f522765db829d9ae9e6af380a72443c9688b098bfba2cee17322f848bad0511
+AT · A-Trust GmbH · a-sign-premium-mobile-09 · 2036-07-14 · 2f64de538d980f3b3e811ec946fb7d323edb7047a32cb138ca9442ebbce7349f
+AT · A-Trust GmbH · a-sign-premium-mobile-10 · 2038-01-13 · 50fded1cc8df74c813200ca71e6e3b0856e7e81d6334fa93b70af53537deac40
+AT · PrimeSign GmbH · CRYPTAS-PrimeSign Qualified Root CA · 2036-06-20 · 185365a1b39db2c5a0a824811db7e20690e34f4a7223b197b9a5550c47674752
+AT · SwissSign GmbH · SwissSign RSA eIDAS Qualified Services ICA 2023 - 1 · 2038-08-29 · 088a590dd650596fdb99770550835ab5c2763283688bc9fb61380c4c77e01bde
+AT · Swisscom IT Services Finance S.E. · Swisscom Diamant EU CA 4 · 2027-05-18 · 5299ea42b7ee3d4422be47d0bfc64217426b57ee55a8e5465836a741c97e628a
+AT · Swisscom IT Services Finance S.E. · Swisscom Diamant EU CA 4.1 · 2031-09-06 · d88743f2e763d26a0124b9422fc0d300316f58fda79903d63f5c72ab916e3bf5
+AT · e-commerce monitoring GmbH · GLOBALTRUST 2015 QUALIFIED 1 · 2040-06-10 · 012e7fa627d3ab6ed00496a8bd3c7a35b7a195abe13e45d95363fa85acf245c4
+AT · e-commerce monitoring GmbH · GLOBALTRUST 2015 QUALIFIED 2 · 2040-06-10 · 7d2ba4c9666673791e5955c874868eeb938791e248572590b15aef3361ecf811
+AT · e-commerce monitoring GmbH · GLOBALTRUST 2020 QUALIFIED 1 · 2040-06-10 · 16a84116d5d22ca0329ea360927b67edc61d9583f6846577a3f38734bb459d88
+AT · e-commerce monitoring GmbH · GLOBALTRUST QUALIFIED 1 · 2036-09-18 · af9f3bce85779a95c56b4e4d90cdbbf8d4215b9dd5b36c79ea80b05da922b1b3
+BE · Banqup SA · Banqup Issuing CA ECC G2-2025 · 2031-10-27 · 7ad7f62103944d5add7ac26743f1dc255771817c44f33f642784fc01bdfb2ec9
+BE · Banqup SA · Banqup Issuing CA RSA G1-2025 · 2031-10-27 · e3a0a23b1717a4aeae7b78f92669bdfdc9b995b73056ee86b38fcccee7dead6c
+BE · Certipost n.v./s.a. · Belgium Root CA3 · 2028-01-28 · a8d14e945e3e5156bcae5e39737cf6a1b1f51028bbbf982f50ce5f4c05568b4d
+BE · Certipost n.v./s.a. · Belgium Root CA4 · 2032-10-22 · 702dd5c1a093cf0a9d71fadd9bf9a7c5857d89fb73b716e867228b3c2beb968f
+BE · DigiCert Europe Belgium B.V. · DigiCert QuoVadis G3 Qualified BE RSA4096 SHA256 2023 CA1 · 2032-03-11 · 2cb07880b4e584f366e083791511bb48812ff5164c5ba3bbb3c1688aa456b13c
+BE · DigiCert Europe Belgium B.V. · DigiCert QuoVadis G3 Qualified BE itsme RIV RSA4096 256 2023 CA1 · 2032-03-11 · a610ad2025ed0aa84259ebb9289e828267d35082430cbfb5562f3066debc2e88
+BE · DigiCert Europe Belgium B.V. · DigiCert QuoVadis G3 Qualified BE itsme RSA4096 SHA256 2023 CA1 · 2032-03-11 · c0ee0cced463096df07d27257af79c986ff92b678f669c109fff570f32ab433f
+BE · DigiCert Europe Belgium B.V. · QuoVadis Belgium Issuing CA G2 · 2026-06-13 · d90b40132306d1094608b1b9a2f6a9e23b45fe121fef514a1c9df70a815ad95c
+BE · DigiCert Europe Belgium B.V. · QuoVadis Belgium Issuing CA G2 · 2030-01-27 · aa0e83b4ae0036679703d1603bc7e63a080464a033ae4b9f465838adc85c61ed
+BE · DigiCert Europe Belgium B.V. · QuoVadis Belgium Issuing CA G4 · 2029-08-10 · 3516bdab7f57115a7aeb2ebf9c521ef00f04ad891501979be1efbf4493409669
+BE · DigiCert Europe Belgium B.V. · itsme Sign Issuing CA G2 · 2030-08-29 · 0b7af5eb38d90b83c893410ec6714601a4ef6ec5c32b9d1d9ad54fbd38e18aea
+BE · DigiCert Europe Belgium B.V. · itsme Sign Issuing CA G2x · 2030-10-03 · b965a4354e7e1ffedd1f947f13b065819b3a53c6889dc643e1d0d4c514ab68ae
+BE · GlobalSign NV/SA · GlobalSign Atlas E45 Qualified Remote Signing CA 2020 · 2030-07-28 · 5cb0fdef052bd18a0a40ada2235f46eb42b6d0993ed5a50de47e3ea12ff191b1
+BE · GlobalSign NV/SA · GlobalSign Atlas R45 Qualified Remote Signing CA 2020 · 2026-07-28 · 323f35f0dfb01d6b478c24026c66852aad3e96dcb1c5be17c1da1ec47d77cc87
+BE · GlobalSign NV/SA · GlobalSign Atlas R45 Qualified Remote Signing CA 2024 · 2030-02-21 · 5f4de9476933306d850b530e01f543e70b461d48e402188f4e500679c304ed22
+BE · GlobalSign NV/SA · GlobalSign Atlas R45 Remote QSCD Delegated RA CA 2022 · 2028-03-23 · ad304215a70bf5d06e84973bf49862f10cff490da9c97d1d6fa6934f8e3c98af
+BE · GlobalSign NV/SA · GlobalSign GCC E45 Qualified QSCD Signing CA 2020 · 2030-07-28 · 8115e2cb4f04e56ea70ea932d0622831dd53b22bf6a93b3acd9125fab0374af1
+BE · GlobalSign NV/SA · GlobalSign GCC E45 Qualified Signing CA 2020 · 2030-07-28 · 35e9429cde680d8d5311cdd46faef0aee694b0556c3d69c4f670e243d64c87fe
+BE · GlobalSign NV/SA · GlobalSign GCC R45 Qualified QSCD Signing CA 2020 · 2026-07-28 · 1b728d4a76506634a11007912f1d8c6b9aa39be1afca49096657cf1ffb4513bf
+BE · GlobalSign NV/SA · GlobalSign GCC R45 Qualified Signing CA 2020 · 2026-07-28 · 4e1474cfeb41d048c7e1e2c975d69ad3fd739bd44577a80d0432f233d51c5c77
+BE · GlobalSign NV/SA · itsme Sign Biometric CA 2025 · 2035-09-17 · 05b0258ec83ad20e230a45068e2c821c1c48bf793b32c3d7596d87544f0c1b68
+BE · GlobalSign NV/SA · itsme Sign Non-Biometric CA 2025 · 2035-09-17 · 84d62224525c18a2accc844196572b80ada245c5e5d1f9f3ad0e186a6fb9619c
+BE · Kingdom of Belgium - Federal Government · Belgium Root CA6 · 2040-06-03 · 9c872bc979a7c09a58d4a274c199e5cb16cfa9b9618d98bc9a9988e984b8495c
+BE · Kingdom of Belgium - Federal Government · eSign CA eID · 2031-09-11 · 9686c98036a3330f98da33cd4203c49f91152788b167fc181da9eda40f1e7357
+BE · Kingdom of Belgium - Federal Government · eSign CA eID · 2031-09-11 · c06db540686d8923ca8bb6e5204cb5df3e049f70e738a5b6effa472a549316de
+BE · Zetes S.A./N.V. · ZETES TSP QUALIFIED CA 001 · 2026-05-20 · d628417a992140d3bd98b310d6de33d04a91c49221841dbf0f52c81fd2fafab5
+BE · Zetes S.A./N.V. · ZETES TSP QUALIFIED CA 001 · 2031-05-20 · 5c541e533508d8b543763fc1fa14f03dcbea73072310d714d16002d323ae5d55
+BE · Zetes S.A./N.V. · ZetesConfidens - Signature Creation Service - Issuing CA 001 · 2029-09-17 · e1e418b0fe70196d83dc226aa87bb943f7a936940d21f088702e4475ab7cf488
+BG · BORICA AD · B-Trust Operational Advanced CA · 2033-05-31 · e7426982c0264b786b9425ce45f363587f34834fa34a6a7ffdd505674176ad0d
+BG · BORICA AD · B-Trust Operational Qualified CA · 2033-05-31 · 499a9ca8b47ee84437f90b96fb40413ea293f9b3942a160837a0c67b0ec5ba0c
+BG · Evrotrust Technologies JSC · Evrotrust RSA QOperational CA 2024 · 2034-08-16 · fcba8818597d593bf2d57b04cbd12de5d232ad4640602de44714b3128ffce663
+BG · Evrotrust Technologies JSC · Evrotrust RSA REG.KE Operational CA 2025 · 2035-03-21 · 693ae86123967f9ae3f9ad2512ef41da40df152c262507a74fae6241e6605914
+BG · InfoNotary PLC · InfoNotary Advanced Personal Sign CA G3 · 2036-06-29 · d7697a8920977eb96636f854c7437a1e32d1b636a13c80bb505c3d94affa8d9e
+BG · InfoNotary PLC · InfoNotary Advanced Personal Sign CA · 2037-06-18 · 9dfb67b07ac2ddfcb5e5e570b486126fbace67e252c77438d0392aff8065f08b
+BG · InfoNotary PLC · InfoNotary Qualified Personal Sign CA G3 · 2036-06-29 · 322f56b88dad7da330a5030a2944843c8e65d182a327938f83a606e47013a31a
+BG · InfoNotary PLC · InfoNotary Qualified Personal Sign CA · 2036-06-29 · e553abef3b850a05b03483810421cef77ef4cd3cade3d10c23fac36adc0b4a6e
+BG · Information Services Plc. · StampIT Global Qualified CA · 2037-05-13 · d02996baae096becdf8a9b94c9d280582fd08ed3a5d8b13bfd236695885f4005
+BG · eDocs Bulgaria EOOD · eDocs Operational Qualified CA · 2034-09-25 · e6c456369a3c33ae50e23aabfa2002f256e36de93f6e58aea3c17b4754ee1496
+CY · JCC PAYMENT SYSTEMS LTD · JCC Issuing CA for eSignatures G1 · 2030-11-23 · 8404181ebd08f48d07066ae7fdaacdd1fda1567da6ea1cc208ceae9f64727458
+CY · JCC PAYMENT SYSTEMS LTD · JCC Issuing CA for eSignatures · 2031-01-17 · 0cf19de62187d68a51a8d0defd42f71ff73841300109c6647e7a05533bb8b3fa
+CY · JCC PAYMENT SYSTEMS LTD · JCC eID CA G1 · 2030-11-23 · c23d300b481fce5440098e78edcdd9ff01e501471683b6ead8d9d893c18ee04e
+CY · JCC PAYMENT SYSTEMS LTD · JCC eID CA · 2031-01-17 · 8653a6b2ec8aa847706c2d4048b58861cafaedca333b2c145e96111e966f8740
+CZ · First certification authority, a.s. · I.CA - Qualified Certification Authority, 09/2009 · 2019-09-01 · c0c05a8d8da55eaf27aa9b910b0a6ef0d8bbded346928db872e182c2073e9802
+CZ · First certification authority, a.s. · I.CA - Qualified root certificate (kvalifikovaný certifikát poskytovatele) - PSEUDONYM · 2008-03-22 · 5dff586c9b7849b90adb3a9979447d002ce3cfb710ef8aa0e826ec0c0a89b030
+CZ · First certification authority, a.s. · I.CA - Qualified root certificate · 2011-06-01 · ee711e703e77050e5cbf186a81eb8d169d05bf0438dbc655e70eff17436e0ea2
+CZ · First certification authority, a.s. · I.CA - Qualified root certificate · 2018-04-01 · 1aa980c8c0d316f25029978982f033cbb3a3f4188d669f2de6a8d84ee00a1575
+CZ · First certification authority, a.s. · I.CA EU Qualified CA2/ECC 06/2022 · 2032-06-17 · a7cdf7f580ea9016fd3ae07f642f5fb58a971224e6c4e92a498a33537b2034c8
+CZ · First certification authority, a.s. · I.CA EU Qualified CA2/RSA 06/2022 · 2032-06-17 · 5f9147824201b2e23d8e128f99adb9ec11c495796960fa0faef05f901a347c66
+CZ · First certification authority, a.s. · I.CA Qualified 2 CA/ECC 06/2019 · 2029-06-16 · b7fac27aa688e9736cb63bbb0c8aa40175f6a3ea6e2514d734311dcac9b5a545
+CZ · First certification authority, a.s. · I.CA Qualified 2 CA/RSA 02/2016 · 2026-02-08 · 076abc2269327eef500a0c57527262bac831f9d2df4ef2d439e74ce17036aa3a
+CZ · First certification authority, a.s. · I.CA Qualified CA/RSA 07/2015 · 2025-07-05 · de2ea05839b82dca5283a604c7d8dff947f54695bbb4dafb964840b1e611da7e
+CZ · Komerční banka, a.s. · Komerční banka Qualified CA/RSA · 2033-02-20 · 163eea7a8d5dac5e85a5df54874011bcf6f9b3fe4d69e17155ca538077ca7775
+CZ · National Registers Authority · NCA SubCA1/ECC 07/2022 · 2032-06-28 · f1878ab75805b6414c07b49f035b41a19c7881d51099e707f0e9e3463b0af92d
+CZ · National Registers Authority · NCA SubCA1/RSA 05/2022 · 2032-05-09 · 60fb6c64b6a50c3c9fa3a6a72ed89d1f09a9474f32627699134d0166e6c57b4e
+CZ · National Registers Authority · NCA SubCA1/RSA 12/2018 · 2028-12-07 · eb0944c491c807eb795b5eba6d2017cf4e3fb36d990ad560eb81cc2729bd28a5
+CZ · State trust services · NCA SubCA1/ECC 10/2023 · 2033-10-20 · acb2150bff6485cd843784756dd872f58148b45b16dbac23a3c8ebd695933587
+CZ · State trust services · NCA SubCA1/RSA 10/2023 · 2033-10-20 · a442ec1e4490aaae709cfc6f42a9afcc89198dc2e06fbdd215c69a0a7c53324a
+CZ · The Czech Post, s.p. · PostSignum Qualified CA 2 · 2020-01-19 · 3ae4f4de5f3e2070a11845bdfe6dca6e412bb7e4ed84fd4f1b7b496cadff2cac
+CZ · The Czech Post, s.p. · PostSignum Qualified CA 3 · 2024-03-26 · d35e250cb02e27bb3fc52d1f1a0dfd88fa9813be1b777320aae912b54e3b1f02
+CZ · The Czech Post, s.p. · PostSignum Qualified CA 4 · 2033-09-27 · 4779ba66c768fe7e5a5bb74a225fa8b69cd6942af481355630e5ad78b34dff2b
+CZ · The Czech Post, s.p. · PostSignum Qualified CA 5 · 2033-10-03 · bd0636abc7f7501899c3fbd00ae071bb070b3e82ecaff9a27f6e1fb1e7e2a2ea
+CZ · The Czech Post, s.p. · PostSignum Qualified CA · 2020-04-07 · 6e7923e286cfc4a79037cfc9125e1c6671887b1aa5e3673af98f38a467df96c3
+CZ · The Czech Post, s.p. · PostSignum Qualified ECC R1 CA1 · 2034-01-30 · e4d6cdf6bd2de1eecefc0b754b9489c58c779fadbc6be239cc478a0ae7a8a23b
+CZ · eIdentity a.s. · ACAeID - Qualified Issuing Certificate (kvalifikovaný systémový certifikát vydávající CA) · 2011-11-15 · 6ec500c00e41bda571a8532f17bcd5df737ee9fcef39cad34a85a8eeddc26b96
+CZ · eIdentity a.s. · ACAeID2 - Qualified Issuing Certificate (kvalifikovaný systémový certifikát vydávající CA) · 2016-02-22 · 0af09567aefb2e6b8c76fe459cf2cce0d5182a6d093d01bea21c6423edc47b46
+CZ · eIdentity a.s. · ACAeID2.1 - Qualified Issuing Certificate (kvalifikovaný systémový certifikát vydávající CA) · 2021-02-01 · caa0258cb1984217cf52d664daa7c9f68792f19637e63c59f53245d21b6d6a2e
+CZ · eIdentity a.s. · ACAeID3.1 - Issuing Certificate · 2024-10-24 · b891934ac432d91fd40484a60a253f6fd041ecf0256ed52660a0c4200d1ae6cc
+CZ · eIdentity a.s. · ACAeID3.2 - Issuing Certificate · 2028-06-21 · 6d66fc4e8bf3bb3679fe047290ed45b69462dc17880d9996ac8aec509c701d84
+CZ · eIdentity a.s. · ACAeID3.3 - Issuing Certificate · 2032-02-14 · 922b74719eeacccea9cf5014f7afe53826e359ce26e210d473dfe1433ab6cce9
+DE · Atos Information Technology GmbH · ATOS.HBA-qCA1 · 2027-10-22 · fb327daa3d7068d18743b641948ed89dddeec2d4eb1ba53e490dd885e51db367
+DE · Atos Information Technology GmbH · ATOS.HBA-qCA5 · 2030-10-11 · e1744ee07ecc16c67d3b5ce1f06b7a5ca569f271d113ff095e522cbdea1c515a
+DE · Atos Information Technology GmbH · ATOS.HBA-qCA7 · 2033-08-25 · a76304252c241ff655d54d28847d9de5eade45cd1faec65b46daa4d0f490311a
+DE · Bundesagentur fuer Arbeit · BA-QC-Signatur-CA-20:PN · 2031-09-18 · b509008268faa5bbfffdaf22815b8288625ebc1fc33c35cd18c65bf02636c969
+DE · Bundesagentur fuer Arbeit · BA-QC-Wurzel-CA-1:PN · 2015-06-16 · 8ade571db9b80ec4cc5cfd4d9fddd0df6b0bb9838e369fdf6a0a497b54bab13c
+DE · Bundesagentur fuer Arbeit · BA-QC-Wurzel-CA-2:PN · 2019-06-04 · ce8537c391225fbd6642ad6ac2b2166e65e0932542d95dce5817f987af6c2123
+DE · Bundesnotarkammer · BNotK EC qSig CA 2020 · 2040-09-10 · d89cbb7325a743cd0be29a0792d034aa1e16fcace5a0117effdfd661e77d670f
+DE · Bundesnotarkammer · BNotK EC qSig CA 2021 · 2041-08-12 · f085a3b678eed4eb6e2a3b9fc0d76fc2d72d1b9afeae393bcc29a32be79b8bb4
+DE · Bundesnotarkammer · BNotK EC rqSig CA 2021 · 2041-08-12 · be006d45dc17cd136535d668b0d64eb8aa5ab0dd6bd54004aca442e478fb2283
+DE · Bundesnotarkammer · BNotK EC rqSigt CA 2020 · 2040-09-10 · b5d12a374e6303ad3b755ddb967f35a78194a6c7d899016b3d971163f694bb04
+DE · Bundesnotarkammer · BNotK qSig CA 2017 · 2037-10-08 · a6f1c40ed3a73fdd5108a45f5a6b281d605c9b4a60515aa9cc4dd1bb545d2799
+DE · Bundesnotarkammer · BNotK qSig CA 2021 · 2041-08-12 · 5a8359f73d8fb8d8544d5de8a79e41a66023a3c39c95d3eb579aa4b434fc0720
+DE · Bundesnotarkammer · BNotK rqSig CA 2021 · 2041-08-12 · c1fcbea8ad2a777757f9e0ce64ba26ee755a91c4c36b51e4397254c8d05dacf3
+DE · Bundesnotarkammer · BNotK rqSigt CA 2020 · 2037-10-08 · 9bca87c417df1e33391ee76f277119e892395a7eb9d90592bb2fb3746c76fb68
+DE · D-Trust GmbH · D-TRUST CA 1-21-1 2021 · 2036-02-17 · c5c2e21f13a8a7cd7c4df0f7fd30f59df446a65d7f3a002f2cfadb02c5006409
+DE · D-Trust GmbH · D-TRUST CA 1-21-5 2023 · 2036-02-17 · 3e9c8243b67b800111872e2e56d86ee32684af9b7caf807d78de743b35da0cc0
+DE · D-Trust GmbH · D-TRUST CA 2-1 2020 · 2032-02-01 · a5d944f0c6598c8a3a421ab320dd6e82e1c7a373b4812ffb2508f638804082ab
+DE · D-Trust GmbH · D-TRUST CA 2-21-1 2021 · 2036-02-17 · 620ba94502329a506f3a2afb6500da9fa437c946e8d6e4b7c2148c29c8e76a8e
+DE · D-Trust GmbH · D-TRUST CA 3-1 2016 · 2031-10-26 · 454a164b9236cf9c380df9959f751ded503f91be3ec646c7042cbb0e1e17a7d5
+DE · D-Trust GmbH · D-TRUST CA 3-21-1 2021 · 2036-02-17 · c67ebb0bfa6497acfbd5423ed5a2da5497e82092a4c475200dcc273cc8cfc69c
+DE · D-Trust GmbH · D-TRUST CA 3-21-3 2022 · 2036-02-17 · 0df80683b392814ef75a12f665a810d36d0754fb297f24c65729c7a771022a5b
+DE · D-Trust GmbH · D-Trust.HBA-qCA4 · 2022-12-31 · 1877e4182c8200b1815333d131339264dcb6ca06ef3147eeaa38ef9ee439614c
+DE · D-Trust GmbH · D-Trust.HBA-qCA5 · 2022-12-31 · c9bcc882560a4fb31012ab89ab56cc87f3ef67b3405a04cf85ac0eff08ca4a56
+DE · D-Trust GmbH · D-Trust.HBA-qCA6 · 2027-12-31 · 76cbc9f9ab9c518326986918226374ba40b5f69c19ee4a02f73618b4dca7c710
+DE · DGN Deutsches Gesundheitsnetz Service GmbH · dgnservice CA 10:PN · 2037-03-31 · dbd29375d6773a0f303b30989a635a8ce0c54fca2d8193878817add98575356a
+DE · DGN Deutsches Gesundheitsnetz Service GmbH · dgnservice CA 11:PN · 2037-03-31 · 09dd927ecb86275bcc29f48c1dc5e81d870ca022a70ba562458807f3589056a7
+DE · DGN Deutsches Gesundheitsnetz Service GmbH · dgnservice CA 9:PN · 2037-03-31 · 8ce2d7b6cf000b3550210a4c85284fbbca3dd31cca2cdb8203d4a372f585a188
+DE · DGN Deutsches Gesundheitsnetz Service GmbH · dgnservice qCA 12:PN · 2037-03-31 · d6d420e28d66d9804703d4a16907c5f970f9688daae6ee7d1195c2ac1f1092f7
+DE · DGN Deutsches Gesundheitsnetz Service GmbH · dgnservice qCA25 · 2033-03-22 · 710e3cf7550aa399120796cd8cd695fa8e4382ede30f25c1dc9c326b70787d56
+DE · Deutsche Post AG · Deutsche Post AG POSTIDENT E-Signing Sub CA · 2027-06-08 · 14717bdcd6d455a50053945f83285fd74077a52a34733642249e7d9dacf0413d
+DE · Deutsche Telekom AG · Deutsche Telekom AG QSign CA25A · 2040-03-24 · 7a2d3a5f1deeeb8406fe6122c41bcfcd2d1ba09c881dc0ee3128c493e2b35127
+DE · Deutsche Telekom AG · Deutsche Telekom AG QSign CA25B · 2040-03-24 · 5a475b9063ff929af002f155eb3f7a83f0c87184c191d485f769bb300ed5ec9f
+DE · Deutsche Telekom AG · Deutsche Telekom SMIME qualified CA 25 · 2033-09-30 · e84f2dbea23690d8b850805b335454b0e773ad4c6992c7ef9dd005088cbef2e1
+DE · Deutsche Telekom AG · TeleSec PKS eIDAS QES CA 5 · 2034-12-03 · 10df0743d06d1135928421c4d3e0fe96f4ef6bbd6b1c9f221b08c06fb47a2a1f
+DE · Deutsche Telekom AG · TeleSec PKS eIDAS QES CA 6 · 2034-12-03 · ed555f5b2aac839209f3cad55e37a7460f729ad094d2fdcfb7fb9b3c680c7467
+DE · Netcetera Software Services GmbH · BVtrust qSig CA E2020 · 2030-03-31 · c8ddffd1c589fd69841aead4d6a16be5da403bd527feca878ac008d58f00e88d
+DE · Netcetera Software Services GmbH · BVtrust qSig CA R2020 · 2030-03-31 · 53390a8cbd57ac996c30e1ca9ba7508bb5ad8ff7a1adf2f272cf0469d08b9259
+DE · Netcetera Software Services GmbH · GD Netcetera sign CA R2026 · 2036-02-28 · 2d9b05671d1e4f5c6fbadbdda58c874c07367a33f3f8ddfb66e0c4da3ef556a1
+DE · SIGN8 GmbH · SIGN8 GmbH QES SIGNATURE CA 01 · 2037-04-24 · d248b0c3ed476d7d476bd6129af96affc42532843cb0752c4d118b08e6c44969
+DE · SIGN8 GmbH · SIGN8 GmbH QES SIGNATURE CA 02 · 2037-05-13 · d2aa71c6637e98728772f665d47e0cf44ae2cf3ef51e5a8b1eb9e77fff52febb
+DE · SIGN8 GmbH · SIGN8 QES SIGNATURE CA 03 · 2039-06-29 · bb3fd9c269a240528d525d6ccf1394e8ea695f18e68b2f89898df7cbbbee7860
+DE · SIGN8 GmbH · SIGN8 QES SIGNATURE CA 04 · 2039-06-29 · bca2ef477a4e430fb2290cee4dc65c1412616c228c3fd5a301e15f157e873318
+DE · medisign GmbH · MESIG.HBA-qCA 1:PN · 2037-03-31 · 0f664ebdcf84c1dbfbf2a4414bcb75a9c96c505c209469cd5715bff1d5c8e2e7
+DE · medisign GmbH · MESIG.HBA-qCA 2:PN · 2037-03-31 · b6830f17b117b516b61990e4a8cf34718a984f0e489e73e646950325e79cc2e7
+DE · medisign GmbH · MESIG.HBA-qCA 3:PN · 2037-03-31 · b81900ff75a45de32668d9f39b9975c234f8e0a54f08e730d5d7e0e55dc294be
+DE · medisign GmbH · MESIG.HBA-qCA 5 · 2037-03-31 · 0c99831ae2efa6b894dcf7858b909d28c0336c8d8d950d3897e18d37851e7fce
+DE · medisign GmbH · MESIG.HBA-qCA25 · 2033-03-22 · 94b7996e971b47a56ab825807d44ce680e2d76efb91c68438ba53d7fbae7f28f
+DK · Den Danske Stat · Den Danske Stat kvalificeret rod-CA · 2046-11-03 · ce802437116c3fbe80dd16bd744add46e053a1cef048a5603ee921ce7e170615
+DK · Den Danske Stat · Den Danske Stat kvalificeret udstedende-CA 1 · 2031-11-08 · ce900a7294f8a73b9e5cbaf1abad433d16f38ae03f8c4d1490cf26342154f650
+DK · IN Groupe Denmark A/S · IN Groupe Denmark Qualified issuing CA I · 2035-05-09 · 0e86d367796d2e4ffcb98285fb5fa624c96be19bbce225d47e61a34a4a001e6e
+DK · Penneo A/S · Penneo Qualified Root CA 06/22/RSA · 2047-06-23 · 162bbd4de18241c723065f531e8197929548e55723c9526bd79b21c84aec9781
+EE · SK ID Solutions AS · EID-SK 2016 · 2030-12-17 · e73f1f19a4459a6067a45e84db585d6c1df8f12a739d733f5b28996546f1875a
+EE · SK ID Solutions AS · ESTEID-SK 2015 · 2030-12-17 · 74d992d3910bcf7e34b8b5cd28f91eaeb4f41f3da6394d78b8c43672d43f4f0f
+EE · SK ID Solutions AS · ESTEID2018 · 2033-09-05 · c45ae81ac8b5ed5d8065213fd3dc250c7b3277368a3e97bd8299effaf8b65e31
+EE · SK ID Solutions AS · SK ID Solutions EID-Q 2021E · 2036-10-04 · 3b355e9b664df0fa3fcc9222725a9411d72207e318ac9ef1028b211fe03a1052
+EE · SK ID Solutions AS · SK ID Solutions EID-Q 2021R · 2036-10-04 · 089dd33525ccb996c5f1debeddc17f1b3c0c4df17c9a993a32ca05570147bf03
+EE · SK ID Solutions AS · SK ID Solutions EID-Q 2024E · 2039-06-29 · 95c4e7e2b5c2617e877442f4276146f8895cee8baa33340efa03e45a66d62d25
+EE · SK ID Solutions AS · SK ID Solutions EID-Q 2024R · 2039-06-29 · c66244d29cf8033b1d4a6f16d8b0f9db7b27cdabce5ad0c05eff70eda1257235
+EE · Zetes Estonia OÜ · ESTEID2025 · 2040-05-03 · 30eba818e427a442bad8f5b218b6b73cc5445d2170e94b8d36b230c006498ac7
+EL · ADACOM ADVANCED INTERNET APPLICATIONS S.A. · ADACOM CA for EU Qualified e-Signatures · 2025-03-01 · 027466ad7f9063e00be76126ab870035c20e1fcb89b3247766c841bd5272326f
+EL · ADACOM ADVANCED INTERNET APPLICATIONS S.A. · ADACOM Qualified eSignatures CA G1 · 2030-08-09 · f4e9419e06f537b19e49b868edc9b3ac7f4ba1296391f76108bcf41aa9656288
+EL · ADACOM ADVANCED INTERNET APPLICATIONS S.A. · ADACOM Qualified eSignatures CA G2 · 2031-09-01 · f851216119f70332166318427524618501ce602c5a73e958690b321370ae7bbc
+EL · ADACOM ADVANCED INTERNET APPLICATIONS S.A. · ADACOM ePrescription CA G1 · 2030-08-09 · 62ee3127866b23c4d406774bbad1209aa02355357436dd0238a3cf15519264f4
+EL · BYTE Computer S.A. · BYTE General Certification Authority 001 · 2027-03-11 · bdee623df8e20daef16c2253fa1d1afe0b553953bdc627dcd422924aea390a34
+EL · BYTE Computer S.A. · BYTE General Certification Authority 002 · 2036-08-15 · ad35f5a68b308c7901605901c7158dbe01bbb68f2603c5bfd5047db842b203f9
+EL · BYTE Computer S.A. · BYTE KSHDE Certification Authority 001 · 2033-04-12 · 96e44dca8f33867659fda703a61d4d4f1077ef4cf4f8330e04b28544deb572ef
+EL · BYTE Computer S.A. · BYTE eIDAS Qualified Services CA R1 · 2036-05-14 · 802235869f3d8b1806c27dec2734754e93004dff4839e51ece5628d28e9df1bb
+EL · BYTE Computer S.A. · BYTE ePrescription Certification Authority 001 · 2027-03-11 · 291c9952a032f95f09552b7145c57293517b1fe97e68779ce4162220d6aa372a
+EL · BYTE Computer S.A. · BYTE ePrescription Certification Authority 002 · 2036-08-15 · 0f2f6570aa8be96d33fa350a7953c3dd240d1c8c96d794141c46485e6d9dfeab
+EL · BYTE Computer S.A. · Technical Chamber of Greece CA R1 · 2035-04-21 · d8f0878e91e109cde70858a4e2d5defc5d09dfcde724765b33e260738ab1f993
+EL · BYTE Computer S.A. · Union Of Hellenic Chambers Of Commerce CA 001 · 2034-04-21 · 1a4f071d4a56b9442003ba2def04c56944b4d0738e4806ce97a2fc68c3b420e5
+EL · Greek Universities Network (GUnet) · Academy of Athens Client CA R1 · 2025-04-02 · ddaa5f72e10fd3ad072ad2c0d21958dbf1709e7aed13b38c264728fce5c9ba1e
+EL · Greek Universities Network (GUnet) · Academy of Athens Client RSA SubCA R3 · 2028-01-19 · fd2f33248f3964564687980235a5f0bcb3ab562e47f404f742e53342c5375280
+EL · Greek Universities Network (GUnet) · Aristotle University of Thessaloniki Central CA R5 · 2023-05-03 · e83566e6f599481678c0d99892169c87f77914c621fdf1e659c7085772d4a487
+EL · Greek Universities Network (GUnet) · Aristotle University of Thessaloniki Client RSA SubCA R1 · 2027-02-18 · 663fde94f8836a1febd83be8310979312d65ff8c1b716394e68f41d82396c1f8
+EL · Greek Universities Network (GUnet) · Aristotle University of Thessaloniki Client RSA SubCA R3 · 2028-01-19 · 523575047371bba88263e5ab5ded8f6b0695c5d2a192a6dd11406c476ba3c72f
+EL · Greek Universities Network (GUnet) · Chambers Central Association eSignature RSA 1 · 2038-11-24 · e61a16cabbfdc30ee42c01816cd42246d11ae1b130f669c18ce7a9ca323268a5
+EL · Greek Universities Network (GUnet) · Democritus University of Thrace CA R1 · 2023-09-27 · f71da328231c30d7e3c059c6261423d10c4ff2c8eb92eb9093a5d9af7160ab55
+EL · Greek Universities Network (GUnet) · Democritus University of Thrace Client RSA SubCA R1 · 2028-03-22 · e57bbf5079f98293b4142f348972e68e351e52b90373f05f46f09ccb30af5bf0
+EL · Greek Universities Network (GUnet) · Eastern Macedonia and Thrace Institute of Technology CA R1 · 2024-03-19 · fbeacb1ee5bd5f33515c64ac752ff078224d88ee406474c331f9543d4b721846
+EL · Greek Universities Network (GUnet) · Ecclesiastical Academy of Vella Client RSA SubCA R1 · 2026-05-21 · 978bcf39c3c3aacefe1048fa0360283dc2ebfa5150024c5e378514d3e75e7295
+EL · Greek Universities Network (GUnet) · Ecclesiastical Academy of Vella of Ioannina Client RSA SubCA R3 · 2028-01-19 · e74ad44b0d56eebe39bb185c52ab9befe4f75899b6a81416e9103d5c29bf27fb
+EL · Greek Universities Network (GUnet) · GRNET Client RSA SubCA R4 · 2028-01-19 · 538a45aaf9003d4d3988bbfcf9f859b325ce5f775dc0601205058517f9bc15e5
+EL · Greek Universities Network (GUnet) · GRnet Client RSA SubCA R1 · 2027-02-18 · a1a04e4cfc56fd1917eb481fc46629a2e46656756fa08e22487f54b64e1ca3e7
+EL · Greek Universities Network (GUnet) · Greek Academic Network CA R2 · 2023-05-03 · 8cfe1315b167fcbfc8b1a9eb54e97f13282ee2507e0d23b0148d053ae8736fe3
+EL · Greek Universities Network (GUnet) · Greek Federation of Judicial Officers Client RSA SubCA R3 · 2028-01-19 · 2a508a5fe6173c4e8f0126694a1a6a71d9000451fa31db033b8705890441ecc5
+EL · Greek Universities Network (GUnet) · Greek Federation of Judicial Officers Client RSA SubCA R4 · 2028-07-06 · 8884a7e1a5e7fed19e60e3598e10ef2105adff02a0b91df227069097f9dfdb62
+EL · Greek Universities Network (GUnet) · Greek Federation of Judicial Officers Client SubCA R1 · 2027-02-18 · 2d819af397e289dc41709c4aaf6da3b1904749c37a995860745803716d7d5690
+EL · Greek Universities Network (GUnet) · Greek Federation of Judicial Officers eSignature ECC 1 · 2039-06-08 · 2cc3cf710842f05c52ad4b91322a76cacfaa2e74ad57a8fb53c56c2717deac38
+EL · Greek Universities Network (GUnet) · Greek Federation of Judicial Officers eSignature RSA 5 · 2039-06-08 · 69372538f59e30df5e15fe0f1ab1d3d4d8ebe04a652b31f13c2112f5a598cd29
+EL · Greek Universities Network (GUnet) · Greek Universities Network Client RSA SubCA R1 · 2028-03-22 · bd4420c592a6f7f252ae898124e002f1b9cfe1f2538864d56b34a7b4dfb31fc8
+EL · Greek Universities Network (GUnet) · HARICA Document Signing ECC 1 · 2038-07-14 · e4266db30119983bad6a19a12c6bd4196da4fdd64dba71a6462ce1100cbc5137
+EL · Greek Universities Network (GUnet) · HARICA Document Signing RSA 1 · 2038-07-14 · 805ccc56c3f0119624886a0f68550bc117bf49fdb1e303ab256dc45fc7760948
+EL · Greek Universities Network (GUnet) · HARICA Institutional Client SubCA R1 · 2035-07-05 · fee2cd981c00c5cf3b0a47f3f4bc5db1e6f4307ad45ce78f998f9bcbd82478ea
+EL · Greek Universities Network (GUnet) · HARICA Institutional eSignature ECC 1 · 2038-07-14 · 92f58f7c5d16d6bdf0b228632328b24a72d4d9ea1c4377df7a010e83580d9528
+EL · Greek Universities Network (GUnet) · HARICA Institutional eSignature ECC 2 · 2038-10-13 · 5d968b19bff1deb125cc10836eb9bb3160a3ee60ffdf1cb8a434b8fa729c1ee2
+EL · Greek Universities Network (GUnet) · HARICA Institutional eSignature RSA 1 · 2038-07-14 · 914d6da7bcd4b31c25730b3b7a188dcd7aee49ea40f6e087bc2859085c0dcff9
+EL · Greek Universities Network (GUnet) · HARICA Institutional eSignature RSA 2 · 2038-10-13 · b83a40f46449e36ea4eca25afa47bc9c46492af58bb46d9f7f533697a474d2df
+EL · Greek Universities Network (GUnet) · HARICA Qualified Certificates for eSignatures ECC 2 · 2038-10-13 · 342403a48752ea009d6da33b4d44a5c0794bbb4867b819d0ac6088c050a783fd
+EL · Greek Universities Network (GUnet) · HARICA Qualified Certificates for eSignatures ECC · 2036-03-15 · f4402df91fba7eb35fa40a7f9463718faa4f8a05bc6e26622447983dbba97d34
+EL · Greek Universities Network (GUnet) · HARICA Qualified Certificates for eSignatures RSA 2 · 2038-10-13 · a58079410623d3300d2c0e2340f6da885774cc0af8a5b4a0b9e689ab5b8fe420
+EL · Greek Universities Network (GUnet) · HARICA Qualified Certificates for eSignatures RSA · 2036-03-15 · 1a77147aef9d854fcb9b59d91c1dbfdd054b253e08ad44fd3e67de78e37dc634
+EL · Greek Universities Network (GUnet) · HARICA Qualified Natural Entities ECC SubCA R2 · 2034-03-02 · 4d961aee0d2dd0adf433b4aac261ce5871665cf39fca1b4838ae6620da685046
+EL · Greek Universities Network (GUnet) · HARICA Qualified Natural Entities SubCA R1 · 2025-06-04 · 357554ced3c49ba13ddd55a5682629b6fce2acfc4519ab2be04b3a8601a59f2f
+EL · Greek Universities Network (GUnet) · HARICA Qualified Natural Entities SubCA R2 · 2034-02-16 · 094f78c53ec5d8082bc5d5aad1b11d5df952be56933358dbf5963542913a50cd
+EL · Greek Universities Network (GUnet) · HARICA Qualified Natural Entities SubCA R3 · 2034-03-10 · addbe88b468154cf8f7773288c8c50f760879e490892aa9272815b814e721e7d
+EL · Greek Universities Network (GUnet) · Harokopio University CA R1 · 2024-01-31 · 26f7adb721cc2d3e26df063a6fe28739894b1847060c351dc6f5311c57df0b5f
+EL · Greek Universities Network (GUnet) · Harokopio University Client RSA SubCA R1 · 2028-03-22 · 6ec8d3551bd0454b0cc4b9db876366ae08764c5fcf15b00f9411bde30d5336ae
+EL · Greek Universities Network (GUnet) · International Hellenic University CA R1 · 2024-03-19 · 884c51d643be1126e72f3b1b7238ba57e0268c1d6c4a22acdd6249c1758a53b6
+EL · Greek Universities Network (GUnet) · International Hellenic University Client RSA SubCA R1 · 2028-01-19 · 4e78271768494088ed1f9bb2712531ab5d138c6c59b46650d285b35858e67b13
+EL · Greek Universities Network (GUnet) · Ionian University Client CA R1 · 2025-07-10 · c95a9426410e11e70eed947806fd87f6f0de77b98f1c454be10d35c4442dc1dd
+EL · Greek Universities Network (GUnet) · Ionian University Client RSA SubCA R2 · 2028-01-19 · fc3a98938e2ed3bd36e0d41f18517649322906b2e6b33690891325aaecd19644
+EL · Greek Universities Network (GUnet) · Ministry of Digital Governance (Hellenic Republic) SubCA R1 · 2028-09-01 · 6014f88c181ca075e2f7b82a1f518fa604a22486abb72a76591962fb08646c63
+EL · Greek Universities Network (GUnet) · National Technical University of Athens Client RSA SubCA R1 · 2028-01-19 · 887d7f1deb7f0712c85afabf50cadf89bf02eb13e552cbf52d7b5df3f21db0da
+EL · Greek Universities Network (GUnet) · National and Kapodistrian Univ. of Athens Client RSA SubCA R1 · 2028-03-22 · f3d916d1b73201f049eda7e597fe0a5ccd5711a6958fbc0b7a6f7fa64f7afe47
+EL · Greek Universities Network (GUnet) · National and Kapodistrian University of Athens CA R2 · 2023-05-03 · 58aa92961c1e035054adda64e883bfae1b21439cbf7ad61e33f67dc56e295f6a
+EL · Greek Universities Network (GUnet) · Panteion Univ. of Social and Political Sciences Client SubCA R1 · 2028-03-22 · 2d1b244faceafad94755b5e99aabf7ac91c599da73bfa461eeebafb4b969b5c9
+EL · Greek Universities Network (GUnet) · Panteion University of Social and Political Sciences CA R1 · 2024-03-19 · 23d3aa2c53136f789ff7c231e92b6210fcc7b80e5da4287c5df1bc525b4f4612
+EL · Greek Universities Network (GUnet) · Technical University of Crete CA R1 · 2023-03-16 · bdbcfe1193fbb923abee14ca66228fec890b18e02102c0d9a98ef2e8626eca7b
+EL · Greek Universities Network (GUnet) · Technical University of Crete Client RSA SubCA R1 · 2028-03-22 · 22e5e6db5cae428eda96aed0564e2b9770eca2cc025158e37a9ddeede31f45e5
+EL · Greek Universities Network (GUnet) · Technological Education Institute of Central Greece CA R1 · 2024-11-14 · 0865869b3fc822566213de933f084cfe512673d2a38e399abaea9cea91b340b3
+EL · Greek Universities Network (GUnet) · Technological Educational Institute of Epirus CA R3 · 2023-09-27 · fd2954a6bc7f47dd443f6164d8454245bb0cfe9cf55ace37dbb35b8e4895a7d9
+EL · Greek Universities Network (GUnet) · Technological Educational Institute of Western Greece CA R1 · 2023-12-20 · 0b89633f122f75821950ae27e0badd40d49bb50f0cb1b75ee4f4662ace4cb3d8
+EL · Greek Universities Network (GUnet) · Technological Educational Institution of Central Macedonia CA R3 · 2023-07-26 · 6777464451c99b85b12ad323f73f7136c82bf4d13e175e9508258fc1375c73c7
+EL · Greek Universities Network (GUnet) · Technological Educational Institution of Thessaloniki CA R3 · 2023-07-26 · adeb0ac1b37f5da44a6848e14b735970f920ff9c7625da8aa099a89ea6d77c72
+EL · Greek Universities Network (GUnet) · Technological Educational Institution of Thessaly CA R2 · 2023-07-26 · bf8abe927d18eb66ef9fb525ed20ee091eb782a48fda6f4cf232d0668fcd5cc6
+EL · Greek Universities Network (GUnet) · University of Crete CA R3 · 2024-01-31 · fc8889a411d1910b7a6de159fb328f84dffd2756a39a78e91cb9bb90c6fea6e4
+EL · Greek Universities Network (GUnet) · University of Crete Client RSA SubCA R1 · 2028-03-22 · 87aad978a5fe2ee941e4068f9963ea29bdaa58878d2412249a82cd22f8126d82
+EL · Greek Universities Network (GUnet) · University of Ioannina CA R2 · 2023-07-26 · 3a5f4ef758dad62e4369246445e068e4dadfdd4862dcdc352cbca3f58cb1028a
+EL · Greek Universities Network (GUnet) · University of Ioannina Client RSA SubCA R1 · 2028-01-19 · 42a21f37285804f2e736075cb54874368cf0e2110088b3f138412eec88590954
+EL · Greek Universities Network (GUnet) · University of Macedonia CA R1 · 2023-09-27 · 17b4e0ad0482a3d027f58bdfc8a9bd55f75cabc8df059a4056a16cc8dee533ef
+EL · Greek Universities Network (GUnet) · University of Macedonia Client RSA SubCA R1 · 2028-03-22 · 444cefedd83f6315c5ec86b2f1cd63b1dbf2387cfa2beb0fb400153f2af9408f
+EL · Greek Universities Network (GUnet) · University of Patras CA R1 · 2023-09-27 · 1ba440f7eb048a402a87091c4940740462549a2af3962f8bc7184ad0b04b831d
+EL · Greek Universities Network (GUnet) · University of Patras Client RSA SubCA R1 · 2028-01-19 · 46716ebf6a22aea1df1f97e62a5ef7095127ce4550b6242eba6907afc5c482cf
+EL · Greek Universities Network (GUnet) · University of Piraeus CA R1 · 2023-12-20 · 3abce953019df2581edacab58be8e143fe690a7f93c28c373c207627f818264e
+EL · Greek Universities Network (GUnet) · University of Piraeus Client RSA SubCA R1 · 2028-03-22 · bc489c6dc2bde253f586da34134d6640b8b583a312089ce10933c4bc03fc5f33
+EL · Greek Universities Network (GUnet) · University of West Attica Client RSA SubCA R1 · 2028-05-18 · 7d35bf04c857282b422e851ea8a622b75d2eccbab65d5ba62598c1da4a11d502
+EL · Greek Universities Network (GUnet) · University of Western Macedonia CA R3 · 2023-07-26 · 08a2773f908b89e35f83dc270afb8bc65e8d192f0dd24b5211617168d60dd3ab
+EL · Greek Universities Network (GUnet) · University of Western Macedonia Client RSA SubCA R1 · 2028-03-22 · 0cb6684f601c416f992a89409914a32a0c2099716875f5f78ec0c46b1b57099c
+EL · Greek Universities Network (GUnet) · University of the Aegean Client RSA SubCA R1 · 2028-01-19 · 55b80def607f88e31c584067d09d43344d94117baf648365847b1ce5b67677c9
+EL · Greek Universities Network (GUnet) · University of the Peloponnese CA R2 · 2023-07-26 · c973beaca65449451e5c4131570d05e72f34d2adebd94db2e51e9a544e1e0101
+EL · Greek Universities Network (GUnet) · University of the Peloponnese Client RSA SubCA R1 · 2028-03-22 · ea4793e2eb814d43261f8068aefde783b837e7c021ac19c8e9b08551f2d6c83f
+EL · HELLENIC PUBLIC ADMINISTRATION CERTIFICATION AUTHORITY · APED Qualified eSignature Issuing CA · 2030-11-23 · 00463b300e50172d6c96c5016cf372800d9a2f0f629a015b4853657b25ae8d0e
+ES · AC Camerfirma, S.A. · INFOCERT-CAMERFIRMA QUALIFIED CERTIFICATES - 2024 · 2040-02-16 · 51583118e6c5e5d210df34dd3597f1136a5b16482218fcc2dd3b85f7a5c81cff
+ES · AC Camerfirma, S.A. · AC CAMERFIRMA FOR NATURAL PERSONS - 2016 · 2040-03-09 · eedd457af1353d76f48e7c6123f39140e5f9a069ca51b43eea8615c9cec0d4bb
+ES · AC Camerfirma, S.A. · AC CAMERFIRMA QUALIFIED CERTIFICATES - 2021 · 2037-10-16 · 4d187d4e5bba7bbad422b75befb4dcb2179d1ccd115a18d2c8350fffac316b34
+ES · ANF AUTORIDAD DE CERTIFICACIÓN ASOCIACIÓN ANF AC · ANF AC Qualified Certificates for eSignature · 2035-11-08 · b7cdf23a73a2da1b515a64403e90a3b90c45ddfbb2558bc1c12fb9bcfa2e5a23
+ES · ANF Certification Authority, S.L. · ANF Qualified for eSignature CA · 2032-10-04 · 5999789a17df8674d098db057df8ed3764e96529d4a0eb56246de3c46fb0e28a
+ES · Agencia Notarial de Certificación S.L. Unipersonal · ANCERT Certificados FERN V2 · 2030-05-25 · a885ec8218b1c96730b0264ecfbbdee06c97b701faf80dccb26920f5e727ad73
+ES · Agencia Notarial de Certificación S.L. Unipersonal · ANCERT Certificados Notariales Corporativos V2 · 2030-05-25 · 0ca8b7a01506cafaa1879e7491c662f8264eb3a2f1f0e0657da3d6a912ff1487
+ES · Agencia Notarial de Certificación S.L. Unipersonal · ANCERT Certificados Notariales Personales V2 · 2030-05-25 · c4472508c3bc689fc59e8bf77a6ddedfbb29a43316bd0946d544e54dfc001535
+ES · Agencia Notarial de Certificación S.L. Unipersonal · ANCERT Certificados para empleados V2 · 2030-05-25 · e718f67c8b1f8e1fc0176a361c98e6299fd3f439cfa46eddb46a57b4ac08b443
+ES · Agencia Notarial de Certificación S.L. Unipersonal · Centro Tecnológico del Notariado CA-QC Corporativos · 2035-03-10 · 39e379db8a2f67cc5c6e8ccfe0526c74edd977e9f855042f32e21c546e0f148c
+ES · Agencia Notarial de Certificación S.L. Unipersonal · Centro Tecnológico del Notariado CA-QC No Corporativos · 2035-03-10 · dc272648c1f47b2594d117485c66caf2ed4806099c89ec356dc436fc19bcc3bb
+ES · Autoridad de Gestión de la PKI del Ministerio de Defensa (AGPMD) y Director del CESTIC. Centro de Sistemas y Tecnologías de la Información y las Comunicaciones (CESTIC) · DEFENSA-EC-WPG2016 · 2027-09-08 · 814406331b979fb14e87d1cb38ed0ef2bb5bee0a1e728937d6bdd5d494fcd5e6
+ES · Autoridad de Gestión de la PKI-I3D del Ministerio de Defensa (AGPMDEF) y Director del CESTIC · DEFENSA-EC-I3D-DS0-2025 · 2037-05-12 · db6727d03b004fb74b3cc1802a74b1a13db78b665816b0761f8a2f3c134aec6a
+ES · BEYOND THE SCOPE S.L. · Permisso CA Subordinada 01 · 2036-03-09 · 4ad810ef18db53e00f84d0bc6128350344e666e7d3d37efe1a8c21164460bfac
+ES · Bewor tech, S.L. · BEWOR TECH CA1 · 2033-05-12 · 8a386ed1c0932603d3b5f4789b7fcb33cf09c81a56de97fc826747956c2e786d
+ES · COLEGIO OFICIAL DE REGISTRADORES DE LA PROPIEDAD Y MERCANTILES DE ESPAÑA · Autoridad de Certificación de los Registradores - AC Externa · 2028-06-06 · fb7e801d60d040923059bd31cc04fa49c5208605a009c5cbd017390067e65717
+ES · COLEGIO OFICIAL DE REGISTRADORES DE LA PROPIEDAD Y MERCANTILES DE ESPAÑA · Autoridad de Certificación de los Registradores - AC Interna · 2028-06-06 · f67a0c987d0d7d5e7ecc4a69fd20005ed2bd503b6dca052492b2d5a3ed0bb3d8
+ES · Consejo General de la Abogacía Española · ACA 1 · 2044-03-18 · c6dfaaace235da93e1c87d4ec7768652563d54c538b31e8cbd0680e91db75316
+ES · Consejo General de la Abogacía Española · ACA 2 · 2044-03-18 · dea1d4d5422ccec8364a58a8e6d221fdbe1673246b335438671f67a86017efdc
+ES · Consejo General de la Abogacía Española · ACA CA1 · 2030-06-23 · 705eb3a0b1f09deda3ed45766bbbc02197700abb1e2d1d9e2862ac589dc9fd77
+ES · Consejo General de la Abogacía Española · ACA CA2 · 2030-06-23 · 7e9316a5cecfb90a53adc3c7769450f42cdc3a9b85df4c7577b053dcbb255812
+ES · Consorci Administració Oberta de Catalunya - CAOC · EC-Ciutadania · 2030-09-18 · 0fd99aae1ffcd5d9f0ad76edddcbef6b884cc85c16bfcfa4b5246155d6597ed6
+ES · Consorci Administració Oberta de Catalunya - CAOC · EC-SectorPublic · 2030-09-18 · 356a5f4d994e9efa7caefc491768911d65ec25977465b610e2f29aa4472631c3
+ES · Consorci Administració Oberta de Catalunya - CAOC · SubCA CIUTADANIA Q (G3) A.2 · 2048-01-20 · e6dc96bb0dbcb242490fdf348cb8c9ec012e9cb959ff4458bb503e5efb1e1735
+ES · Consorci Administració Oberta de Catalunya - CAOC · SubCA SECTOR PUBLIC Q (G3) A.1 · 2048-01-20 · 2b7b390ff652aeca8b2f352325ae89fb153aa99440aa9fe80257b6d79887a560
+ES · Consorci Administració Oberta de Catalunya - CAOC · SubCA SECTOR PUBLIC R Q (G3) A.3 · 2048-01-20 · 783ed47b5175a90288d2767568426e8fc5ff726fa4bc0a035f4bbf3a9386a60f
+ES · DEH NOTIFICACION ELECTRONICA HABILITADA S.L. · CERTIBOX CA Subordinada 01 · 2036-03-05 · e9485e076281b783846f4c03e9291d02cd22fd1a0da2c55f051dd48673440ae8
+ES · DIGITEL ON TRUSTED SERVICES S.L.U. · DIGITEL TS QUALIFIED CA G1 · 2035-05-03 · 86a62f63dcabec9f3d50beb185f43ba0f44253d67cd23b6c7959117ac550ba61
+ES · Dirección General de la Policía · AC DGP 004 · 2033-08-02 · 6ad43c815cd847af82b180a2a0bd3902b3520e19cf0ed210d80099e597429900
+ES · Dirección General de la Policía · AC RAIZ DNIE 2 · 2043-09-27 · c5c380eb9240fb36a16e15f5d6bad0bf611f6d03f0ef24229919e7d2d8126c11
+ES · Docuten Tech SL · DOCUTEN TECH CA1 · 2033-09-18 · b0cd0c093ea1d652754014c6af2e2bb21be1838e958e906b05505ecbad60bd97
+ES · EAD TRUST European Agency of Digital Trust, S.L. · EADTrust ECC 256 SubCA For Qualified Certificates 2019 · 2035-06-02 · e5f78053300c169d79a7fb387361ad2a8d1a9bb750b9183c7bb19734d542f07c
+ES · EAD TRUST European Agency of Digital Trust, S.L. · EADTrust ECC 384 SubCA For Qualified Certificates 2019 · 2035-06-02 · f8ea34651355c407c903875608b0ffa188805e93081ad03a39b8226dc35eadb4
+ES · EAD TRUST European Agency of Digital Trust, S.L. · EADTrust RSA 2048 SubCA For Qualified Certificates 2019 · 2035-06-02 · 82340ea4d7acd80df97dc7598c9495588cc8873ec9506dad0c11ea119433399d
+ES · EAD TRUST European Agency of Digital Trust, S.L. · EADTrust RSA 4096 SubCA For Qualified Certificates 2019 · 2035-06-02 · 04bf1da6d0168bdd3f2dec2e22c50d558bde5c7cc9516c83cb6393352a9f0f9c
+ES · EAD TRUST European Agency of Digital Trust, S.L. · EADTrust RSA 8192 SubCA For Qualified Certificates 2019 · 2035-06-02 · 2002b8d5af02c5a961e10a4da3c27f63f35d7f7aad941599da36d52e03b7a89d
+ES · EDICOM CAPITAL, S.L. · CAEDICOM04 · 2034-05-21 · b211c48c2bd45066dddc3c62658b135d85fe1305896fe32faa2be70ba4aa0773
+ES · ESPUBLICO SERVICIOS PARA LA ADMINISTRACIÓN S.A. · ESFIRMA AC AAPP 2 · 2030-11-02 · 2c1823619d8073116c8f148bd38579de9c05391602dbceb96573e4a188e1326e
+ES · FIRMAFY SOLUCIONES TECNOLOGICAS SL · Firmafy CA Subordinada 01 · 2038-03-05 · 0e043bccc0e9dd778a1d241369ec5f645bd89a536f0eb8d9a24ee3c93351844e
+ES · Firmaprofesional, S.A. · FIRMAPROFESIONAL ICA B01 QUALIFIED 2022 · 2047-03-31 · 4a86f3337cec89a67896b8a6cbbada84ac181eb009679e1504156c34bc9f8aa1
+ES · Firmaprofesional, S.A. · AC Firmaprofesional - CUALIFICADOS · 2030-12-31 · 2b75cc4f36759cfc4c6637b1e0e54359457db57e74de4d2dc5d02cddff2960cf
+ES · Firmaprofesional, S.A. · AC Firmaprofesional - CUALIFICADOS · 2030-12-31 · 4ccf17c0c8c1c10d5876ec5e3280fe8d134df36aedd8444289b990bc3741e74f
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC CONSULARES G2 · 2039-10-07 · 5de90851a1a2235c515b8636c6a685990317cd4f30ef4a573e08ec07aaf1824c
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC FNMT Usuarios · 2029-10-28 · 601293ca20b09a03295d196256c6953ff9eba811db8e3ce140413c1bffe9a869
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC REPRESENTACIÓN G2 · 2039-12-13 · 0df2883b6074d5b7d7940b69ca658a3a9a747a8e171f653ad4ce0230087d9d64
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC Representación · 2029-12-31 · 8fd16a179944d5d1d420af09405eda7abf2a9c742883e8c2f89e0d90afaf754b
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC SECTOR PÚBLICO G2 · 2039-12-13 · 983329b00c3052d7eccd46bf2cf3e29d05ae93d1aa146bd5078c3726ae8271fe
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC Sector Público · 2029-11-28 · 8265756dd5cd8a37ee61e40351288e4b16a89dd248c1ec4eba25aaf161abf498
+ES · Fábrica Nacional de Moneda y Timbre - Real Casa de la Moneda, Entidad Pública Empresarial, Medio Propio (FNMT-RCM) · AC USUARIOS G2 · 2039-12-13 · 283a9f9fe9674f67efd6e27bb543e0ec192cbeff20fc836c2243654744c5af89
+ES · INSTITUTO PARA LA DINAMIZACION ECONOMICA, S.A.U. · INDIZE CA Subordinada 01 · 2034-11-24 · 416da00480ebc81482e3dc203cbdd43d695ff122127add986f2879b629d1f062
+ES · IVNOSYS SOLUCIONES S.L.U. · IvSign Global CA · 2032-09-11 · d6ea13d3b7705717e3ad56073b1a9dde005797603b9aa73a710448e962f541c5
+ES · Infraestructuras y Servicios de Telecomunicaciones y Certificación SA · ACCV ECC1 CLIENTE · 2047-07-19 · 5caf44b2923b146cb575ab2ab9a0a293a134602335d97e579c44493532f48496
+ES · Infraestructuras y Servicios de Telecomunicaciones y Certificación SA · ACCV ECC1 PROFESIONALES · 2047-07-19 · 34fdb6f3d2d1070dd8428bce11d62294e1ff2c49e8b128b61160d748c7a537aa
+ES · Infraestructuras y Servicios de Telecomunicaciones y Certificación SA · ACCV RSA1 CLIENTE · 2047-07-19 · a66b485645a5d66a5714a360e02ddf3ab71875e77db198ba321a8f62ff01d7e1
+ES · Infraestructuras y Servicios de Telecomunicaciones y Certificación SA · ACCV RSA1 PROFESIONALES · 2047-07-19 · 60adc74248a45f7df968587f38119f50e99b4e06d1a6241dc6b8f6d19cd2a38a
+ES · Lleidanet PKI S.L. · inDenova SUB CA 003 · 2041-05-31 · 3452e96743442607f21d85084c3db897e37549fed23f135cdbd202e690d52e25
+ES · SIGNE S.A. · SIGNE Autoridad de Certificacion - 2020 · 2030-12-31 · b8df384f1fcd6ecb3f4d7dd6380e54d354c61256560a599d80453247d93af5ea
+ES · SIGNE S.A. · SIGNE SUBCA 2024 · 2049-11-28 · 244166240947c4074418df2606fc3ebf5a765f6b9692185fc091ea669986da35
+ES · SIGNICAT S.L.U. · ELECTRONIC IDENTIFICATION CA1 · 2033-02-24 · eedcf31633609acb492895fd55aa591a109c44d3b0fc1d0621e0fb41a2cb492b
+ES · SISTEMAS INFORMATICOS ABIERTOS S.A.U. · SIA SUB01 2025 · 2045-06-01 · 59b49880637b4db199077cf0e3881b354356406bca191471e6062740d8d517a2
+ES · SISTEMAS INFORMATICOS ABIERTOS S.A.U. · SIA SUB01 · 2030-01-29 · 68690054b917c0e4a96092c4b359f7418098b64ef149a70b785a389c45515d10
+ES · Sectigo (Europe) SL · Sectigo Qualified Natural Person CA E35 · 2035-10-04 · 53b24005fd13671f549989c8c669059eabe77ad19ddee1e70f72c9fbb3c0d9f9
+ES · Sectigo (Europe) SL · Sectigo Qualified Natural Person CA R35 · 2035-10-04 · ac866830d7b8d71273c7cde057a8d53e934c4e6f16947d138a123cbec8c63bde
+ES · UANATACA, S.A · UANATACA CA1 2016 · 2029-03-11 · 35a99284a220789ba0e062eeff1b5f2f74be43754469977cb318c7c86ad48f9f
+ES · UANATACA, S.A · UANATACA CA1 2021 · 2034-06-03 · 9b083dc45b1bec211f93098f915d3d5ee2d7dfa93720fed4e286b83c1ef4469a
+ES · UANATACA, S.A · UANATACA CA2 2016 · 2029-03-11 · 00ff2ff2efba98c6b023ad1035559a606dd9fc48a39d3407cc07a678379a7909
+ES · UANATACA, S.A · UANATACA CA2 2021 · 2034-06-03 · 15ceab339144d48d352eef1c227f4d2ef4fc1756dead602c22be32d52100e69a
+ES · VALIDATED ID, S.L · Validated ID Subordinate CA 01 · 2034-10-21 · a83d4488255c469f6626e3711c69229bdc8ada567cf29b2ea65fad19292831c2
+ES · VINTEGRIS S.L.U. · CA Vintegris TrustServices · 2032-01-22 · 75a6330ed167b2877a4387931303ba93d78f72f55a137aa5506fd32930b7e297
+ES · VINTEGRIS S.L.U. · vinCAsign nebulaSUITE2 Authority · 2030-09-27 · da1326d22e64f7c21f388121f68c8f700d305c69fb0b5e8b9fc2846f7ae7cb70
+ES · Ziurtapen eta Zerbitzu Enpresa-Empresa de Certificación y Servicios, Izenpe, S.A. · CA ADMINISTRAZIO PUBLIKOA-ADMINISTRACION PUBLICA 2025 · 2045-09-25 · 7e4e551152f06c51db576236162514bafd7abce1a3a4141a1a7949bdcfe1a432
+ES · Ziurtapen eta Zerbitzu Enpresa-Empresa de Certificación y Servicios, Izenpe, S.A. · CA HERRITARRAK ETA ENPRESA-CIUDADANIA Y EMPRESA 2025 · 2045-09-25 · d852490ed91838b06f6885e17153738debfe9a5ff9ddb96ba0e36e5d4572efee
+ES · Ziurtapen eta Zerbitzu Enpresa-Empresa de Certificación y Servicios, Izenpe, S.A. · EAEko HAetako langileen CA - CA personal de AAPP vascas (2) · 2037-12-12 · 25303cfd0bf1baa1ef248c29f073fffc2e7c81582ee23b45c7f1c3b32e341ad8
+ES · Ziurtapen eta Zerbitzu Enpresa-Empresa de Certificación y Servicios, Izenpe, S.A. · EAEko HAetako langileen CA - CA personal de AAPP vascas (2) · 2037-12-12 · 1f11a6555cc6f24d43e6e4e30ee804d41645847b7fd1565a191863345c4e256f
+ES · Ziurtapen eta Zerbitzu Enpresa-Empresa de Certificación y Servicios, Izenpe, S.A. · Herritar eta Erakundeen CA - CA de Ciudadanos y Entidades (4) · 2037-12-12 · 2626b19563bc78d9b1442b93ce98d14a1e4b74264acc90222f1f3c2385c27337
+ES · Ziurtapen eta Zerbitzu Enpresa-Empresa de Certificación y Servicios, Izenpe, S.A. · Herritar eta Erakundeen CA - CA de Ciudadanos y Entidades (4) · 2037-12-12 · 7ed19361ad734d703fbadf029f52ec3b6648d8dd56baba0884ed4f859b5b9375
+FI · Digital and Population Data Services Agency · DVV Citizen Certificates - G4E · 2041-05-20 · aad1beac4696102a88bf9d518d64f8b014f78f9b152579c959998313197924d7
+FI · Digital and Population Data Services Agency · DVV Citizen Certificates - G4R · 2041-05-20 · 2176c05e69ee24946a140d13f9efa222b3f1e768e1e2a67b313969cc03b82064
+FI · Digital and Population Data Services Agency · DVV Organisational Certificates - G4E · 2041-05-20 · 8fdbdccb5820f1c79ef8bce190e2b3cd2cc3d0b6bd8311b1f75fbd48bbc230d4
+FI · Digital and Population Data Services Agency · DVV Organisational Certificates - G4R · 2041-05-20 · dfc3e965176f883a9cf0f68ceaeeab663edfd8e79de3294373c28a856984006f
+FI · Digital and Population Data Services Agency · VRK CA for Organisational Certificates - G3 · 2038-05-02 · 9c0b9ebea95590d0fafe4a46c62e49dd0ba6cc0a80f89019a23d037e1a4c1b5b
+FI · Digital and Population Data Services Agency · VRK Gov. CA for Citizen Certificates - G3 · 2038-05-02 · 39a835b14b6b6313f778371c79cb434dd518c8fd325b749d9be669dff20384e8
+FR · Agence Nationale des Titres Sécurisés · Autorité de certification porteur AAE 3 étoiles V5 · 2028-06-01 · 34967f48cede89904b8843d11d01847f769b91ce6142a8c539094dfd1523abb3
+FR · Agence Nationale des Titres Sécurisés · Autorité de certification porteur AAE 3 étoiles V6 · 2030-10-16 · a69db3e86aa6f4c5d420106e149ba7438424dcdf0fc7e81acd41344a57bf6c08
+FR · Agence Nationale des Titres Sécurisés · Autorité de certification porteur ACT 3 étoiles V5 · 2028-06-01 · 203592ec01d6cedf14871a844b6c450dd86716cc93301e91afa80390dad669c8
+FR · Agence Nationale des Titres Sécurisés · Autorité de certification porteur ACT 3 étoiles V6 · 2030-10-16 · 52bb895310157198aa8589c1977416897df484ee2cfe0df212ce2162cfb2d0bb
+FR · Agence Nationale des Titres Sécurisés · Autorité de Certification Personnes AAE · 2028-03-01 · e6cd5267577df6c636f8dbcdfa3bc204310035be15b8f69ae6687f39eec9264e
+FR · Agence Nationale des Titres Sécurisés · Autorité de Certification Personnes AAE · 2030-10-16 · 41237000cc032c71831abc6b69f301048273e7b432c13660553132b9a43ad594
+FR · Agence du numérique des forces de sécurité intérieure · 2024 FSI AC Personnes Signature · 2036-05-20 · 5ee900888eb56fd2337564611d8a3724a6a74d3dbfba0be0c20e6d0d161d3071
+FR · CEGEDIM SA · CEGEDIM USER QUALIFIED CA · 2031-03-29 · d66b304c4c07f2260dae38fa3b8d38c0e31ac61f1592e04bc260513d53d72189
+FR · CertEurope · CertEurope eID User · 2036-11-13 · 5d584d943e2949fe8f9a6ebe986d960f39ee0d4d20e1a2f1c573908ffa495ae1
+FR · Certigna · Certigna Document Signing Natural Person EU CA · 2040-02-27 · 2e1d89ccf205a8192fb24af317b10e7a8fcf3171ad28a45a824636618bf4d3c0
+FR · Certigna · Certigna Document Signing Natural Person Plus CA · 2039-03-12 · 98fb1f6a161beafd4ffc65449e9c9d99c11a10d7c1d4708935056cda4bfb9c15
+FR · Certigna · Certigna Email Protection Natural Person CA · 2039-03-12 · db5beb1cc21662fcd645da9856d76f42ca833ce46df0399d8dccc4adb4d107d7
+FR · Certigna · Certigna Email Protection Natural Person EU CA · 2040-02-27 · ddb37a81f7b208bd6f4c0892444889cf95ac3f7ffd6a32399dc563f2e4c47e69
+FR · Certigna · Certigna Identity Plus CA · 2025-11-22 · 02c4a300a09c1b893b11f9567659af95bbb9bbe7953893e36c5baf17b555cee3
+FR · Certigna · Certigna Identity Plus CA · 2033-06-03 · 736b996d339684729c43cb397d1bb2b2f3f4a7816a5e3c5d589203f885c5d47c
+FR · ChamberSign France · ChamberSign France CA3 NG Qualified eID · 2029-10-30 · 4193c75b6804c21c413093a774f38da874927c50c5f6951fe7f5c534d7264eb5
+FR · ChamberSign France · ChamberSign France CA3 NG2 Qualified eID · 2036-03-12 · 1344b1e4e0f998cc4413bb4704bc1becd80533c9935b24c6fef3e3b8ab61fefd
+FR · Conseil Supérieur du Notariat · REALSIGN 2028 · 2028-11-02 · 6a2a61041b0fe43fa40539940a9db27cb4051b2a643f86fc6dc4d18e004e64e1
+FR · Conseil Supérieur du Notariat · REALSIGN 2032 · 2032-09-16 · edbe65fd07340a163b8b5bbcc12a0b5e91f6049726f40bb4f3fd2783b6ee3f13
+FR · Cryptolog International · Universign CA hardware 2019 · 2029-05-21 · 8ca6b7efb0af925c9dafbf45f56da5abfdffdc3819fb3f3bd8cc6c2a923e9216
+FR · Cryptolog International · Universign CA hardware 2023 · 2033-07-31 · c7de9a008ee5778ba8026c0c04ee4fdbacb286ad23ca82885dfdf5ccf4086a5f
+FR · DATASURE · DATASURE Global CA · 2034-09-04 · 33f8acf319e1e14223bfc6fe9a1620b0da37a340227a5babac5e404952d7320d
+FR · Docaposte Certinomis · AC Signature Contralia · 2030-02-18 · 5eef2a54a8a82199dfc8ef5db77bf8b98b8638c0cac35c5d7104cc5f51cb4c3d
+FR · Docaposte Certinomis · Certinomis - Prime CA G2 · 2033-10-18 · 25f2cff2d8a3d8e903b4331d76f3b946756e693c9a589f7a5e121a2c6ec5a086
+FR · Docusign France · DocuSign Premium Cloud Signing CA - G2 · 2038-01-01 · f2d05c5b18fd9a89d275458e736875d71627bbd5e6142575f10e6beb69486f7e
+FR · Docusign France · Docusign Qualified CA G1 · 2038-01-01 · 30b38f43b1136ca658349dd1a6a0fa901c698faf852a3e138a1a443ef7430747
+FR · Gendarmerie Nationale · AC GN Personnes Signature v4 · 2027-01-18 · 2c5e20bf418a6eb45d11ca964e25330d40264839227f1357fb0b1aa84606a8dd
+FR · Imprimerie Nationale · AC Imprimerie Nationale Substantiel Personnel · 2033-04-27 · a1fd68050a6ba1590cad9d28b03eba0e857f2c9bc706b7c74eef1d475bb0bcf9
+FR · Lex Persona · Sunnystamp Natural Persons CA · 2027-03-02 · 449106f0932c33fc56fca40b1231176191670afd5dc716e9ef7b1c24adaad242
+FR · Ministère de l'Intérieur · AC PERSONNE SIGNATURE eIDAS V1 · 2029-10-21 · 4e0c564da322d30bdc187949641e3e09185934c4511baaf94590d405201179a9
+FR · Ministère de l'Intérieur · AC PERSONNE SIGNATURE eIDAS V2 · 2032-11-30 · fd2d3a6a327ddd9dd9155392558155475b71940e1083e27acd57092451d273c8
+FR · Ministère de la Justice · Autorité de certification personnes 5 · 2028-04-01 · e9f98c7819d924c0340ef55b4468dcf4f6c7e655ce7e736690e0ab5d138e2f8d
+FR · Ministère de la Justice · Autorité de certification personnes 6 · 2030-05-22 · 490a19e9b039b0b25379b84d12d2db1fe598d802e4d2f76a26c47c4f9d678b21
+FR · Ministères économiques et financiers · AC AUTHENTIFICATION ET SIGNATURE MEF QUALIFIEE · 2032-03-10 · 87172a8e152cd4c660a2a1c7660912d211c70e592b3fac0ef51150ff772a0c82
+FR · Youtrust · YOUSIGN SAS - QUALIFIED SIGNATURE CA · 2028-09-26 · 947253fd2ba617f14fb0930d9db35dc41c1baf88834f651b6e56164eef6cf3f8
+HR · AKD d.o.o. · CERTILIA · 2038-01-19 · 8bbd30d01c73e6eb71643638f7c9c2e23755decb7a696164d6a7449ddd48440a
+HR · AKD d.o.o. · HRIDCA 2025 · 2038-01-19 · 9b6f0e26a862c0ee4e7539421009fe0d348561790e579c30c7e6e59172e6a5f0
+HR · AKD d.o.o. · HRIDCA · 2030-06-01 · 558f46ff83b6dd3ccd0ceba5db7bb1803c830ba74c3c8d7db41e1218e8834ab4
+HR · AKD d.o.o. · KIDCA · 2031-12-28 · 2086b14325b7f2260e2829f8380b0c48b4136c204a877aced69aaca5d8ad8fde
+HR · Financijska agencija · Fina RDC 2020 · 2030-11-25 · 4140b70629fda4b8a36fd53fb0aa53237157869931b8b2308fd05df3ff7d78ab
+HR · Zagrebačka banka dioničko društvo · Zaba QCA 2024 · 2034-09-04 · 1c2ac10095a66b71ae36f2815c2cbb1a948d9e92f9bd9f04dc4e5cafa7eb9b81
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified KET e-Szigno CA 2009 · 2020-12-17 · 54d0947a37d535619e6a77c69f4f795563f43b2a59dec08fea34c363e5fe6f59
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified KET e-Szigno CA 2018 · 2029-12-29 · d9e445b22c6fcb37b296fcd1331486569651a8db98071753fefc73d2c97bf732
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified KET e-Szigno CA 2018 · 2029-12-10 · e835477dbc50a22210988e4c9fe93cd56866c864df946eff56cc528220816190
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified Pseudonymous e-Szigno CA 2009 · 2029-12-29 · bcad9bec74af54cac4839722e3b6ca774bd9ca74c43911a4c28fa9f924d9be67
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified Pseudonymous e-Szigno CA 2009 · 2029-12-29 · f8684d2812ba98a52fe94528c4cb152378a2d73a828810a8c7b8529875c64674
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified e-Szigno CA 2009 · 2029-12-29 · 78a8c3e45b35cdb7d35410751773a9753ceb86612a92b25607743154b8e85f7e
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified e-Szigno CA 2009 · 2029-12-29 · b884ed6527433687627d35157e904690d2dff6a5dcd3ce267bbaf159c06f5054
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · Qualified e-Szigno QCP CA 2012 · 2029-12-29 · cfcb60c1f0180c68e3ea5d24b4a05e9d9900d87c3d83d503ce1690b3c1656458
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · e-Szigno Qualified CA 2017 · 2042-08-22 · 5abe5818f6d02f05106c6c355540e1be217c2354b535cf2507bf8515e1a6044a
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · e-Szigno Qualified Pseudonymous CA 2017 · 2042-08-22 · 1648ce4ab1bb65c485cb2236c768fabb865147d426915b92afbca81e9b2ee3bc
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · e-Szigno Qualified QCP CA 2017 · 2042-08-22 · 6081bee5b0df191ac4e265ac0f6f7899f078b8c89f06055ae166af91df70d6e0
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · e-Szigno Qualified SMIME CA 2023 · 2042-08-21 · a40938babd88ff42144b611298e90b3426194099152c49eaa4a8a6eaf42d2dd2
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · e-Szigno RSA Qualified CA 2025 · 2050-09-04 · bc9416fcf40953ae91ffae5beecc06effcbfafb191ecc01a84b01e60955f1ef2
+HU · Microsec Micro Software Engineering & Consulting Private Company Limited by Shares · e-Szigno RSA Qualified QCP CA 2025 · 2050-09-04 · 8474513f02221abda47cc3fda9314ccfde0af281bb45daa781cccde7f4524c53
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Qualified Public Administration CA · 2029-12-10 · 9e48a8b70e6cf4cf7099db8995ee9ef5179911dc8830369bf66518cd5fa8ac01
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Qualified Public Administration ECC CA 2026 · 2036-01-31 · a01af65ffcd95b7f0201513567149d476c88fd059013bbb57048cb3efd5fdb56
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Qualified Public Administration RSA 4096 CA 2026 · 2036-01-31 · f0417ef0002d49add5c019612dcbf02eafc90f6b8ca4fd5227db982bf3386031
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified CA · 2028-07-07 · 5498963dffa651604f467e108e65a183470fa9b557c129ddf8c9d812b4f0bf96
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified ECC CA 2026 · 2036-01-31 · 05ee261e9ff93fa261ca51174b54a2b95dbae6024d221663a1e0590b1a1a5bb1
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified ECC CA · 2034-04-24 · 4282734163bf9ff8424f1eefb06839ff25de67d6c1fd50793691740b6045b76c
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified QSCD CA · 2028-07-07 · 9e4362a918a89009877c7b8b190e763ae012ad47c1cca5fccf166fc092bc2ade
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified QSCD ECC CA · 2034-04-24 · cad759baf84ab3079377c32af8353d08c3c599e76f5adea203e45c42047d6c66
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified QSCD RSA 4096 CA 2026 · 2036-01-31 · 18ec286841619ded7f592097794fbeecb90428ce10236c56c8fff0d020cef9f5
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified QSCD RSA 4096 CA · 2034-04-22 · 3fefebeb17e25d5fc09bac3efbd03a79a979b1ca2ee5faf9cc05470d3bcf3aca
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified RQSCD CA · 2028-07-24 · a59f880816a50886d4d5996e64918dd9d401472aa685d28e7deca5299f05fce0
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified RQSCD VRA ECC CA 2025 · 2035-08-24 · db005d09d59f952f80fa2848fc179754dd4015061acb696728846062e522e4de
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified RQSCD VRA ECC CA · 2034-04-22 · 6360fbe1cc8ba4a24c02db5abea95a17ccf274a742dcb9b4340ae879c54f46dd
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified RQSCD VRA RSA 4096 CA 2026 · 2036-01-31 · 0b0faca6a31afca3dac88960adbb77e5d99b856de56ba5848022bfdf2aade45b
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified RSA 4096 CA 2026 · 2036-01-31 · 19c13bdde4b6a1cbe1304ce86e28243b8c96fdcca6b83eab9aef3170e5ae3ef0
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified SCD CA · 2028-07-07 · 7ce1db7d16e9bfe80693214a3d7c6263aa24789e399017e69ede4802ecf6f711
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified SCD ECC CA 2026 · 2036-01-31 · d9d3ab8106008cc67012a5d585ee7d657e4fe30463265072cadc1e21a9228436
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NETLOCK Trust Qualified SCD ECC CA · 2034-04-24 · 7dca097ab7649e648217d0ade6b33992ebf2dd794b38bccf1b2b5fa52064bb2c
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NetLock Minősített Eat. (Class Q Legal) Tanúsítványkiadó · 2024-10-15 · 6284a03bafae861a30e3a25a030428306f7eb52bd0ba577a1d962a809a830c9e
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NetLock Minősített Eat. Spec. (Class Q Legal Spec.) Kiadó · 2027-10-23 · a5f2fd0d66db4dd77a2914ed3c747cbd97e734cf4e2b6f217fb41aa4eafdead2
+HU · NETLOCK Informatics and Network Privacy services Limited Company · NetLock Minősített Közigazgatási (Class Q) Tanúsítványkiadó · 2021-02-16 · eba22784d20902a9f9af3f640d14889a53d7f3c4b5b0697016b8d749ade97f3e
+HU · NISZ National Infocommunications Services Company Limited by Shares · Digitális Állampolgárság Tanúsítványkiadó (DAP-CA) · 2044-11-23 · 89e9f42886b25325fbab7a920347087dc77f069926a4bda6d357bdbf36cc8f26
+HU · NISZ National Infocommunications Services Company Limited by Shares · GovCA Minősített Közigazgatási Tanúsítványkiadó · 2045-11-11 · da256bcb0a9393bb3bbeab0944892dcfc94ced17d117239cd232545112d4434e
+HU · NISZ National Infocommunications Services Company Limited by Shares · GovCA Minősített Közigazgatási Tanúsítványkiadó · 2029-12-10 · fc7f90c0544a073ec06a82ee6c7052b1c86f38e4ba687bc36fb836bf4ddf00a8
+HU · NISZ National Infocommunications Services Company Limited by Shares · GovCA Minősített Tanúsítványkiadó 2024 · 2044-03-12 · 337b02bc8a40170a9897ac0657ad7fdf3a06a4e6188fd15192081b13edd32822
+HU · NISZ National Infocommunications Services Company Limited by Shares · GovCA Minősített Tanúsítványkiadó · 2043-09-14 · 2b4564c9077ba412ac4710842be86b70c6e28f25d38c2db0b164543046a4b8cf
+HU · NISZ National Infocommunications Services Company Limited by Shares · Minősített Közigazgatási Tanúsítványkiadó - GOV CA · 2024-03-20 · 1dcb52fe7cfcb5c6c56e133e52d7aa38f413ae79fff0f4325da878051294d26d
+HU · NISZ National Infocommunications Services Company Limited by Shares · Minősített Tanúsítványkiadó v2 - GOV CA · 2029-01-22 · f9885503ef87a30f9e95dff53b0baf31b088df0f20e14deeb9c9ef62d452d888
+HU · NISZ National Infocommunications Services Company Limited by Shares · Állampolgári Tanúsítványkiadó - Qualified Citizen CA · 2030-12-18 · f30c01d9ecdfe89631068434ff4c072c13f596e2973784adb3252db62a2a2d82
+IE · Entaksi Solutions SpA Irish Branch · Entaksi Qualified Electronic Signatures CA G1 · 2043-12-02 · 2d270fe83a08e26ac32105231a0ecae2b55ceb6ecd77e880b498393c6db38517
+IE · TrustPro QTSP Ltd · TrustPro Qualified CA 1 · 2039-03-26 · 88b87751c1c24121fa61293b056bc6aeca28afcfc7e98ad1b0f270a41f89922d
+IE · TrustPro QTSP Ltd · TrustPro Qualified Root CA 1 · 2039-03-26 · fef292b6ca091a0f9dd066786af80b71422767ec3a502a42e6b66c0149c37e92
+IS · Audkenni ehf. · Fullgilt audkenni 2021 · 2036-09-09 · 23defccae804624754de5f109052ee442f629a731b00ed785df7d92104d92086
+IS · Audkenni ehf. · Fullgilt audkenni · 2023-06-06 · 605861e1a4fb523dccb8226d3c08867d5f24d608b45b4cf6366c7d0ae3c97cf7
+IS · Audkenni ehf. · Fullgilt audkenni · 2032-11-16 · 3aa76969d88df47c870db33dd911a2ed29df8007f295f8438bdb244c5896dbad
+IT · Actalis S.p.A. · - BNL S.p.A. Corporate Firma · 2014-09-30 · 95ecbc7cb2f4ededadde87a5b7d5913b26a1cc819dcf5bb13140554c010136b4
+IT · Actalis S.p.A. · - Firma Digit. AIPA Cons. Portale San. Ped. OPBG · 2013-09-09 · 56f9d399aef84a484041fdcf673c27be979badc0c5b00ab8bea5fb55d4a6c2d5
+IT · Actalis S.p.A. · - Firma Digitale AIPA - Ascoli Piceno · 2013-09-08 · 57dfcf332e64e6db58017cedb326fa413b1c9312b19c84365f9f9faf0418aff1
+IT · Actalis S.p.A. · - Firma Digitale AIPA - Provincia di Firenze · 2013-09-05 · 28442815c88ce2ab445119e77b3d95e348b144a052812a06481e85afe3a33670
+IT · Actalis S.p.A. · - Firma Digitale Banca Agrileasing · 2013-09-05 · 4105b567891958041544a5685a5fa54bdc5170b07758144aa0af1ee47d6451aa
+IT · Actalis S.p.A. · - Firma Digitale Comune di Bologna · 2013-09-09 · 6159b01abdb4f26b5d18debba99fee80693a7bee96f0e3de0da4148b17d00b44
+IT · Actalis S.p.A. · - Firma Digitale Intersiel S.p.A. · 2013-09-05 · a45401e3199760fd0e1684883571036a5d6df5dd1a3c491a934f27b51b495afe
+IT · Actalis S.p.A. · - Firma Digitale Provincia di Campobasso · 2013-09-05 · 0998ab28897d7e6c4867728d404ee935ea25d0e4aff72041c18aa38b7864e6e4
+IT · Actalis S.p.A. · - Firma Digitale RTRT · 2013-09-09 · 8bc40a21ab7e3a3ffbbdbb826bf347aa3fcb4c7087022268bd09e280c7fc8ed2
+IT · Actalis S.p.A. · - Firma Digitale Regione Campania · 2013-09-08 · 67deb9c22fc4acfc544434fb2448869c9e1764e6e1e67be6a97b6ee5faf3d71f
+IT · Actalis S.p.A. · - Firma Digitale Regione Liguria · 2013-09-05 · 50d7259757f88619fc00933750512a78bc275ff375dd6910c65e6fbdd95c8d88
+IT · Actalis S.p.A. · - Firma Digitale TELCAL · 2013-09-05 · 7581229e2a546ce21a1b56e95e297bc7cbab69b4c7c17254f78ecb4855dbb3b1
+IT · Actalis S.p.A. · - Firma Digitale-Comune di Firenze · 2014-09-30 · e51bd07208c4b7d79f66d0b9e7117fc6fc7785f51243d62bf6a1449ff8c46965
+IT · Actalis S.p.A. · - Firma digitale - Molise Dati · 2013-09-08 · 3a15ecb2abeff1b587f08f36d98fcf38f939be073b78e207b9483c367b2afecf
+IT · Actalis S.p.A. · - Firma digitale Provincia di Varese · 2013-09-05 · 2367590cd16220c235a5264352b2fac77e14085a810461e95df788c77c25d193
+IT · Actalis S.p.A. · - IZSAM - FIRMA DIGITALE · 2013-09-09 · a30ce34053be0320f752144d39a221baac9713136db27913d3e0bf379b310684
+IT · Actalis S.p.A. · - REGIONE EMILIA-ROMAGNA FORMAZIONE FIRMA DIGIT. · 2013-09-08 · 6718ac3bc116857176d70624079a84f54f4df375dcebe15714f7ecd2a9a5ea13
+IT · Actalis S.p.A. · - SIEMENS MEDICAL SOLUTIONS · 2013-09-05 · 4cf392d513b07c1f6ae7a98e7cc9266cc100b074774f5c8efa4d3b16f9f0250d
+IT · Actalis S.p.A. · - Teleskill Italia S.p.A-Firma Digit. AIPA CR 24 · 2013-09-08 · b2eab2bc0a4a91f526b95dbdf43604be59a38dcbeea96e88a6edc8e1f9406b59
+IT · Actalis S.p.A. · ASMEZ firma digitale · 2007-02-25 · 693a034032f97cef40f7fb2ff5312aa93d7e361fb2b496c858e29eb779b34efc
+IT · Actalis S.p.A. · Actalis - Firma Digitale · 2014-09-30 · 96976b6fd2b59117023b59afaf032017c48cdad9392baf33264e982eda084dde
+IT · Actalis S.p.A. · Actalis CA per Firma Digitale Qualificata 2 · 2023-03-06 · acc73559341ce71947ccee9c677042548bf1bac44eb7ba61fca84113293424d9
+IT · Actalis S.p.A. · Actalis CA per Firma Digitale Qualificata · 2016-03-16 · 4359d9de6af2c3f490579c1ba26cad9c246e50f0d1dcdab580bb14a273a57574
+IT · Actalis S.p.A. · Actalis EU Qualified Certificates CA G1 · 2037-04-19 · 2d67cdf7d0c9302f6c1ef2e823df02ef0340aa87c26e918b2ade94fe905ad59c
+IT · Actalis S.p.A. · Actalis EU Qualified Certificates CA G2 · 2037-09-17 · e4c10a68028a7cd51d158f3d98ae9cfc0c8a9ebd7718f95676f44f2b0c24d130
+IT · Actalis S.p.A. · Actalis Qualified Certificates CA G1 · 2022-08-16 · 476187a5db574587a8d5e8984e709758db605b00d07ca636cd421165854226e3
+IT · Actalis S.p.A. · Actalis Qualified Certificates CA · 2012-10-22 · e3afc15bd4c06b4dbd9526167bec3be854e33a0d8c2d6811841004b027a23956
+IT · Actalis S.p.A. · Actalis Qualified Certificates CA · 2014-03-15 · 3461c217546358c61dbef304260a99d6bcb82ee4b3d288da9c7058b14e38a001
+IT · Actalis S.p.A. · Actalis Qualified Certificates CA · 2012-03-01 · 4ac2f1e0a9a5ebc187174143f1597ff17bd3c0405e3eff29a4b16e6246130196
+IT · Actalis S.p.A. · Actalis Qualified Certificates CA · 2013-10-29 · 5dc9ac33c4ca0e3ce82c07b16b96cf7b901d426727a0411c4b9db64b2fc30c95
+IT · Actalis S.p.A. · Actalis S.p.A. - Direzione Commerciale Firma · 2013-09-04 · 79d10397ee0063d6d7e11b3ebc9f8847e3683b5b325928dde39d3a47b49fac6a
+IT · Actalis S.p.A. · CA Qualificata BNL erogata da Actalis · 2031-09-25 · 6c67342ae8916b045c5f9a1d34f510b8bc31f90d03d3012a6704a22467df11ef
+IT · Actalis S.p.A. · CA Qualificata Regione Campania erogata da Actalis · 2032-08-22 · 921fbf654232208231e982c6b6c040f0f55687f84ef5315073b00ad9fa3b154b
+IT · Actalis S.p.A. · Ca Provincia di Brescia firma digitale a norma · 2013-12-23 · 1c31b3f06ca04fb4e741860eb27a7244e0d22b356d35c626c8fdba277badc07d
+IT · Actalis S.p.A. · Comune di Livorno Firma digitale · 2014-04-07 · 0126a4fbf0c31df9d66367693669a9782ecc475eb25ccb46b207d8b01a0e8dbe
+IT · Actalis S.p.A. · Firma digitale Regione Marche · 2014-01-14 · b1b042be4d8d345c9303e0eef5296200b1b45366bd6702f4eb6e765994275435
+IT · Actalis S.p.A. · Provincia di Roma Firma digitale · 2014-04-22 · 0a25116fd6f76b25039a72048762334d503e2f4c06b8c47ead0ba618027f8b37
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC EU Qualified Certificates CA G1 · 2037-04-21 · cd6d570a5757c99ae963349966697762bfa50b36b1461235a3252627caf97d80
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC EU Qualified Certificates CA G2 · 2037-09-18 · 3456a32f3e5c96275db44319b0a835e81754ee523e6f3d19cb5f39f56a53cce9
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC S.p.A. NG CA 1 · 2016-12-12 · 1ee9bc2eda15997f302d23a0e2f4f68569cc065cb3d7d0d6f332d0fc4eca65a0
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC S.p.A. NG CA 2 · 2028-08-04 · 07afd7627785f2d777171956a11673e0257ca46398c542a0281435a3ede3422a
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC S.p.A. NG CA 3 · 2030-10-22 · df2d8ca10ef988423b07adfe0156cd43f4b02b01597ee272395639385cc1485a
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC per Arma dei Carabinieri CA 1 · 2029-02-27 · ac931602b0cde9064a95a51dc1e24df29be6a0b4a705bceebbb3bd8b91c7532b
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC per CA di firma qualificata · 2036-06-15 · 8622f6dd2521bc878b28bee30785543292411e233a7cc63e0899175cdcfe3a2e
+IT · Aruba Posta Elettronica Certificata S.p.A. · ArubaPEC per Regione Basilicata CA 1 · 2033-03-21 · a801f677a073b961e2eeb16856c1a797befbdd4d3c2434ac062b392c8676ec3f
+IT · Aruba Posta Elettronica Certificata S.p.A. · CA di Firma Qualificata per Modello ATe · 2038-03-23 · 556af89ce58cc0537b0c3905c7254be59054ec9829b49b823219343a38b99128
+IT · Azienda Regionale per l'Innovazione e gli Acquisti S.p.A. · ARIA SPA EU Qualified Certificates CA · 2024-06-23 · 9d20777d90b1c1e499f92ed761201162ffd0b575e3d194116e062cb309cfd6b6
+IT · Banca Intesa S.p.A. · Bancaintesa Production Identrus Certification Authority · 2011-05-05 · d65a47dc41e98545118b3c96fe984c82c556c649b1ca9aad2b81f978c0424919
+IT · Banca d'Italia · Banca d'Italia · 2034-11-24 · b29224c320ad97d9d1e6daa014b39f0a3577d4ae97aefe02f4dbb059d08c3640
+IT · Banca d'Italia · Banca d'Italia · 2018-02-25 · ed7d70d017e3b5c215034327fd9a2d53bd464af7bf3de8c173acab47e7fb9ea0
+IT · Bit4id S.r.l. · Bit4id S.r.l. QTSP Qualified Certificates CA ECC 256 G1 · 2046-04-18 · f2e58bfcc63d0da445b13db0fb3d39ebf07c6a2de019fe1b3a72db16fd6a0442
+IT · Bit4id S.r.l. · Bit4id S.r.l. QTSP Qualified Certificates CA RSA 4096 G1 · 2046-04-18 · e1acfd6dcfd86bd2fe4f2ac097338335a5d40d6ec62e81a534c5acce5a727a64
+IT · Bit4id S.r.l. · Bit4id S.r.l. QTSP Qualified One-Shot Certificates CA ECC 256 G1 · 2046-04-18 · 19c56001c4a5f82a94de3fdcc9a2d1e3a66d7dc626b056ef11f470b320fc9c74
+IT · CEDACRI S.p.A. · Cedacricert 2017 · 2037-05-29 · f801c80b1d0995e8366d2dcd144e7c1365cf0fcd4827b892818a3640250000fe
+IT · CEDACRI S.p.A. · Cedacricert CA1 2017 · 2037-08-08 · a7a787e88c3c6b76efb755f6a1abf27da6ac21136d68f694f9b23326321bda0e
+IT · CEDACRI S.p.A. · Cedacricert EU 2019 · 2039-07-10 · 460e09ea06d417eac229d07bd43fb18491fb2e24a2af8681fcf5bf06ffe79a06
+IT · CEDACRI S.p.A. · Cedacricert · 2010-04-21 · fbc2ad037bff8c67252f5d2fcbb51f91d87ae62a30ec29fa0f98d8cdd94eccfb
+IT · CEDACRI S.p.A. · Cedacricert · 2019-06-09 · 7e376504d2df7385c6db20c1315802fab9633cf00a01016cd33a4696da5ebe3d
+IT · Cedacrinord S.p.A. · Cedacricert · 2008-12-22 · 853d20e018ee0c75368cd8561b73a3a22a465fc741612a329e915886db276a4b
+IT · Certicomm · Certicomm Firma Qualificata · 2017-09-16 · 9af054875d1c15bbf6c9cbb7f22a6f4d9a0e983d3ee6bf3ab9488919e57ccbed
+IT · Consiglio Nazionale del Notariato · Consiglio Nazionale del Notariato - Servizio Firma Digitale · 2015-06-24 · a9c896180f41d100b3e5be1ada270722b759870c96f1c88ee19c5ee4289104ac
+IT · Consiglio Nazionale del Notariato · Consiglio Nazionale del Notariato Qualified Certification Authority 2019 · 2039-10-22 · 475f5f5cf6d883f923812acff09fa4d148be60c86fb1f06fe123e2983113e698
+IT · Consiglio Nazionale del Notariato · Consiglio Nazionale del Notariato Qualified Certification Authority 2024 · 2044-11-23 · 4ffa2f9564281e4037561c2d88c57cca9e5db2cfdf4d0d1d4ea956e78596aecb
+IT · Consiglio Nazionale del Notariato · Consiglio Nazionale del Notariato Qualified Certification Authority · 2037-04-06 · 3332ec404f83c0cbc4037f1863b52851eccb315486d6b4187be9c5e16f7d7c95
+IT · Consiglio Nazionale del Notariato · Consiglio Nazionale del Notariato-Firma Digitale · 2008-09-30 · 48e62dca98b5c5495bc130046b58c258cab4cc879659559235b6225c4ec51f6b
+IT · Consiglio Nazionale del Notariato · Consiglio Nazionale del Notariato Certification Authority · 2020-07-15 · 60e4aaf517c94ae63db051f2f7d8f23b2087a45191a5da77a59e205b892ff886
+IT · I.T. Telecom S.p.A. · I.T. Telecom CA · 2008-01-17 · a61399484896d85dfe6c4ceaa26b36ff12d9508d457446ce762d7dbdb78d73c1
+IT · I.T. Telecom S.p.A. · I.T. Telecom FirmaSicura CA · 2013-09-09 · ec40f03b142b432384a67bd36132593ca8b163e00918a612f3a6fcddcfb29ebc
+IT · I.T. Telecom S.p.A. · I.T. Telecom per GOLEM Software s.r.l. · 2013-09-09 · 0f869527a77df1175e21d2e468efd63239f0ad3a4b581090a506e8f649919272
+IT · I.T. Telecom S.p.A. · I.T. Telecom per il Ministero dell'Interno CA · 2013-09-09 · eb9f7ceaf35d9daf0b8fb16dc7fb7c2c2ba49481075ce7eff27e464c62093511
+IT · ICBPI S.p.A. · Certification Authority ICBPI · 2037-12-21 · ed4840ea4b516073b256e4d049da3cae358c4daabbf9269ef146fb4bb037bcdb
+IT · ICBPI S.p.A. · ICBPI EU Qualified Certificates CA · 2037-05-24 · 5da70f12613e8f76f9ddcd67c05d78999a38c62441ec1088de0bba92f4f3a694
+IT · IT Telecom S.r.l. · I.T. Telecom Firma Qualificata CA · 2020-12-02 · a55a6e1792c06a8314ebc5d63fc63eb5469b92945520e8db55c1c24705ff2a38
+IT · IT Telecom S.r.l. · I.T. Telecom FirmaSicura CA · 2014-12-14 · 8845e1f2663dd61c4573bdab76403c2131ae21ec09aaa3e073f4b303fe903e3a
+IT · IT Telecom S.r.l. · I.T. Telecom per GOLEM Software s.r.l. · 2014-12-14 · 0ab867bfc68d88ebf1284f4da7e34875d460220567a794e54f5db6b0323ec4c2
+IT · IT Telecom S.r.l. · I.T. Telecom per il Ministero dell'Interno CA 1 · 2032-04-17 · c6622906a2985f0c28b71d40127d60916509b71c3ecbda82e6db2446df357e22
+IT · IT Telecom S.r.l. · I.T. Telecom per il Ministero dell'Interno CA · 2014-12-14 · aa524a7024c36ee1dd82d47abe02860cdfebb3d6149b389cdd79d19f5401703a
+IT · In.Te.S.A. S.p.A. · IN.TE.S.A. CA - Certification Authority · 2030-01-09 · 16820bb0b35c4525acb9524cdcbce1918a25cd65102bc02a4f15a4ecd677809a
+IT · In.Te.S.A. S.p.A. · IN.TE.S.A. Certification Authority · 2025-03-30 · ffaeceb739e13b3fca24a635331b8cb8901fdf4d853ef08be422476bf39eeac5
+IT · In.Te.S.A. S.p.A. · IN.TE.S.A. Certification Authority · 2035-06-16 · f9bdfd2b1f311ee21f78c8adcc37975e77e4d88a1fe4ef588ae835668f1ab00b
+IT · In.Te.S.A. S.p.A. · In.Te.S.A. - Certification Authority · 2012-04-29 · 9bcf0db14d58aab0097a1974c188248adf446bf8952c76d60e965872a98d5aca
+IT · In.Te.S.A. S.p.A. · In.Te.S.A. Certification Authority · 2046-07-05 · ee43b2438545146516d50bfaa4f3553285cc0b62be40c8a51fcf4bf778789b7d
+IT · In.Te.S.A. S.p.A. · Intesa SpA - eIDAS Qualified Trust Services · 2040-03-18 · 0573232e057703aaea03141d12e20eae99b56f984d621b4e360dc08353c4c95c
+IT · InfoCamere S.C.p.A. · InfoCamere Qualified Electronic Signature CA · 2035-12-04 · 75e91d5f080c6e4b1a01fef7ef94168b4beb7e9017eaedec8371cdc4a72f9820
+IT · Infocamere SC.p.A. · InfoCamere Firma Digitale 2 · 2009-05-29 · 645282bb50f826ab03da159954862dc8ab28025236673ab435c90bc07f4a6a76
+IT · Infocamere SC.p.A. · InfoCamere Firma Digitale · 2006-07-07 · 845c0bb5384f873972a62bea7b5123c68ee9fce3a3d572a8c8e68603dbd0a644
+IT · Infocamere SC.p.A. · InfoCamere Firma Qualificata · 2016-03-24 · 5e8517c2b2abb6be1bb3d3924a7ef2b2ce8d7c4dd6bbb19861ed7273c9a51324
+IT · Intesa Sanpaolo Bank S.p.A. · Intesa Sanpaolo Production Identrust Certification Authority · 2015-03-30 · b59de5ba6936f637b38ec8965da4a747662d08c65acdf51506cb2fac9a7eb857
+IT · Intesa Sanpaolo Bank S.p.A. · Intesa Sanpaolo Qualified Electronic Signature CA 2 · 2036-05-19 · a1ec6efe189d18990d883ad740cf885ded5f04c6f9cb166470b6b33605da5797
+IT · Intesa Sanpaolo Bank S.p.A. · Intesa Sanpaolo Qualified Electronic Signature CA B1 · 2041-03-07 · 5ea7d5d3f83e40e74840f077b698c232cf0e22296dcda5cab153dbba6459f53e
+IT · Intesa Sanpaolo Bank S.p.A. · Intesa Sanpaolo S.p.A. IdenTrust Certification Authority B1 · 2035-03-21 · 645e76b1e3592373565d36ca78c2f166683e211111faaeb2cc2bcd095c46260a
+IT · Intesa Sanpaolo Bank S.p.A. · Intesa Sanpaolo S.p.A. IdenTrust Certification Authority III · 2033-02-02 · 6c79ab93a2374f173f9173b235d3f45eaa6c394ea489b0c013ef7e8e06c0f233
+IT · Intesi Group S.p.A. · Intesi Group EU Qualified Electronic Signature CA G2 · 2037-11-18 · 6cf9edcaeceb9b72506fb59d08d8706d62fb9fddfb13af1c0a7f729699c17c4c
+IT · Intesi Group S.p.A. · Intesi Group EU Qualified Electronic Signature CA G3 ECC · 2045-11-13 · 15183e0dd0e8eb7a58963a0c2a6866c6d72086ba8c27839134b7f8b8875f1658
+IT · Lombardia Informatica S.p.A. · Servizio di Certificazione per la Firma Digitale - CA1 · 2016-09-02 · de52b898e68950061f4a4ff90b093b64b4505f74b2842c39f910a5d96a6c4a7b
+IT · Lombardia Informatica S.p.A. · Servizio di Certificazione per la Firma Digitale - CA2 · 2022-10-11 · c291c83e354a8ab9ca0371448c442d41ee5d705ecc697e8c8f876a3f813b1056
+IT · Lombardia Integrata S.p.A. Servizi Infotelematici per il Territorio · LISIT Servizio di certificazione per la Firma Digitale · 2016-09-02 · 3c5b8cf7aa73f16c3709ec0f52662745787120a65b08ab72a530a8157d2ea7c8
+IT · Ministero della Difesa · Ministero della Difesa - CA di Firma Digitale · 2044-07-15 · 053aa9ae51a7b609cc961e58bdfd9e85b60e973adf44aec3f02358587c3031b7
+IT · Ministero della Difesa · Ministero della Difesa - PKI di Firma Qualificata · 2021-11-08 · 201ec6b0f8a6e5bd78ac101e37e9392a3540e346b6ad3761a209c88b102f909e
+IT · Namirial S.p.A. · Namirial CA Firma Qualificata · 2030-11-24 · c02f95f78af80b249a3481ca41924ae60d7663867c5f22ff8437a0e8cc344137
+IT · Namirial S.p.A. · Namirial EU Qualified CA · 2037-06-29 · 1b16d5e86723821ed2d4c61a0f5e583f3970787e522f3ff9a5ac5d581673624a
+IT · Namirial S.p.A. · Namirial EU Qualified eSignature · 2037-05-31 · 171c70cf85ac94d8627504e63d34f5edf887f1a0e4510224b816821190ad63a4
+IT · Namirial S.p.A. · Namirial Qualified Electronic Signature CA 2023 · 2043-05-18 · f898c445bc28deb45af50668be3da1ee45cec1f12d8dc930c9ad8e388aeaf9ec
+IT · Namirial S.p.A. · Namirial Qualified e-Signature · 2036-07-19 · 45d28361d617b780f7e939761d77ded2a66bbf03b173ad1ab4a43c2d86611613
+IT · Notartel S.p.A · Notartel Qualified Electronic Signature CA 2021 · 2041-12-07 · 117d766d5584f81e34ff14909c5d00125ea6555abff6f920f105558e0e8390c5
+IT · Poste Italiane S.p.A. · Poste Italiane EU Qualified Certificates CA · 2037-03-07 · c82378be2dc088471a4945f19a6afc403e5a1726fb25f3486c2f45646fa4d6ee
+IT · Postecom S.p.A. · Postecert per Camera dei Deputati · 2014-03-10 · 255b15acfe0ee96ee452353c2c92c5bfe13fb699783e350eb6cb7731a3607e29
+IT · Postecom S.p.A. · Postecert per Regione Emilia-Romagna · 2013-10-27 · 69fa3b211571427235fe64e54286a8b878cc74ad765d75c05869e59454701ee9
+IT · Postecom S.p.A. · Postecom CA1 · 2020-09-28 · f8065add2e618ae5f53dd5975d99160175d43f732e37d95fa03e9b142ebdc902
+IT · Postecom S.p.A. · Postecom CA2 · 2016-05-10 · 61579af4e6447ad67ee8199048379bff5c84580257383e0fa0afe874bdd23cbd
+IT · Postecom S.p.A. · Postecom EU Qualified Certificates CA · 2037-02-02 · 31894689de777f8ebafa377ee518858b18d74ef46e6cd00bda2246be5a0fe2fa
+IT · SECETI S.p.A. · SECETI Certificatore per la firma digitale · 2010-09-14 · ff3e6067b6fc567ccf9eb711321e1bc3af392dda12829aae3e97d3a909b1ee02
+IT · SIA S.p.A. · SIA - Servizio di Certificazione per la Firma Digitale · 2010-12-31 · b5c24b769bd7ff7b60e6fe9e707db31a0a81f36b9f97e4ed3b401881cef47c37
+IT · SSB S.p.A. · SSB Firma Qualificata · 2010-02-23 · 5421b3be8fbb4250285500dc6360554682a00022581663d3610f37850fc9b043
+IT · Sanpaolo IMI S.p.A. · sanpaoloimi Production Identrus Certification Authority · 2011-01-26 · 1d93790e7d46ce7097db1526fa88d837f7fca7a37101cb8b85d152f7d6b5fbb4
+IT · Sanpaolo IMI S.p.A. · sanpaoloimi Production Identrus Certification Authority · 2013-12-11 · 929a399f4dad0d57a5db22fdc52699053bd8ec656fd31f044714b8518023c0c6
+IT · Saritel S.p.A. · Certificatore Saritel · 2006-03-26 · c7789d712dc90f74ad958837ab52ad8da57856470b90b38731b3c49a7c2d4e99
+IT · TeamSystem S.p.A. · TeamSystem Qualified Electronic Signature CA 2023 · 2043-05-16 · 20bccf103d2f447fd972687d1b7b9addb70482aab3821762f6c3688f1680d900
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies CA 1 · 2035-05-12 · 737fbaf12d783e7199d3b27b3ee67ca018f88f1f973abdba70683a1ae323b598
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies CA 2 · 2035-05-12 · 6f21f21bb31e5ec5498567800b06c551a3a5511c6ef7383042570895ac14eaeb
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies CA · 2033-11-27 · 37ed6207fdf94317d039bfab21cdcded554da3961604f631e009afc0fb901f38
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies QTSP CA 1 · 2041-04-20 · fa286ad2e519466fa500bae39b25f340fd6109d7da116d4f63669a3630e3629a
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies QTSP CA 2 · 2041-04-20 · f37ce1076987abd26283df96128207e6bdb6b519c177d64a040f3fa04e7a2c83
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies QTSP CA · 2041-04-20 · 48bc09d10781fe44bb4b947ddc7a37572e8b9930d6c02d886484a603afcd0a1f
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies eIDAS CA · 2038-08-01 · 65625b8766b6a35f94b294f7a0678e233cf4b756278dd941631c82d371a2ab0b
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies per il Ministero dell'Interno CA · 2033-11-27 · a406b7bfb6776fe503be18c0e6e709f8a5bea29d088a4e7abd483d4661b3ac60
+IT · Telecom Italia Trust Technologies S.r.l. · TI Trust Technologies per il Ministero dell'Interno QTSP CA · 2041-04-20 · 7b7caefee61e601179b2cce85309b0c57c57ba12ff40abe46ace1bb6ae4892d6
+IT · Tinexta Infocert S.p.A. · InfoCert Qualified Electronic Signature CA 3 · 2032-12-12 · d0557b66d35b342a186edf9465363ef62020faad8247f4be845ceedb297094bf
+IT · Tinexta Infocert S.p.A. · InfoCert Qualified Electronic Signature CA 4 · 2036-03-23 · 070561940cd5fb139fa6e0c2bea81d7fc0a105597d06cb9960d249fa759b702b
+IT · Tinexta Infocert S.p.A. · InfoCert Qualified Electronic Signature EC CA 4 · 2036-06-07 · 07c10f3416d9cb77b339eaf8078e487196527a2223ef31fcf22a9a7fd18b1e70
+IT · Tinexta Infocert S.p.A. · InfoCert Firma Qualificata 2 · 2029-04-19 · b689bfcfdaee078405383971e848c3d077457cd0ec6b685550f10ed250f8fdc5
+IT · Trustitalia S.p.A. · TI Firma Digitale CA - G2 · 2011-05-25 · 6a38f907a0b9ebb55bc7b2250af8ddf5faa9749b77983f38571027c3ce398fb7
+IT · Trustitalia S.p.A. · TI Firma Digitale CA - G3 · 2009-06-27 · a3f0ae891c9e724adea169dcbb0fadfe11a2037a5ea970ed0263938ef24503e8
+IT · Trustitalia S.p.A. · TI Firma Digitale CA · 2004-06-15 · 1029722ddf44b0a78e4550fd78af4f4c528e2594fbc49bb75a1c1582b3b50058
+IT · Uanataca S.A. · UANATACA Qualified eIDAS CA 2020 · 2040-04-02 · e03d704511390497b51183da532f1b1ac0f596d444903bd571b78a7c03f814ae
+IT · Zucchetti S.p.A. · Zucchetti Qualified Electronic Signature CA 2 · 2037-12-14 · 02d98a398506c6fd7d8b10ea8b9041fb2e4e7f850c78eeeebd8149926e9fefd0
+IT · Zucchetti S.p.A. · Zucchetti Qualified Electronic Signature EC CA 2 · 2037-05-20 · 9e27c472b49869a0d9a5205e14f2198cebf127b2cf4ac5f688a154033522194d
+IT · Zucchetti S.p.A. · Zucchetti Firma Qualificata · 2027-11-05 · 9568c702a2d18564eaeee8937b7958b2787e5bc71f0d6fdb6392f2d95d93b575
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA ECC · 2033-05-29 · 9716c6dda3a46565302a12fc6229c7fa0a01a623414c59a96c8b108bf770b6bf
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA-A · 2027-02-18 · b3b9c8591297db3b9e57013ddebddf486758f322072af0d1d19a0781069e4c9f
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA-A · 2024-12-17 · 113e3fe44dfd6d4b196bb45736094a04504b377a650e70092d8d2e0247c507d6
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA-A · 2021-12-29 · 2bb9f0a723f1bc35d67935a579840563d872e5923e7b12d474e0382a9f1bb537
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA-B · 2021-12-29 · 2c632ea2868b84b4b97bf0c70604cf3d04521c6b4e8df199c0261f09c2df9fc8
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA-B · 2024-12-17 · 465b11afe07372131f06078c8db5876b5edc80a2174c7fddb0ca01aadc3157f2
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · ADIC CA-B · 2027-02-18 · 6c0769c7ae3e971eb5163f766e7f9ca0121dc68e4eab03565d9fbbf2d944a77a
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · OCSP for ADIC CA-A · 2024-02-18 · 371ceb912cfecf1771f2f8145f33df18c1db4678ece157185f8fc67a4209ab54
+LT · Identity Documents Personalisation Centre under the Ministry of the Interior · OCSP for ADIC CA-B · 2024-02-18 · cc6262660fef5f7e843d7a0dd750c20fb66616ab25668d4f28f7c3d4ca9daf59
+LT · Migration Department under the Ministry of the Interior of the Republic of Lithuania · MD CA · 2035-08-27 · 2d220466c19e16ed4b7bc05ff49a21c6f146778fd40176970906d79fc24e2070
+LT · State Enterprise Centre of Registers · RCSC IssuingCA · 2026-05-25 · 1670585bb2d77bcc89007890ce8ba37c30b193cd30507b101ab5c2150bbc80e6
+LT · State Enterprise Centre of Registers · RCSC IssuingCA-2 · 2030-05-20 · 9b40e3ff7685ea3a6b27fb9daba12bceb769d1bd94561d9e735923dbc1e928cd
+LT · State Enterprise Centre of Registers · RCSC IssuingCA-2 · 2034-05-05 · bf62c1e467ca553b2ed4b5c53af2cba526197fa1db02a24ec35390dc2087f6df
+LU · BE INVEST International S.A. · BE-YS SIGNATURE AND AUTHENTICATION CA NC 2 · 2030-04-23 · c909a9e7a24fabf3c94ecf85c416a55c27ba8b6ff938f46b2f5cb892c5d62e84
+LU · LuxTrust S.A. · LuxTrust Global Qualified CA 3 · 2035-03-05 · bed0f19ed46d94900d2a9fcd7c6f660b61ff7588d8b71cf8f279d5faa3021ccf
+LU · LuxTrust S.A. · LuxTrust Global Qualified CA 4 EC · 2048-07-27 · 30bfb54335dc72fe94f0613437b19cd73338724d06b07100f3deab0343e70a53
+LU · LuxTrust S.A. · LuxTrust Global Qualified CA 4 RSA · 2043-07-27 · 5ef71f5ebd4ee112847aeac115114e6271dc47080b4a2851fa419a09dd15c5a1
+LV · Latvian State Radio and Television center · LV eID ICA 2021 · 2030-01-29 · 292efebd081f3c5de8d263b72096aa385ff65efa4d3b0fb0a1f821b54679a431
+LV · Latvian State Radio and Television center · LV eID ICA 2025 · 2034-01-02 · a14385c34d57b964850541e52292b9d7b81b130ad6723b207f7fbbc4e76352cc
+LV · Latvian State Radio and Television center · eParaksts ICA 2021 · 2030-01-29 · adecfba900af836536a21d4f30fba95628ae18bf2c139cd9a59af131e4497cf9
+MT · Malta Electronic Certification Services Ltd · Malta Citizen Electronic Identity CA · 2032-04-11 · 1e193faba100f9398f0eebf106db8d5a252dc23a8422ae42a4f2b042769ed8bf
+MT · Malta Electronic Certification Services Ltd · Malta Citizen Electronic Identity CA · 2042-02-18 · 80554339dd90bc66ed294a01dff87a649d974ca4d24b925fd5f6ebd0830d5ac6
+MT · Malta Electronic Certification Services Ltd · Malta Citizen Remote Signing CA 256 3 · 2030-06-26 · 138e8b33deecfc414408c5369b8389203572d4081f65dbacae82fd5848701015
+MT · Malta Electronic Certification Services Ltd · Malta Resident Electronic Identity CA · 2042-02-19 · ea4d4d7f71244ff77ff5201d99abe2d10620e1dbc6a83b8f8b7313834b8c509a
+MT · Malta Electronic Certification Services Ltd · Malta Resident Electronic Identity CA · 2032-05-03 · ff057b572f3e09ae06bd8fe58c7cc9cf18e9915e73a647de1efdcf8352c0f75a
+MT · Malta Electronic Certification Services Ltd · Malta Resident Remote Signing CA 256 3 · 2030-06-26 · 387e481f00bb795c3a7d5ee43a20b4e534a4ddc17b4373744f308718ebf57440
+NL · CIBG · UZI-register Medewerker op naam CA G3 · 2028-11-12 · d8553a2880e96b7aa4c7413dd903afd3d580504695dd26a168fd48cce7b1474a
+NL · CIBG · UZI-register Medewerker op naam CA G3 · 2028-11-12 · d28db435e31212a3bdccf87620f6544b99a9c02328bf983e882fd0627a1d130f
+NL · CIBG · UZI-register Zorgverlener CA G3 · 2028-11-12 · 3ead4f72f06f1054881d2728de033a8e13fade6bd165084018eb943c17378daa
+NL · CIBG · UZI-register Zorgverlener CA G3 · 2028-11-12 · 507db60d263d3d09d283de2e3aa435dfd8775e52bc335702e3832bbb57ec1cbd
+NL · Cleverbase ID B.V. · Cleverbase ID - G4 PKIo EUTL G-Sigs NP - 2025-2 · 2039-05-18 · 477ce0caa36b5ced7d7dd475e157ef430eda968e1e0ead2223cc71012dbd776e
+NL · Cleverbase ID B.V. · Cleverbase ID PKIoverheid Burger CA - G3 · 2028-11-12 · de0a92e5435b613208dc435ecc7158bf28f420a93e0a91d5965972053f523549
+NL · Cleverbase ID B.V. · Cleverbase ID PKIoverheid Burger CA - G3 · 2028-11-12 · 5c80e569fcee93f15a2bc0435102b26a04f5aa1ec9912c13a05881c1aad502d2
+NL · DigiCert Europe Netherlands B.V. · DigiCert QuoVadis G3 Qualified Europe RSA4096 SHA256 2023 CA1 · 2032-03-11 · b36425f1491b2ee08ec87b69c23ea6a76ebf769c4c34fe3798a4cb9a1990e070
+NL · DigiCert Europe Netherlands B.V. · DigiCert QuoVadis PKIoverheid Burger CA - 2023 · 2028-11-12 · 66388ee649cbe920fd949fa9b77e2aa45b5dec4120b8ffab371b0c9c5e38c1c1
+NL · DigiCert Europe Netherlands B.V. · DigiCert QuoVadis PKIoverheid Organisatie Persoon CA - 2023 · 2028-11-12 · c8c77ecf368d73214d50d88384464339e6f8e59f34b47e39e7965f4e5787cf1d
+NL · DigiCert Europe Netherlands B.V. · DigiCert QuoVadis PKIoverheid Private Personen CA - 2023 · 2028-11-12 · c3fb1a9e37b754e6fe2e313d8d33838e96211087958f70616f49b812ffff6a8d
+NL · DigiCert Europe Netherlands B.V. · QuoVadis EU Issuing Certification Authority G4 · 2026-06-13 · 0dd818228990d83fce9f9dca7b5cc44ed318edd16399987ea893877ea52de11e
+NL · DigiCert Europe Netherlands B.V. · QuoVadis EU Issuing Certification Authority G4 · 2029-05-13 · 7f93e8e4bee47624ced4e8384dba96c4828d461d787d0ae3eb316de985d51c6c
+NL · DigiCert Europe Netherlands B.V. · QuoVadis EU Issuing Certification Authority G4 · 2029-10-06 · 1d24222b5eec71fe99be9d700fa5ff72312db3eb0fcb4a4f3bcc135da36c1355
+NL · DigiCert Europe Netherlands B.V. · QuoVadis EU Issuing Certification Authority G6 · 2029-08-10 · 19b74b7e41ca73465832838a14eb432c4826f1b15def42b90aae9f8fab8b79b3
+NL · DigiCert Europe Netherlands B.V. · QuoVadis PKIoverheid Burger CA - 2021 · 2028-11-12 · 3ac3db2c474fc34fe8011c5a01f622824c6f8b11076f56192ac701dae3d70534
+NL · DigiCert Europe Netherlands B.V. · QuoVadis PKIoverheid Organisatie Persoon CA - 2022 · 2028-11-12 · 56521521e7ea27eaae33f0095d5b871cda3af4a80a62e08594cbad6ef2806307
+NL · DigiCert Europe Netherlands B.V. · QuoVadis PKIoverheid Organisatie Persoon CA - G3 · 2028-11-12 · 15073c6bbdc74699a88518c27a57c956e5e23d6ca9619e521a468c7873de4f8a
+NL · DigiCert Europe Netherlands B.V. · QuoVadis PKIoverheid Private Personen CA - G1 · 2028-11-12 · a5f7150bc358d1498bfdd8eb39732362dcb6a903f57451b930363bdfaf835ba4
+NL · Digidentity B.V. · Digidentity - G4 PKIo EUTL G-Sigs NP - 2025 · 2039-05-18 · fcf366f4b228006be3eabe68d2a57b765838f872bd50f4c20dac6f75e43762d4
+NL · Digidentity B.V. · Digidentity BV PKIoverheid Burger CA - 2021 · 2028-11-12 · 9c64e24d2caaa8dd45ef99ba62277ceee6005c663624514b8c770e2d075bb611
+NL · Digidentity B.V. · Digidentity BV PKIoverheid Organisatie Persoon CA - G3 · 2028-11-12 · 533fe97eb45fced24049e41efe9db254a5dd9d90dfd53c9512c6207edb21d82c
+NL · Digidentity B.V. · Digidentity Personal Qualified CA · 2043-07-04 · 03e1aaef72329b4da1fcf0ba75fcb7b2f2f34b25aade701aaaeacc0f65a3b4c4
+NL · KPN B.V. · KPN BV PKIoverheid Organisatie Persoon CA - G3 · 2028-11-12 · a9b5698c5263beff3d60720dc1844cb95d16f06e04268bce3be4d60282b01ef9
+NL · Ministerie van Defensie · Ministerie van Defensie PKIoverheid Organisatie Persoon CA - G3 · 2028-11-12 · 5f6caa44a4663c441dd92c8b6655fbf97cf6e1d6934db8f5f8d97adf7033faac
+NL · Ministerie van Infrastructuur en Waterstaat · MinIenW PKIoverheid Organisatie Persoon CA - G3 · 2028-11-12 · 5fbf6ed4f0f87ada65fae7aaab4ad9e1b5a586939aedfb39a4926be7f65c650c
+NO · Buypass AS · Buypass Class 3 CA 3 · 2032-09-25 · c49c350e5a8205e063e74c554a994335b8435c996527d4ef1a2b0c7b51584b2d
+NO · Buypass AS · Buypass Class 3 CA G2 HT Person BCSS · 2043-03-23 · 5c7132d1bba73050f70eba7b72d141bffa2ee420ae2f690c37c42c979cb5a286
+NO · Buypass AS · Buypass Class 3 CA G2 HT Person · 2040-11-10 · 994de1799320be8340f86683709bf9cae4284838c6f0aabe3a46d99adb009b51
+NO · Commfides Norge AS · Commfides Natural Person - G3 · 2041-08-14 · ff91a738cab7bbe1bcd84c26d8c27739e0ec2f4a8ec1779546171962690d4046
+NO · SCRIVE AS · Scrive AS eSign CA Aceymac · 2035-01-10 · 1bd349fade50bcb96eb5dabb3162c58fb512d9ba162a76dd0f04a637dfa4e30f
+NO · Stø AS · BankID BankAxept CA 1a · 2036-11-24 · f8e015bbc1e9c4b8498904198577fde4525580b5391b13553c2917c4c90e5adc
+PL · Asseco Data Systems S.A. · Certum QCA 2017 · 2028-03-15 · ed380189eb280f5d86c914bfdd28d89795e5676ae893f3c3d75b12f3e42cc914
+PL · Asseco Data Systems S.A. · Certum QCA G3 R35 · 2035-12-13 · 4b2174cba8c9153bb408246e5ee8ecaa398349c93c012d77997b8faa0721f19d
+PL · Asseco Data Systems S.A. · Certum QCA2 2017 · 2028-03-15 · fcf4f525bf92bcf4ab4ddaa66f8f5d70a1dcb4d95b33c18cda2be4c8ef3e9538
+PL · Asseco Data Systems S.A. · CERTUM QCA · 2020-10-26 · 3a634bbc04fc27dbf47ce9ae48d045b246d57c35899ad77be90662ac56c66eee
+PL · ENIGMA Systemy Ochrony Informacji Sp. z o.o. · CenCert QTSP CA · 2034-09-15 · 6c98264040cef300d56572cc523e5af1ee27b8dde5abd90389ded74436af9636
+PL · ENIGMA Systemy Ochrony Informacji Sp. z o.o. · CenCert QTSP CA · 2028-05-18 · c3046bc4e35d13155f09fed9deb605b58fdb93623be5c34ce68f4b73dc3cf68f
+PL · ENIGMA Systemy Ochrony Informacji Sp. z o.o. · CenCert Centrum Certyfikatów Kwalifikowanych · 2019-03-06 · cd355c72a7d83cdc4941fe719fb493ad9aa29e7103b61b2f66c13bbd50515843
+PL · ENIGMA Systemy Ochrony Informacji Sp. z o.o. · CenCert Centrum Certyfikatów Kwalifikowanych · 2020-10-26 · 3035777a2ab75df507e37563960e2fe75344330d8f15381f25e7a18a2ac391f5
+PL · EuroCert Sp. z o.o. · Centrum Kwalifikowane EuroCert · 2028-02-14 · d142fae2e28a3d82503bde59c93b1e00c677c6196e63264f5d26a1d801fc6317
+PL · EuroCert Sp. z o.o. · Centrum Kwalifikowane EuroCert · 2028-03-14 · ad73b87ab9b9e4e28b99ea56e6c8c886759c77bc9da65a3f98c94ccbffafc272
+PL · EuroCert Sp. z o.o. · Centrum Kwalifikowane EuroCert · 2036-05-08 · 8e886cfa83280e34a28f9fc1e136049925fce51d15d920ec206b163fa6f1672d
+PL · EuroCert Sp. z o.o. · Centrum Kwalifikowane EuroCert · 2033-02-14 · b043295f0124d40f8677fdf2edad0b34812a469d4286c9239730649530100de2
+PL · EuroCert Sp. z o.o. · Centrum Kwalifikowane EuroCert · 2020-10-26 · a8339c7bf6003aea6b343df9e5792663c1a5fb9ff4966433b0923e0bf64256c1
+PL · EuroCert Sp. z o.o. · Centrum Kwalifikowane EuroCert · 2019-01-14 · dba14815c01f2457932fd2e33c35db8b2360422e33e5a121369b249592012076
+PL · Krajowa Izba Rozliczeniowa S.A. · COPE SZAFIR - Kwalifikowany · 2032-12-06 · 9773e45d7bf11d2ae9211447496673b4e46d074fd5ba2ab271b7d07197def895
+PL · Krajowa Izba Rozliczeniowa S.A. · COPE SZAFIR - Kwalifikowany · 2028-03-13 · 65a05892f6267a1e468cf4e1e547df83c37421fd609fe68c213c44d21dac877d
+PL · Krajowa Izba Rozliczeniowa S.A. · COPE SZAFIR - Kwalifikowany · 2019-08-06 · 9af61df3c40e213df981266427607a68e9508482e3c9472183a469259602ecd1
+PL · Krajowa Izba Rozliczeniowa S.A. · COPE SZAFIR - Kwalifikowany · 2020-10-26 · 028b0acfef6efc8fe71f68619db780363ece5e0079377569b670f636f0921d64
+PL · Polish Security Printing Works · CUZ Sigillum - QCA1 · 2028-04-24 · 4ae393652edaa239d8e2fa51a2f1b7e344fb2745aab1528cfc23bdb178662d8c
+PL · Polish Security Printing Works · CUZ Sigillum - QCA2 · 2037-03-14 · 1b73d8a034e4f437dce3236650d02f4b59f216647979b4da6d048458b3ae0dcc
+PL · Polish Security Printing Works · PWPW - kwalifikowany CA · 2020-05-08 · 08da906198fcd5c6a242b2a6bfff0b5a445655d76bbc65bfcbdd13186c2c6a86
+PL · Unizeto Technologies S.A. · CERTUM QCA · 2019-04-07 · 357579bdf5f9474f22e655a9e418d17eff0b3c11fcf40ad091773be22329c562
+PT · ACIN iCloud Solutions, Lda · Global Trusted Sign Certification Authority 03 · 2028-05-11 · 472a2b232fe9d86b088fad83c25e370427da006e7d6dfa0cf9b3b727d007d3a8
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00001 · 2030-03-26 · 119f0fe4c3ce621a53b6c4f4ff5611a1c9250c4f7ba3de45f4855ff29f4c4615
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00002 · 2031-05-29 · 18911ce23e9398a8b8e75a30bad362bdb1456aa997bb6f5b3b16ebed7c957afe
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00003 · 2032-02-06 · c9ffc6f3157f559c7b5972270362afa99485ccd1293c0ab158eaedaf0db9af67
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00004 · 2033-11-18 · 5943433211120c59caba009a3444bee08498708a345a731eaefb5f46b70d198f
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00005 · 2035-05-30 · 04e15a53993e632fbfa4eff8f2deafa918137754cb99de76db0cb8cfe738f404
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00006 · 2037-03-07 · 1aead5901f50a052a30726d8f699327d0669d4a8fa006fc93df9b85a618b7fa4
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · EC de Chave Móvel Digital de Assinatura Digital Qualificada do Cartão de Cidadão 00007 · 2037-09-17 · 9c0bd10392d1bca3867440373316a862b962abbffba5b98f8a8f5209383f0ab2
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · ECCEQ002 · 2031-02-20 · d4007a68f8206d7207345d000cd51d8881c858b431a92c1d8b57bb3b71d48a86
+PT · Agência para a Reforma Tecnológica do Estado, I. P. · ECCEQ003 · 2032-07-22 · ca9322e0a3c0db4a7d3afd73319bf8f52d180745eb5430ab9143257411e411c2
+PT · CEGER - Centro de Gestão da Rede Informática do Governo · ECCE 002 · 2032-07-06 · 5125a22bac4d9f27a72555af6afca453c70f10f49cc414c8cb2e79ef8ce292c6
+PT · CEGER - Centro de Gestão da Rede Informática do Governo · ECCEQ001 · 2030-01-09 · 2fa669126f5dd15f7f5678658cab49d3a9effbe583799224ba9edacd18c33290
+PT · DigitalSign - Certificadora Digital · DIGITALSIGN QUALIFIED CA G1 · 2033-01-19 · 27bb49d206b6dec161ebb8ea739530e90ac68498d2eea05a7ed9603d1dce0fd5
+PT · DigitalSign - Certificadora Digital · DIGITALSIGN QUALIFIED CA V1 · 2033-01-19 · 4a2b2b0f8429a77e23bcab8ffa253f4c21368cb4aa2a78dbc5d417c6d1d0e105
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0013 · 2029-08-17 · d65ded68a189634d67f571279bd994bcc0c02e2a57a2fd7180673e358d0037c8
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0014 · 2030-03-01 · 1eaf840188b14f9dd12c07aca343e196c38d8f5256b1e36fff519a442bda53ee
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0015 · 2030-06-27 · 38b349379024e07b43bb6c2036ddf3135ebe945136c20837275bc4d025a54704
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0016 · 2031-05-14 · 0cb2dfd0ef4243d9a7dbe32735f55338330c6e0661adcf7049dd3e0c12498173
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0017 · 2032-02-06 · 80a0d9b305176c4292b5842d439bb5d5f87cb6970b48b098f2f49546f897f7b7
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0018 · 2033-11-18 · 947ec40bc41abcb8765b29bc612eafd219f5de5fef2a569bcf73badb2661e094
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0019 · 2036-02-15 · 73a0d6bfaad017084090ee16443266050431b274830c4615819a342c59d28cd7
+PT · Instituto dos Registos e do Notariado I.P. · EC de Assinatura Digital Qualificada do Cartão de Cidadão 0020 · 2037-11-09 · 7828a5b906759a627d31cb628bef8477dd3c7f144e095c263b22ba1283268133
+PT · MULTICERT - Serviços de Certificação Electrónica S.A. · MULTICERT Trust Services Certification Authority 002 · 2030-06-12 · 82cfdae3a70b6e375a96ed3cfc912e81a020104a8ba886272b5963adeca24411
+PT · MULTICERT - Serviços de Certificação Electrónica S.A. · MULTICERT Trust Services Certification Authority 005 · 2032-06-08 · 48a153e21e1b8c64dcbdcba034dab2ef8527a779a1ba2aa238acc48a2c6fcacf
+RO · AlfaTrust Certification S.A. · AlfaSign CA Qualified · 2043-11-17 · 6483f01d5503f688f24ce33e3e1a10d419404e3dfee6f6bfff6ec123b0224088
+RO · AlfaTrust Certification S.A. · AlfaSign Enterprise CA · 2051-01-14 · b71f8c7e70b114143be90ab47e4f1fc0bac351df52bfda8f5206dc6abaa35f76
+RO · AlfaTrust Certification S.A. · AlfaSign Enterprise Root · 2051-01-14 · a1015c4772f062368fd6a6254240fdd5059a88f56231e2e1244928c8cecdc919
+RO · AlfaTrust Certification S.A. · AlfaSign Public CA · 2015-10-07 · ae150d6e474880abee844628e90bf07c65746813c13ea415e1df50e2f4a4ef69
+RO · AlfaTrust Certification S.A. · AlfaSign Qualified CA · 2031-11-30 · 5130e9ad578d1d208c50c7346cebef8b3893841683ee915258464d4e5d6f6cb2
+RO · AlfaTrust Certification S.A. · AlfaSign Root Qualified · 2053-11-17 · b5639b8f444e4f601b7c796450af402741d77d38ce71d62e75c4cf7726c44b47
+RO · AlfaTrust Certification S.A. · Alfasign Qualified Public CA · 2037-08-06 · ba13651789642eb4d9a5e60a0abb3f4ec8546d4cfeb08116c04b1b0ea70cd5bc
+RO · AlfaTrust Certification S.A. · Alfasign Qualified Root CA · 2047-08-11 · 0761e407ab0529e520e520d30e7655e32fae32b624c5065ef3718b5a1195bdce
+RO · CENTRUL DE CALCUL SA · CERTDIGITAL QUALIFIED CA G4 · 2038-07-07 · 00fdd4171e9ce8b1ef5001b3c9a692b4a1d7e7ffb6c213cc7e7c42ef1c339e7d
+RO · CENTRUL DE CALCUL SA · CERTDIGITAL ROOT CA G4 · 2053-07-07 · 85c7fa32069903660f69edd5a63532f182ec5acfda1b156628cd81a76a794185
+RO · CENTRUL DE CALCUL SA · CertDigital NonRepudiation CA Class 4 G2 · 2026-08-27 · 046bdd0835075a19a38f9dfb25b3564dbd83e3c9a2eb56919731c22b5409952a
+RO · CENTRUL DE CALCUL SA · CertDigital Qualified CA Class 3 G2 · 2026-08-27 · 5c9d8aa6503d2b99b2fe1b099e79ea6d49fe0e3ca2789e5e57879d97a8848ba6
+RO · CENTRUL DE CALCUL SA ·  · 2027-05-02 · 52247b025294e03a8df8f138eaec0fce0fbddd55ff1e2bf2b8f1eba194e7868b
+RO · CENTRUL DE CALCUL SA ·  · 2027-05-02 · 9d08eb7caa71856369f2d1ccdffc5773e82d9c96d75aef814c894d55c4fef8ee
+RO · CENTRUL DE CALCUL SA ·  · 2042-05-01 · 93b787329d00f17775495ce6897890a00ae2bebb4fd1a6c897d478bdd9a812d0
+RO · CERTSIGN S.A. · CADef · 2032-10-26 · 47a920fceedad1f874556a3c44f02def1da1b0396d38458becf3e7b6e8bc0158
+RO · CERTSIGN S.A. · certSIGN Qualified 2023 RSA CA · 2030-12-12 · 09e7679f1dd00ecc4592d36a8b42e2465785aafb9491a20d413648b5a54720db
+RO · CERTSIGN S.A. · certSIGN Qualified CA Class 3 G2 · 2025-06-10 · c89c24b415a72c9409667e88fb5e6e92a38d5609c3c99e55d99b4b1d458990f9
+RO · CERTSIGN S.A. · certSIGN Qualified CA Class 3 · 2016-07-07 · 58f65eacd5a7e160ef9410f027339b978bfac97f48d15e3b385c80c534497406
+RO · CERTSIGN S.A. · certSIGN Qualified CA · 2027-02-06 · c670c79bf277af7e7b34a6aa4fa304441833c6bd01a70a7e9b7a2d94c1c1f926
+RO · CERTSIGN S.A. · certSIGN ROOT CA SIGN 2023 RSA · 2035-12-12 · b6a80a71146bc15f8a9cca6b57a793b0c502ddc334d62482669c345854040be6
+RO · DigiSign S.A. · DIGISIGN Qualified CA · 2010-05-31 · f49ee3c92b6e0a2aa81d5aaf90eb7883ee4220d3b67a6ed3d2e7e9784153296f
+RO · DigiSign S.A. · DigiSign Qualified CA Class 3 2017 · 2033-04-06 · 7b864ff738787d15c069d318eb78b085302739327cbc3e416301434e3e9e50b3
+RO · DigiSign S.A. · DigiSign Qualified Public CA · 2024-10-30 · 7f8e1cb3350355131f43b834f52112ae5a726311405881a2bfd45bcf9f53f8d4
+RO · DigiSign S.A. · DigiSign Qualified Public CA · 2021-12-09 · cbabffd281e2779654ed28af2a2a8a787018aaf016378b72ef4006e940b9a13c
+RO · DigiSign S.A. · DigiSign Qualified Root CA v2 · 2031-12-09 · 664b05adfe74d07e3a75ebc8a298d547323433fa0aaf8bbb38febd9a949c72e7
+RO · DigiSign S.A. · DigiSign Root Certification Authority · 2034-10-30 · 75d704c752f3edb5ca18a4f11a5c3c5f6478c617f7b6614374091bbe4da7cf33
+RO · DigiSign S.A. · Digisign Qualified Root CA · 2029-01-07 · b41af4a723bfd76dd76f0c1641982e2d0ddb33a08ebb5238ed4447ed9cc22e62
+RO · DigiSign S.A. · Time-stamp Signer 1 · 2012-12-28 · 8ae7a4088fc94b0cfdc770a86876f5c9737b8579597f2950d9629ba506b0c7c7
+RO · SEMNATURESCU S.R.L. · SEMNATURESCU QCA G1 · 2036-03-07 · 1b275412fd5e386bbddff69a2c67752dccbf1bbf5658ceb997971bab7678d94f
+RO · SEMNATURESCU S.R.L. · SEMNATURESCU ROOT CA G1 OCSP 1 · 2029-03-07 · 5fde65e529784191d0d4ecfd3f1923f5d0ae78589efa36ef1351a8fd078634e4
+RO · SEMNATURESCU S.R.L. · SEMNATURESCU ROOT CA G1 · 2046-03-07 · 9ffca275092f14df361f0f64d0ff85b5af83ac2a9c7760ab03a889f8e2001f3a
+RO · SIMPLIWORKS SRL · Simplifi Qualified CA Class 3 G1 · 2035-09-08 · c1a6f336b1a7f03a5592a3a3a0f39c5736e6075003c71659cec0878dc010fc5f
+RO · SIMPLIWORKS SRL · Simplifi Root CA G1 · 2045-09-10 · 7921baf2d6c42b380f18afb1513246eddbd9c477df3e3841dd88e332823f8144
+RO · Serviciul Român de Informații · SRI Qualified e-Signatures CA · 2038-04-26 · bef1d4dcd9ae4407f7db508bd2c186a3fdbc0de5ae8709898879ebd8f25a3477
+RO · Serviciul Român de Informații · SRI Root CA · 2041-04-25 · 6256743752f0c0cd3df1dac4c5f44a789cb50076424bec94ea5dc86abfce4cf8
+RO · Serviciul de Telecomunicatii Speciale · STS Qualified CA II · 2038-07-08 · 40bdce4ea1e2980e6c2fb435fa4156e7e6cf2b1910197b89fb671dd268cec339
+RO · Serviciul de Telecomunicatii Speciale · STS Qualified CA · 2035-06-13 · b819d0f526851b6a1a8583614fbe8aaebc30a8ab93b9a0ffda10dd6a9e79410e
+RO · Serviciul de Telecomunicatii Speciale ·  · 2042-05-05 · aa53228264e1dd6adb08194fe4c931bd7fd1c54c59b26445409058a8846d4c24
+RO · Trans Sped S.A. · Trans Sped Mobile QCA · 2024-07-10 · 18007ecac2f566bdd3aa84332e15e785034a9157066194c95ee922b4a650ddaf
+RO · Trans Sped S.A. · Trans Sped Mobile eIDAS QCA G2 · 2027-03-15 · d4afa9ca41e14b9660a135ae67ab9ecf573d148ca660c3fb0f1903670a76a925
+RO · Trans Sped S.A. · Trans Sped Mobile eIDAS QCA G3 · 2038-05-25 · 5f1e50432b1835149757bf1ed119f14751b04d843f6adcd34658b61a75061b2b
+RO · Trans Sped S.A. · Trans Sped QCA G2 · 2026-11-22 · d27210634f94cb22ced2ef12e507bc5418bd39aa862cb5d98eb61684955894c4
+RO · Trans Sped S.A. · Trans Sped QCA G3 · 2038-05-25 · 21cd52f9f397b1df06d0aa1343303d42ad42dc53d5bc1e5a4108be99e43cca73
+RO · Trans Sped S.A. · Trans Sped QCA · 2023-01-02 · 4855220002bce218101315ce272cc1b4a5f4dae037032f63305ef90886701c67
+RO · Trans Sped S.A. · Trans Sped Root CA G2 · 2031-11-21 · aa1c0aece5d897485444ac9da96950d827ed492b66490239204873f97beca357
+RO · Trans Sped S.A. · Trans Sped Root CA G3 · 2048-04-19 · ba3532e38ac324bc525b0e889b1ea5f0da6f1c52a81777a3df2767093c7b2ecb
+RO · Trans Sped S.A. · Trans Sped SAFE CA III · 2028-07-24 · 32e3ee194bb52e5f9a39a78db6f52d28bd961e427e2360f152d6317ebbe4b71c
+SE · Fourthline Trust Services AB · Fourthline QCP CA 01 · 2036-04-22 · e31eaccbd3f297c3171de7e842fa301bb9c1afc37c157a692c9278ae145bf20b
+SE · IDnow Trust Services AB · IDnow TS Qualified Electronic Signature CA 01 · 2040-07-26 · 679bcc7e7cc84947035f4c0bf3d28f191c9d212fc179e2ace872aa024c6cac31
+SE · IDnow Trust Services AB · IDnow TS Root CA 01 · 2054-07-23 · bde897066a2b0f8bd2b2047aa5f7eac5ca113d42a2938714845d6d23b0cc9802
+SE · ZealiD AB · ZealiD Issuing CA 2020 · 2035-05-20 · b58b4855be55862c41cefe5a415770139b72c06bbed2c4335f6dff70cb29518c
+SI · Banka Slovenije · Banka Slovenije Ent Sub CA G2 · 2039-11-15 · f4ab52e4cd2ee136af7bd5b357602667ff2920116c17ebd1d56f2941a6e89bdd
+SI · Banka Slovenije · Banka Slovenije Root CA G2 · 2054-11-15 · 25f4137922f15fa55dc8e3c1a60a77b108d3a3787506b81a342221fbea34f075
+SI · HALCOM D.D. · Halcom CA FO e-sig 1 G2 · 2035-03-25 · 8965c83021a6799cc9bb37785d8bf931ef83dee8c8f83a5732c2f88a460873b5
+SI · HALCOM D.D. · Halcom CA FO e-sig 1 G3 · 2036-04-02 · 43ee664f12cdc9eb9bf851a0a6943efa2b4a95ac234b4964d0bdbca14aebc3e1
+SI · HALCOM D.D. · Halcom CA FO e-signature 2 · 2033-04-03 · b2fda13f819007e924a5ff453fb4a450c2d3451fdb432ced4abd34532d4477c2
+SI · HALCOM D.D. · Halcom CA PO e-sig 1 G2 · 2035-03-25 · 49610623e64458d3a4082162482c0fcccbe754f5f5ce3ed5c25203eafd8de042
+SI · HALCOM D.D. · Halcom CA PO e-sig 1 G3 · 2036-04-02 · 39c7d0b0633b301d85ae5a23a8b31623e638cb2813427b3e5a5416831e796cd5
+SI · HALCOM D.D. · Halcom CA PO e-signature 2 · 2033-04-03 · 4436a54d37bf9934b2ff7aaf235b77d95baa0839ba7e5ffe9640efc6655860cf
+SI · HALCOM D.D. · Halcom CA TSA 1 · 2027-04-22 · a2fe481dbd77689629828da50957b55b0d2cc4960601b3cb04e60c1dc3bc246c
+SI · HALCOM D.D. · Halcom Root CA G2 · 2045-03-19 · d6954e3a0d9eb5f1220ab985997f4710f366a7c7395da1bf8d845160c6618adf
+SI · HALCOM D.D. · Halcom Root CA G3 · 2046-03-19 · cce37feb23e82b0177056d695ab677bdb0616cbfad5ec0b2309a34436457754a
+SI · HALCOM D.D. · Halcom Root Certificate Authority · 2036-06-10 · d7ba3f4ff8ad05633451470dda3378a3491b90005e5c687d2b68d53647cfdd66
+SI · NLB d.d. · ACNLB RootCA · 2037-06-12 · 32974009d1662c1426dbcc121468f1ffc8e7081c52c5b7050bec0a9686abccff
+SI · NLB d.d. · ACNLB SubCA · 2036-04-12 · a008209da8eea5d669aa9e48382af0528087f5830b0919caa99507c57eca1a51
+SI · POŠTA SLOVENIJE d.o.o. · POSTArCA G2 · 2035-06-27 · 4ea77debb54b5669566eb3f2c2859fff803b04614ae46caa33e89ccf9fc0dc14
+SI · POŠTA SLOVENIJE d.o.o. · POSTArCA Root · 2037-06-27 · 5527c5780f73efc197b2286cfc962da29d3b8a002cb1e3ef6e307888647e7e6f
+SI · Rekono d.o.o. · Rekono RSA RootCA-QC · 2041-02-17 · 8b14a64e09228602cff90bdcb5f23e25a8e8c5573a2731667cc6738c6c8d45a6
+SI · Republika Slovenija · SI-PASS-CA · 2036-05-30 · b3943bd0c0ffb4b41cd9e1ade986abe3358312d6aa6c5dd245bb7b0d63a5f851
+SI · Republika Slovenija · SI-TRUST Root · 2037-12-25 · fad540811afae0dc767cdf6572a088fa3ce8493dd82b3b869a67d10aab4e8124
+SI · Republika Slovenija · SI-TRUST eID Podpis · 2037-12-21 · 02287e94b50d1fda51a0b91bc3b2e9288b04d174be0be416c06a35bc2792f51c
+SI · Republika Slovenija · SIGEN-CA G2 · 2036-04-23 · 795015caaca74715d341120d3f0efd192a032f1c00391797f54ef9980804a175
+SI · Republika Slovenija · SIGOV-CA · 2035-12-22 · 986373dda59fd09384b0a47c8e3155ab7424ecda5dd82db2e2a43fbd7591434e
+SK · Ardaco a.s. · Ardaco QSCA · 2051-07-30 · cf0b62656f403fb4958d5e3d83c0cafc342dab518fe6aa8d6d24a71fa3bd0d75
+SK · Disig, a.s. · CA Disig QCA4 · 2050-06-15 · 8ebc96106efef27fd369d5d85e736e4c4e31ddac22e316892355c53b282ec137
+SK · Disig, a.s. · SVK eID ACA2 · 2050-06-15 · ac0ab4a66aadb0f2d8c6d72aee364763c66b78bd927fbc9d448780fb04fbfe15
+SK · First certification authority, a.s. · I.CA - Qualified Certification Authority, 09/2009 · 2019-09-01 · 849a6a6f5ad1f26dd487701a15499a31ce4b911a3fffa61502787456d06e9772
+SK · First certification authority, a.s. · I.CA Qualified CA/RSA 07/2015 · 2025-11-05 · da20fe0a44cbd14a40bf603ddc288dbbaf236c472a027d82080b4fdc80708a1e
+SK · Ministry of Defence Slovak Republic · CAMOSR · 2011-12-19 · e8d682d07617c1b8a759591bd6fc9d5e112f097d0cae74d419b1adeb5c4a2048
+SK · Ministry of Defence Slovak Republic · CAMOSR2 · 2019-12-09 · f7261f9352da977a17e207f55a2ae3f7310251be5f631bae8ed31feec090989a
+SK · Ministry of Defence Slovak Republic · CAMOSR4 · 2053-05-14 · a77181002bc6f44064c55cdbcc3898f0024a840b243638f8ba7e39d96ed45bde
+SK · Ministry of Defence Slovak Republic · CAMOSR3 · 2025-11-06 · 541166f8326c1c4db6c769aa82d5f26d7656baa19b1909eb0edac93d0cfd599e
+SK · National Agency for Network and Electronic Services · SNCA4 · 2051-03-22 · 71a6b0cf7eb793c6a56bfb4a67a6e61e88d6ad41804a5de39eb8a443b66581ec
+SK · Prvni certifikacni autorita, s.r.o. · I.CA EU Qualified CA-SK/RSA 10/2022 · 2032-10-10 · a045f6acb1f2d0d190ee07dfb6f6611374338bae1905ecb21918c0d7b19496ee
+SK · brainit.sk, s. r. o. · CA Signing Certificate · 2050-12-16 · 62ad51dfc580a9f96b503d24de4234fd13dba61ee37a6d85aef2bd68595a37b4

@@ -22,11 +22,28 @@ type job struct {
 	cancel context.CancelFunc
 }
 
-// setPanel shows or hides the PDF/A panel, which changes the room the pages
-// have.
-func (a *App) setPanel(open bool) {
-	a.panelOpen = open
+// sidePanel names the panel shown beside the pages, of which there is at
+// most one.
+type sidePanel int
+
+const (
+	sideNone sidePanel = iota
+	sidePDFA
+	sideSignatures
+)
+
+// setSide shows side panel p, or none, which changes the room the pages have.
+func (a *App) setSide(p sidePanel) {
+	a.side = p
 	a.afterChange()
+}
+
+// toggleSide shows side panel p, or hides it if it shows.
+func (a *App) toggleSide(p sidePanel) {
+	if a.side == p {
+		p = sideNone
+	}
+	a.setSide(p)
 }
 
 // panelMeta is the line of facts the panel shows about d.
@@ -49,7 +66,7 @@ func panelMeta(d *document) string {
 func (a *App) panelAction(act widget.PanelAction) {
 	switch act.Kind {
 	case widget.PanelClose:
-		a.setPanel(false)
+		a.setSide(sideNone)
 	case widget.PanelVerify:
 		a.verify()
 	case widget.PanelConvert:
@@ -104,7 +121,7 @@ func (a *App) finish(d *document, res *widget.PanelResult, err error, summary st
 		summary = err.Error()
 	}
 	d.result = res
-	if !a.panelOpen || a.current() != d {
+	if a.side != sidePDFA || a.current() != d {
 		kind := widget.MessageOK
 		if err != nil || !resultValid(res) {
 			kind = widget.MessageBad

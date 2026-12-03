@@ -3,7 +3,6 @@ package widget
 import (
 	"fmt"
 	"image"
-	"image/color"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -104,109 +103,6 @@ func NewPanel(palette theme.Palette, face *text.Face, profiles []string) *Panel 
 	return &Panel{Palette: palette, Face: face, Profiles: profiles}
 }
 
-// targetKind is what clicking an item of the panel does.
-type targetKind uint8
-
-const (
-	toNone targetKind = iota
-	toClose
-	toProfile
-	toVerify
-	toConvert
-	toCancel
-	toIssue
-	toPage
-	toOpen
-)
-
-// target is what an item does when clicked: a kind, with the index of the
-// profile, issue or page, or the path to open.
-type target struct {
-	kind targetKind
-	n    int
-	path string
-}
-
-// itemStyle is how an item is drawn.
-type itemStyle uint8
-
-const (
-	styleText    itemStyle = iota // a line of text
-	styleButton                   // a bordered button
-	stylePrimary                  // a button in the accent colour
-	styleSelect                   // the profile drop-down
-	styleLink                     // a page link in the accent colour
-	styleRow                      // the clickable band of an issue's summary
-	styleIcon                     // an icon, washed when hovered if clickable
-	styleRule                     // a dividing line
-)
-
-// item is one laid-out part of the panel, in content coordinates: those of
-// the panel scrolled to its top.
-type item struct {
-	r        image.Rectangle
-	style    itemStyle
-	text     string
-	col      color.NRGBA
-	icon     icon.Icon
-	target   target
-	disabled bool
-}
-
-// builder lays out the panel's items from the top down.
-type builder struct {
-	p      *Panel
-	items  []item
-	x0, x1 int // the content's left and right edges
-	y      int
-}
-
-func (b *builder) add(it item) { b.items = append(b.items, it) }
-
-// lineHeight is the height of a line of a paragraph, with its leading.
-func (b *builder) lineHeight() int { return b.p.Face.Height() + panelLead }
-
-// text adds a line of text with its top-left corner at (x, y).
-func (b *builder) text(x, y int, s string, col color.NRGBA) {
-	b.add(item{r: image.Rect(x, y, x+b.p.Face.Width(s), y+b.p.Face.Height()), text: s, col: col})
-}
-
-// paragraph adds s wrapped to the content's width less indent.
-func (b *builder) paragraph(s string, col color.NRGBA, indent int) {
-	for _, line := range wrap(b.p.Face, s, b.x1-b.x0-indent) {
-		b.text(b.x0+indent, b.y, line, col)
-		b.y += b.lineHeight()
-	}
-}
-
-// button adds a button at x on the current line and returns the x after it.
-func (b *builder) button(x int, label string, style itemStyle, t target, disabled bool) int {
-	w := b.p.Face.Width(label) + 16
-	b.add(item{r: image.Rect(x, b.y, x+w, b.y+panelControl), style: style, text: label, target: t, disabled: disabled})
-	return x + w + 6
-}
-
-// buttonWidth returns the width of a button labelled label, with the gap
-// after it.
-func (b *builder) buttonWidth(label string) int { return b.p.Face.Width(label) + 16 + 6 }
-
-// verdict adds a tick or a cross and s beside it, in the OK or Bad colour.
-func (b *builder) verdict(ok bool, s string) {
-	mark, col := icon.Close, b.p.Palette.Bad
-	if ok {
-		mark, col = icon.Check, b.p.Palette.OK
-	}
-	h := b.p.Face.Height()
-	b.add(item{r: image.Rect(b.x0, b.y+(h-panelMark)/2, b.x0+panelMark, b.y+(h+panelMark)/2), style: styleIcon, icon: mark, col: col})
-	b.paragraph(s, col, panelMark+6)
-}
-
-// rule adds a dividing line across the content.
-func (b *builder) rule() {
-	b.add(item{r: image.Rect(b.x0, b.y, b.x1, b.y+1), style: styleRule})
-	b.y++
-}
-
 // The labels of the panel's buttons, in lower case.
 const (
 	verifyLabel  = "verify"
@@ -218,7 +114,7 @@ const (
 // of its content.
 func (p *Panel) layout(w int) ([]item, int) {
 	pal := p.Palette
-	b := &builder{p: p, x0: panelPad, x1: w - panelPad, y: panelTop}
+	b := &builder{face: p.Face, pal: p.Palette, x0: panelPad, x1: w - panelPad, y: panelTop}
 	h := p.Face.Height()
 
 	b.text(b.x0, b.y+(panelClose-h)/2, "PDF/A", pal.Muted)
@@ -277,13 +173,13 @@ func (b *builder) report(res *PanelResult) {
 	} else {
 		b.verdict(false, plural(r.Total, "issue", "issues")+" in "+plural(len(r.Issues), "check", "checks"))
 	}
-	b.paragraph(fmt.Sprintf("%s · checked in %d ms", res.Label, r.Millis), b.p.Palette.Muted, 0)
+	b.paragraph(fmt.Sprintf("%s · checked in %d ms", res.Label, r.Millis), b.pal.Muted, 0)
 	b.issues(res, r.Issues)
 }
 
 // conversion adds the outcome of a conversion.
 func (b *builder) conversion(res *PanelResult) {
-	cr, pal := res.Conversion, b.p.Palette
+	cr, pal := res.Conversion, b.pal
 	if cr.Report.Valid {
 		b.verdict(true, "Converted to "+res.Label)
 	} else {
@@ -316,7 +212,7 @@ func (b *builder) issues(res *PanelResult, issues []pdfa.Issue) {
 	if len(issues) == 0 {
 		return
 	}
-	pal, f := b.p.Palette, b.p.Face
+	pal, f := b.pal, b.face
 	// The descriptions line up in a column right of the widest clause.
 	clauses := 0
 	for _, is := range issues {
@@ -381,7 +277,7 @@ func (b *builder) pages(pages []int) {
 	if more := len(numbered) - MaxPageLinks; more > 0 {
 		spans = append(spans, span{text: "and " + plural(more, "more page", "more pages")})
 	}
-	f, pal := b.p.Face, b.p.Palette
+	f, pal := b.face, b.pal
 	left := b.x0 + panelIndent
 	x := left
 	place := func(s string) int {
@@ -413,48 +309,6 @@ func (b *builder) pages(pages []int) {
 	b.y += b.lineHeight()
 }
 
-// plural returns n followed by one or many, as n calls for.
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
-}
-
-// wrap breaks s into lines at most width pixels wide, at spaces where it can
-// and inside words too long for a line of their own. It returns at least one
-// line, which is empty for an empty s.
-func wrap(f *text.Face, s string, width int) []string {
-	var lines []string
-	line := ""
-	for _, word := range strings.Fields(s) {
-		if line != "" && f.Width(line+" "+word) <= width {
-			line += " " + word
-			continue
-		}
-		if line != "" {
-			lines = append(lines, line)
-		}
-		// A word wider than a line fills whole lines with as much as fits,
-		// and at least one rune, so the loop always ends.
-		rs := []rune(word)
-		for f.Width(string(rs)) > width && len(rs) > 1 {
-			n := 1
-			for n < len(rs)-1 && f.Width(string(rs[:n+1])) <= width {
-				n++
-			}
-			lines = append(lines, string(rs[:n]))
-			rs = rs[n:]
-		}
-		line = string(rs)
-	}
-	return append(lines, line)
-}
-
-// maxScroll returns the largest scroll offset for content of height h shown
-// in a panel of height view.
-func maxScroll(h, view int) int { return max(0, h-view) }
-
 // Draw paints the panel into r.
 func (p *Panel) Draw(c *paint.Canvas, r image.Rectangle) {
 	pal := p.Palette
@@ -466,70 +320,8 @@ func (p *Panel) Draw(c *paint.Canvas, r image.Rectangle) {
 	defer c.PopClip()
 	off := r.Min.Sub(image.Pt(0, p.scroll))
 	for _, it := range items {
-		p.drawItem(c, it, it.r.Add(off))
+		drawItem(c, p.Palette, p.Face, it, it.r.Add(off), p.hover, p.press)
 	}
-}
-
-// drawItem paints it at r, where it lies on the canvas.
-func (p *Panel) drawItem(c *paint.Canvas, it item, r image.Rectangle) {
-	pal := p.Palette
-	hovered := it.target.kind != toNone && !it.disabled && p.hover == it.target
-	wash := func() {
-		switch {
-		case hovered && p.press == it.target:
-			c.FillRound(r, theme.Radius, pal.Active)
-		case hovered:
-			c.FillRound(r, theme.Radius, pal.Hover)
-		}
-	}
-	centred := func(col color.NRGBA) {
-		p.Face.Draw(c, r.Min.X+(r.Dx()-p.Face.Width(it.text))/2, r.Min.Y+(r.Dy()-p.Face.Height())/2, it.text, col)
-	}
-	switch it.style {
-	case styleText:
-		p.Face.Draw(c, r.Min.X, r.Min.Y, it.text, it.col)
-	case styleRule:
-		c.Fill(r, pal.Border)
-	case styleRow:
-		wash()
-	case styleIcon:
-		wash()
-		icon.Draw(c, r.Inset(r.Dx()/8), it.icon, it.col, 2)
-	case styleLink:
-		p.Face.Draw(c, r.Min.X, r.Min.Y, it.text, pal.Accent)
-		if hovered {
-			c.Fill(image.Rect(r.Min.X, r.Max.Y-1, r.Max.X, r.Max.Y), pal.Accent)
-		}
-	case stylePrimary, styleButton, styleSelect:
-		// A primary button is outlined and labelled in the accent colour.
-		fg, border := pal.Text, pal.Border
-		if it.style == stylePrimary {
-			fg, border = pal.Accent, pal.Accent
-		}
-		if it.disabled {
-			fg, border = dim(fg), dim(border)
-		}
-		wash()
-		c.StrokeRound(r, theme.Radius, 1, border)
-		if it.style != styleSelect {
-			centred(fg)
-			return
-		}
-		p.Face.Draw(c, r.Min.X+8, r.Min.Y+(r.Dy()-p.Face.Height())/2, it.text, fg)
-		cy := r.Min.Y + (r.Dy()-chevronSize)/2
-		icon.Draw(c, image.Rect(r.Max.X-6-chevronSize, cy, r.Max.X-6, cy+chevronSize), icon.Chevron, pal.Muted, 2)
-	}
-}
-
-// at returns the target of the clickable item at p, in content coordinates,
-// or the zero target.
-func (p *Panel) at(items []item, pt image.Point) target {
-	for i := len(items) - 1; i >= 0; i-- {
-		if it := items[i]; it.target.kind != toNone && !it.disabled && pt.In(it.r) {
-			return it.target
-		}
-	}
-	return target{}
 }
 
 // HandlePointer applies a pointer event, given in the panel's own coordinates
@@ -540,7 +332,7 @@ func (p *Panel) HandlePointer(ev platform.PointerEvent, size image.Point) PanelA
 	pt := image.Pt(int(ev.X), int(ev.Y))
 	t := target{}
 	if pt.In(image.Rectangle{Max: size}) {
-		t = p.at(items, pt.Add(image.Pt(0, p.scroll)))
+		t = at(items, pt.Add(image.Pt(0, p.scroll)))
 	}
 	switch ev.Kind {
 	case platform.Move, platform.Enter:

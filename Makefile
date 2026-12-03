@@ -35,7 +35,7 @@ WIN_VERSION  := $(or $(shell echo '$(VERSION)' | sed -nE 's/^v([0-9]+(\.[0-9]+){
 DIST    := dist
 WINRES  := go run github.com/tc-hib/go-winres@v0.3.3
 
-.PHONY: all build build-windows build-web serve-web winres check-licenses test test-windows \
+.PHONY: all build build-windows build-web serve-web winres check-licenses trust-list test test-windows \
 	cover dist dist-linux dist-windows dist-src install uninstall default clean
 
 all: test build
@@ -97,6 +97,10 @@ test-windows:
 	GOOS=windows go vet ./...
 	GOOS=windows go test -c -o bin/win32.test.exe ./internal/ui/platform/win32
 	$(WINE) bin/win32.test.exe -test.v
+
+## trust-list: refresh the EU trusted lists' signing authorities in internal/trust
+trust-list:
+	go run ./tools/eutl -o internal/trust/eutl.der.gz
 
 ## test: vet and test, held to 100% coverage
 test:

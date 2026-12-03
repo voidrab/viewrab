@@ -258,10 +258,16 @@ func (v *View) follow(l gopdfrab.Link) {
 			v.opts.OpenURI(l.URI)
 		}
 	case l.Page >= 0 && l.Page < len(v.pages):
-		v.lay.GoTo(l.Page)
-		_, sy := v.scaleOf(l.Page)
-		v.lay.ScrollBy(image.Pt(0, int(l.Y*sy)-linkMargin))
+		v.scrollTo(l.Page, l.Y, linkMargin)
 	}
+}
+
+// scrollTo scrolls so that height y of page lies margin pixels below the top
+// of the viewport.
+func (v *View) scrollTo(page int, y float64, margin int) {
+	v.lay.GoTo(page)
+	_, sy := v.scaleOf(page)
+	v.lay.ScrollBy(image.Pt(0, int(y*sy)-margin))
 }
 
 // HasSelection reports whether any text is selected.
@@ -339,6 +345,7 @@ func (v *View) highlight(c *paint.Canvas, origin image.Point, i int, rects []tex
 func (v *View) drawText(c *paint.Canvas, origin image.Point) {
 	first, last := v.lay.Visible()
 	for i := first; i < last; i++ {
+		v.drawSignatures(c, origin, i)
 		d := v.ensureData(i)
 		if d == nil {
 			continue
@@ -351,9 +358,9 @@ func (v *View) drawText(c *paint.Canvas, origin image.Point) {
 	}
 }
 
-// OverLink reports whether the pointer is over a link. The window shows a hand
-// cursor in that case.
-func (v *View) OverLink() bool { return v.text.hovered != nil }
+// OverLink reports whether the pointer is over a link or a signature mark. The
+// window shows a hand cursor in that case.
+func (v *View) OverLink() bool { return v.text.hovered != nil || v.sigs.hovered >= 0 }
 
 // OverText reports whether the pointer is over text that is not a link. The
 // window shows a text cursor in that case.
@@ -368,7 +375,9 @@ func (v *View) setHover(p image.Point, active bool) bool {
 	var link *gopdfrab.Link
 	var page int
 	overText := false
-	if pg, ok := v.pageAt(p); ok && active && v.barAt(p) == noAxis {
+	// A signature mark lies over the links and text under it.
+	sigChanged := v.hoverSignature(p, active)
+	if pg, ok := v.pageAt(p); ok && active && v.barAt(p) == noAxis && v.sigs.hovered < 0 {
 		if d := v.ensureData(pg); d != nil {
 			x, y := v.toPage(pg, p)
 			link, page = d.linkAt(x, y), pg
@@ -379,7 +388,7 @@ func (v *View) setHover(p image.Point, active bool) bool {
 	}
 	changed := link != t.hovered || link != nil && page != t.hoveredPage
 	t.hovered, t.hoveredPage, t.overText = link, page, overText
-	return changed
+	return changed || sigChanged
 }
 
 // drawLinks paints the hovered link over page i in c, if the hover is on

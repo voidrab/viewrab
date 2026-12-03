@@ -68,8 +68,9 @@ func (a *App) showLinkCursor(under section) {
 	c := platform.CursorDefault
 	d := a.current()
 	content := d != nil && under == sectionContent
+	panel := under == sectionPanel && a.side == sideSignatures && a.sigPanel.OverLink()
 	switch {
-	case content && d.view.OverLink() || a.about.OverLink():
+	case content && d.view.OverLink() || a.about.OverLink() || a.certs.OverLink() || panel:
 		c = platform.CursorPointer
 	case content && d.view.OverText():
 		c = platform.CursorText

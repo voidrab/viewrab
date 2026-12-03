@@ -38,6 +38,9 @@ type Options struct {
 	// OpenURI is called with the address of a link the user follows; nil
 	// means such links do nothing.
 	OpenURI func(uri string)
+	// OpenSignature is called with the ID of the signature mark the user
+	// clicks; nil means clicks on marks do nothing.
+	OpenSignature func(id int)
 	// Selection is the colour laid over selected text; zero means a
 	// translucent blue.
 	Selection color.NRGBA
@@ -146,6 +149,7 @@ type View struct {
 	links      func(ctx context.Context, page int) ([]gopdfrab.Link, error)
 	text       textState
 	find       *findState // the search, or nil
+	sigs       sigState   // the signature marks, which belong to the event goroutine
 
 	// Rapid zooming is not rendered until it pauses; see deferring.
 	now       func() time.Time
@@ -174,7 +178,8 @@ func New(doc Document, viewport image.Point, opts Options, invalidate func()) (*
 		return nil, err
 	}
 	v := &View{opts: opts, invalidate: invalidate, render: renderPage, parallel: max(1, opts.Parallel), pool: opts.Pool,
-		now: time.Now, after: afterFunc, datas: map[int]*pageData{}, loading: map[int]bool{}}
+		now: time.Now, after: afterFunc, datas: map[int]*pageData{}, loading: map[int]bool{},
+		sigs: sigState{hovered: -1, pressed: -1, flashed: -1}}
 	if opts.Render != nil {
 		v.render = opts.Render
 	}

@@ -24,7 +24,8 @@ const (
 	ButtonZoomOut
 	ButtonZoomMode // the zoom drop-down, which shows ZoomText
 	ButtonZoomIn
-	ButtonFind // where the find field goes; the toolbar leaves it empty
+	ButtonFind       // where the find field goes; the toolbar leaves it empty
+	ButtonSignatures // shown only when Hidden leaves it, for a signed document
 	ButtonPDFA
 	ButtonTheme // switches between the light and the dark theme
 	ButtonMenu  // opens the application menu
@@ -44,6 +45,7 @@ const (
 	groupGap   = 2  // between the controls of a group
 	groupLead  = 10 // extra space before a group
 	toolIcon   = 16
+	badgeSize  = 7  // the dot of a badge
 	pageWidth  = 42 // the page number field, 3.2em
 	chevron    = 12 // the drop-down's arrow
 
@@ -56,7 +58,7 @@ const (
 // docOnly are the controls shown only while a document is open.
 var docOnly = map[ButtonID]bool{
 	ButtonPrev: true, ButtonPage: true, ButtonNext: true, ButtonZoomOut: true, ButtonZoomMode: true,
-	ButtonZoomIn: true, ButtonFind: true, ButtonPDFA: true,
+	ButtonZoomIn: true, ButtonFind: true, ButtonSignatures: true, ButtonPDFA: true,
 }
 
 // Toolbar is the row of controls above the document, which is also the
@@ -80,6 +82,11 @@ type Toolbar struct {
 	// Disabled controls are drawn dimmed and ignore the pointer. On controls
 	// are drawn as switched on, for example while their panel is open.
 	Disabled, On map[ButtonID]bool
+	// Hidden controls are left off the bar.
+	Hidden map[ButtonID]bool
+	// Badges are dots drawn in the corner of controls, in their colour, such
+	// as the status of a document's signatures.
+	Badges map[ButtonID]color.NRGBA
 	// Controls shows the window controls, for a window the compositor does
 	// not decorate, which makes the toolbar its title bar. Maximized shows
 	// the maximise control as one that restores.
@@ -102,7 +109,8 @@ type Toolbar struct {
 // NewToolbar returns a toolbar using palette and face.
 func NewToolbar(palette theme.Palette, face *text.Face) *Toolbar {
 	return &Toolbar{
-		Palette: palette, Face: face, Disabled: map[ButtonID]bool{}, On: map[ButtonID]bool{}, hover: -1, press: -1,
+		Palette: palette, Face: face, Disabled: map[ButtonID]bool{}, On: map[ButtonID]bool{},
+		Hidden: map[ButtonID]bool{}, Badges: map[ButtonID]color.NRGBA{}, hover: -1, press: -1,
 		PageField: Field{Right: true, Accept: func(r rune) bool { return r >= '0' && r <= '9' }},
 	}
 }
@@ -114,7 +122,7 @@ func (t *Toolbar) Height() int { return theme.ToolbarHeight }
 // find field and the theme switch have none here.
 var icons = map[ButtonID]icon.Icon{
 	ButtonOpen: icon.Open, ButtonPrev: icon.Prev, ButtonNext: icon.Next,
-	ButtonZoomOut: icon.Minus, ButtonZoomIn: icon.Plus, ButtonPDFA: icon.Shield, ButtonMenu: icon.Menu,
+	ButtonZoomOut: icon.Minus, ButtonZoomIn: icon.Plus, ButtonPDFA: icon.Shield, ButtonSignatures: icon.Sign, ButtonMenu: icon.Menu,
 	ButtonMinimize: icon.WinMinimize, ButtonMaximize: icon.WinMaximize, ButtonCloseWindow: icon.WinClose,
 }
 
@@ -136,8 +144,8 @@ func (t *Toolbar) zoomWidth() int {
 
 // Layout records width as the bar's width and places the controls: the logo,
 // Open, and the page and zoom groups from the left edge; the window controls,
-// if shown, the menu button, the theme switch, PDF/A and the find field from
-// the right edge.
+// if shown, the menu button, the theme switch, PDF/A, Signatures unless it is
+// hidden, and the find field from the right edge.
 // The find field shrinks, down to FindMinWidth, to fit a narrow bar. On a bar
 // narrower still, as a phone's is, the controls of compact are left out, a
 // step at a time, until the find field fits.
@@ -162,9 +170,10 @@ const pageCount ButtonID = -2
 // compact lists, in the order a narrow bar leaves them out, the controls it
 // can do without: zoom in and out, which a pinch or the keyboard also does;
 // the previous and next page buttons, which scrolling stands in for; the zoom
-// drop-down; and the page count.
+// drop-down; the page count; and Signatures, whose panel a click on a
+// signature stands in for.
 var compact = [][]ButtonID{
-	{ButtonZoomOut, ButtonZoomIn}, {ButtonPrev, ButtonNext}, {ButtonZoomMode}, {pageCount},
+	{ButtonZoomOut, ButtonZoomIn}, {ButtonPrev, ButtonNext}, {ButtonZoomMode}, {pageCount}, {ButtonSignatures},
 }
 
 // layout places the controls on a bar of width, leaving out the hidden ones.
@@ -219,6 +228,9 @@ func (t *Toolbar) layout(width, zoom, count int, hidden map[ButtonID]bool) bool 
 	placeLeft(ButtonMenu, toolButton)
 	placeLeft(ButtonTheme, toolButton)
 	placeLeft(ButtonPDFA, toolButton)
+	if !t.Hidden[ButtonSignatures] && !hidden[ButtonSignatures] {
+		placeLeft(ButtonSignatures, toolButton)
+	}
 	right -= 4 // the find field's margin
 	room := right - left - groupLead
 	placeLeft(ButtonFind, min(max(room, FindMinWidth), FindWidth))
@@ -365,6 +377,11 @@ func (t *Toolbar) Draw(c *paint.Canvas, origin image.Point) {
 			icon.Draw(c, r.Inset((winButton-winIcon)/2), ic, fg, 1.8)
 		default:
 			icon.Draw(c, r.Inset((toolButton-toolIcon)/2), icons[id], fg, 1.6)
+		}
+		if col, ok := t.Badges[id]; ok {
+			dot := image.Rect(r.Max.X-badgeSize-2, r.Min.Y+2, r.Max.X-2, r.Min.Y+2+badgeSize)
+			c.FillRound(dot.Inset(-1), (badgeSize+2)/2, p.Chrome)
+			c.FillRound(dot, badgeSize/2, col)
 		}
 	}
 	if t.shown(ButtonPage) {

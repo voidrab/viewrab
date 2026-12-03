@@ -20,6 +20,14 @@ Check out out the live demo at [voidrab.github.io/viewrab](https://voidrab.githu
   find, and links
 - PDF/A panel to verify against PDF/A-1b, PDF/A-2b or plain PDF structure, jump
   to the pages an issue is on, and convert to a conformant copy
+- Digital signatures: a Signatures panel lists each signature with its status,
+  signer and time; signature fields are outlined on the page in the colour of
+  their status, and clicking one, or its row, opens its details: the checks
+  behind its status and its certificate chain. Signers are trusted by the
+  system's certificates and by the qualified signing authorities of the EU
+  trusted lists, which Viewrab carries with it (`make trust-list` refreshes
+  them). Revocation is checked only against the data the document carries, so
+  nothing goes online
 - Support for multiple document tabs, re-ordering of tabs and creation of new instances via drag-and-drop
 - Memory efficient
 - Console-style minimalistic UI
@@ -80,6 +88,10 @@ for documents that do not embed theirs. They are served from `bin/web/fonts`
 and fetched only when a document needs one. On a touch screen, drag to
 scroll, pinch to zoom, and long-press for the context menu; a long press
 dragged on selects text.
+
+A browser offers no trust store to the page, so the browser build trusts only
+the signers of the EU trusted lists, which it carries: a signature by any
+other authority shows as one whose signer is not trusted.
 
 ## Layout
 
