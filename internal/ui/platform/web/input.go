@@ -1,8 +1,9 @@
 // Package web is the platform backend for browsers, for a build to
 // WebAssembly that runs in a web worker: one window, drawn on the page's
 // canvas through an OffscreenCanvas. Its input is the canvas's DOM events,
-// which web/viewrab.js forwards from the page's thread. Files live in the
-// in-memory file system of web/memfs.js, in the worker.
+// which web/viewrab.js forwards from the page's thread. There is no file
+// system: files live as bytes in the program's own store, and the program
+// reads them from there, never through the os package.
 //
 // The files without a build constraint hold the parts that need no browser,
 // so that they are tested on every system.

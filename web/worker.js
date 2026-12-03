@@ -12,6 +12,11 @@
 // the viewer hands every render to them: it stays free to scroll, and pages
 // render on as many cores as there are render workers. Each keeps its own copy
 // of the files it renders, sent when it first needs them.
+//
+// There is no file system. The program keeps its files as bytes, and the
+// worker passes them through: files the user opens or the page fetches go to
+// the program, the viewer's program hands out copies for the render workers
+// and for downloads.
 "use strict";
 
 // The build's version, which the page adds to the worker's address, for the
@@ -19,7 +24,7 @@
 const version = location.search;
 // asset returns the address of the build's file at path.
 const asset = (path) => path + version;
-importScripts(asset("memfs.js"), asset("wasm_exec.js"));
+importScripts(asset("wasm_exec.js"));
 
 (() => {
 	// Messages for the program wait here until it listens.
@@ -43,11 +48,16 @@ importScripts(asset("memfs.js"), asset("wasm_exec.js"));
 		return res;
 	};
 
+	// importFiles reads the browser's files, a FileList or an array of File,
+	// for the program: each as its name and its bytes.
 	const importFiles = async (files) => {
 		files = Array.from(files);
 		const buffers = await Promise.all(files.map((f) => f.arrayBuffer()));
-		return files.map((f, i) => memfs.put(f.name, new Uint8Array(buffers[i])));
+		return files.map((f, i) => ({ name: f.name, bytes: new Uint8Array(buffers[i]) }));
 	};
+
+	// The files the viewer sent a render worker, until its program takes them.
+	const sent = new Map();
 
 	let darkWatch = null;
 
@@ -77,17 +87,17 @@ importScripts(asset("memfs.js"), asset("wasm_exec.js"));
 			if (r.busy || r.dead) continue;
 			const job = queue.shift();
 			if (!job) return;
-			let key;
-			try {
-				key = memfs.version(job.path);
-			} catch (err) {
+			// The program's version of the file, and below a copy of its bytes
+			// that the render worker takes: null if the program has no such file.
+			const key = host.fileVersion(job.path);
+			if (key == null) {
 				jobs.delete(job.id);
-				job.reject(err);
+				job.reject(new Error("no file " + job.path));
 				continue;
 			}
 			r.busy = job;
 			if (r.files.get(job.path) !== key) {
-				const bytes = memfs.get(job.path).slice(); // a copy the render worker takes
+				const bytes = host.fileBytes(job.path);
 				r.worker.postMessage({ type: "file", path: job.path, bytes }, [bytes.buffer]);
 				r.files.set(job.path, key);
 			}
@@ -154,7 +164,7 @@ importScripts(asset("memfs.js"), asset("wasm_exec.js"));
 		fetchFile: async (url) => {
 			const res = await fetchOK(url);
 			const name = decodeURIComponent(new URL(res.url).pathname.split("/").pop()) || "document.pdf";
-			return memfs.put(name, new Uint8Array(await res.arrayBuffer()));
+			return { name, bytes: new Uint8Array(await res.arrayBuffer()) };
 		},
 		// fetchFont fetches a substitute font for gopdfrab, which the build
 		// leaves out of the program, from the fonts directory.
@@ -162,9 +172,10 @@ importScripts(asset("memfs.js"), asset("wasm_exec.js"));
 			const res = await fetchOK(asset("fonts/" + encodeURIComponent(name)));
 			return new Uint8Array(await res.arrayBuffer());
 		},
-		download(path) {
-			const bytes = memfs.get(path).slice(); // a copy the page may take
-			postMessage({ op: "download", arg: { name: memfs.base(path), bytes } }, [bytes.buffer]);
+		// download saves bytes, a copy the program made, which the page takes,
+		// among the user's downloads as name.
+		download(name, bytes) {
+			postMessage({ op: "download", arg: { name, bytes } }, [bytes.buffer]);
 		},
 		store(key, value) {
 			if (value === "") delete host.storage[key]; else host.storage[key] = value;
@@ -196,7 +207,11 @@ importScripts(asset("memfs.js"), asset("wasm_exec.js"));
 			const transfer = result.image ? [result.image.pix.buffer] : [];
 			postMessage({ op: "finish", arg: result }, transfer);
 		},
-		forget(path) { memfs.remove(path); },
+		takeFile(path) {
+			const bytes = sent.get(path);
+			sent.delete(path);
+			return bytes ?? null;
+		},
 		started: () => postMessage({ op: "status", arg: { text: "" } }),
 		exited: () => postMessage({ op: "status", arg: { text: "Viewrab has closed. Reload the page to start it again." } }),
 		failed: (msg) => postMessage({ op: "status", arg: { text: "Viewrab could not start: " + msg, failed: true } }),
@@ -248,7 +263,7 @@ importScripts(asset("memfs.js"), asset("wasm_exec.js"));
 			}
 			break;
 		case "file": // a render worker's copy of a file
-			memfs.write(data.path, data.bytes);
+			sent.set(data.path, data.bytes);
 			break;
 		case "reply": {
 			const c = calls.get(data.id);

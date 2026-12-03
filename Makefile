@@ -62,7 +62,7 @@ WEB := bin/web
 build-web:
 	rm -rf $(WEB) && mkdir -p $(WEB)/fonts
 	GOOS=js GOARCH=wasm CGO_ENABLED=0 go build -tags gopdfrab_nofonts $(GO_FLAGS) -o $(WEB)/viewrab.wasm ./cmd/web
-	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/viewrab.js web/worker.js web/memfs.js $(WEB)/
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" web/viewrab.js web/worker.js $(WEB)/
 	cp build/appicon.png $(WEB)/icon.png
 	fonts="$$(go list -m -f '{{.Dir}}' github.com/voidrab/gopdfrab)/internal/fontsubst/fonts" && \
 		install -m644 "$$fonts"/*.ttf.gz "$$fonts"/OFL.txt $(WEB)/fonts/

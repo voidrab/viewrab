@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"os"
 	"slices"
 
 	"github.com/voidrab/gopdfrab"
@@ -40,7 +39,7 @@ func serveRenders() {
 			}
 		}
 		if d.doc == nil {
-			doc, err := open(job.Path)
+			doc, err := openSent(job.Path)
 			if err != nil {
 				web.Finish(job.ID, nil, err, nil)
 				continue
@@ -63,18 +62,12 @@ func serveRenders() {
 	}
 }
 
-// open parses the document at path from its bytes in memory. On the web this
-// is faster than reading through the in-memory file system. It then removes
-// the file, so that the document's bytes are held once.
-func open(path string) (*gopdfrab.Document, error) {
-	data, err := os.ReadFile(path)
+// openSent parses the document at path from the bytes the viewer sent this
+// worker, which it takes over, so that they are held once.
+func openSent(path string) (*gopdfrab.Document, error) {
+	data, err := web.TakeFile(path)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := gopdfrab.OpenBytes(data)
-	if err != nil {
-		return nil, err
-	}
-	web.Forget(path)
-	return doc, nil
+	return gopdfrab.OpenBytes(data)
 }

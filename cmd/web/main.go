@@ -7,7 +7,9 @@
 // substitute fonts from the fonts directory next to the page when a document
 // needs one. Files are opened from the browser's file chooser, dropped on the
 // page or named by the page's ?file= parameters, which are fetched; converted
-// copies are saved among the user's downloads.
+// copies are saved among the user's downloads. There is no file system: the
+// program keeps its files as bytes in the web package's store, and reads them
+// from there.
 package main
 
 import (
@@ -77,6 +79,7 @@ func run() error {
 			themes <- d
 		}
 	})
+	web.ServeFiles()
 	web.Started()
 	opts := app.Options{
 		PickFiles: web.PickPDFs,
@@ -95,15 +98,15 @@ func run() error {
 				web.Store(themeKey, "light")
 			}
 		},
-		// With no save dialog, a copy is saved next to its original in the
-		// in-memory file system, and from there among the downloads.
-		Convert: func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error) {
-			cr, err := pdfa.Convert(ctx, in, out, profile)
-			if err == nil {
-				web.Download(cr.Output)
+		Open: open,
+		Verify: func(ctx context.Context, path, profile string) (pdfa.Report, error) {
+			data, err := web.ReadFile(path)
+			if err != nil {
+				return pdfa.Report{}, err
 			}
-			return cr, err
+			return pdfa.VerifyBytes(ctx, data, profile)
 		},
+		Convert: convert,
 		Version: version,
 	}
 	// Pages render in the page's render workers, so the viewer's own worker
@@ -115,8 +118,37 @@ func run() error {
 	return app.Run(win, paths, opts)
 }
 
+// open opens the document at path in the store, for app.Options.Open.
+func open(path string) (*gopdfrab.Document, int64, error) {
+	data, err := web.ReadFile(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	doc, err := gopdfrab.OpenBytes(data)
+	if err != nil {
+		return nil, 0, err
+	}
+	return doc, int64(len(data)), nil
+}
+
+// convert converts the document at in, for app.Options.Convert. With no save
+// dialog, the copy is kept in the store at out, next to its original, and
+// from there saved among the downloads.
+func convert(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error) {
+	data, err := web.ReadFile(in)
+	if err != nil {
+		return pdfa.ConvertReport{}, err
+	}
+	cr, copied, err := pdfa.ConvertBytes(ctx, data, out, profile)
+	if err != nil {
+		return cr, err
+	}
+	web.WriteFile(out, copied)
+	return cr, web.Download(out)
+}
+
 // fetchAll fetches the files at urls, all at once, and returns their paths in
-// the in-memory file system in the order of urls. A file that cannot be
+// the store in the order of urls. A file that cannot be
 // fetched is reported on the console and skipped.
 func fetchAll(urls []string) []string {
 	got := make([]string, len(urls))
