@@ -59,6 +59,21 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.5.0" date="2026-12-15">
+      <description>
+        <p>New in this release:</p>
+        <ul>
+          <li>Windows have the desktop's own title bar, where it offers one</li>
+          <li>A scroll bar replaces the page scrubber, and shows the page number while dragged</li>
+          <li>Documents are no longer checked against PDF/A as they open; the check is in the menu</li>
+          <li>Password-protected files open after asking for their password</li>
+          <li>Printing, with Ctrl+P</li>
+          <li>Full screen with F11, find again with F3, and Space to scroll by a screen</li>
+          <li>Files open at the page and zoom they were left at</li>
+          <li>On Windows and X11, everything is drawn at the size the screen's density calls for</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-03">
       <description>
         <p>New in this release:</p>
