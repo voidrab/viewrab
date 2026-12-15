@@ -56,9 +56,6 @@ func newFixture(t *testing.T) *fixture {
 		Now:       func() time.Time { return f.now },
 		AfterFunc: func(d time.Duration, fn func()) { f.timers = append(f.timers, fn) },
 		Inspect:   func(*gopdfrab.Document) pdfa.Info { return pdfa.Info{Claimed: "PDF/A-1b"} },
-		// A document is checked when a test asks, but for the tests of the
-		// check on opening.
-		NoCheckOnOpen: true,
 		// The check of a document's signatures waits until the document
 		// closes, so that it posts nothing a test does not expect; the
 		// signature tests set their own.
@@ -153,6 +150,19 @@ func (f *fixture) clickButton(id widget.ButtonID) {
 	f.click((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2)
 }
 
+// chooseItem opens the application menu and clicks its item label.
+func (f *fixture) chooseItem(label string) {
+	f.t.Helper()
+	f.a.Handle(platform.FrameEvent{})
+	f.clickButton(widget.ButtonMenu)
+	f.a.Handle(platform.FrameEvent{})
+	i := slices.Index(f.a.menu.Items, label)
+	if i < 0 || f.a.menu.Disabled[i] {
+		f.t.Fatalf("the menu does not offer %q: %q, disabled %v", label, f.a.menu.Items, f.a.menu.Disabled)
+	}
+	f.click(mid(f.a.menu.ItemRect(i)))
+}
+
 func TestFilesGivenBeforeTheWindowHasASizeOpenWhenItGetsOne(t *testing.T) {
 	f := newFixture(t)
 	f.a.Open(f.pdf("a.pdf", 2)) // no size yet: waits
@@ -236,7 +246,7 @@ func TestOpenUsesTheOpenOption(t *testing.T) {
 	f := newFixture(t)
 	data := testpdf.BuildPages([][2]int{{200, 300}, {200, 300}})
 	var asked []string
-	f.a.opts.Open = func(path string) (*gopdfrab.Document, int64, error) {
+	f.a.opts.Open = func(path string, _ []byte) (*gopdfrab.Document, int64, error) {
 		asked = append(asked, path)
 		if path != "/files/1/kept.pdf" {
 			return nil, 0, os.ErrNotExist
@@ -285,11 +295,11 @@ func TestDrawPresentsTheWholeWindow(t *testing.T) {
 	if f.win.Title() != "doc.pdf — Viewrab" {
 		t.Errorf("title = %q", f.win.Title())
 	}
-	// The title shows the file's name, pages and size; the PDF/A control
-	// names the conformance the file claims; the dock shows the zoom.
+	// The title shows the file's name, pages and size; the dock
+	// shows the zoom.
 	tb := f.a.toolbar
-	if tb.Title != "doc.pdf" || !strings.HasPrefix(tb.Facts, "3 pages · ") || tb.Labels[widget.ButtonPDFA] != "PDF/A-1b" || !strings.HasSuffix(tb.ZoomText, "%") {
-		t.Errorf("title %q facts %q PDF/A %q zoom %q", tb.Title, tb.Facts, tb.Labels[widget.ButtonPDFA], tb.ZoomText)
+	if tb.Title != "doc.pdf" || !strings.HasPrefix(tb.Facts, "3 pages · ") || !strings.HasSuffix(tb.ZoomText, "%") {
+		t.Errorf("title %q facts %q zoom %q", tb.Title, tb.Facts, tb.ZoomText)
 	}
 	if tb := f.a.toolbar; tb.Page != 1 || tb.Pages != 3 || tb.ZoomText != "150%" || tb.NoDocument {
 		t.Errorf("toolbar page %d / %d zoom %q", tb.Page, tb.Pages, tb.ZoomText)
@@ -330,7 +340,7 @@ func TestNoDocumentShowsAHintAndDisablesTheToolbar(t *testing.T) {
 		t.Errorf("title = %q", f.win.Title())
 	}
 	// Buttons that need a document do nothing without one.
-	for _, id := range []widget.ButtonID{widget.ButtonPrev, widget.ButtonNext, widget.ButtonZoomOut, widget.ButtonZoomIn, widget.ButtonZoomMode, widget.ButtonPDFA} {
+	for _, id := range []widget.ButtonID{widget.ButtonPrev, widget.ButtonNext, widget.ButtonZoomOut, widget.ButtonZoomIn, widget.ButtonZoomMode} {
 		f.a.toolbarAction(widget.Action{Kind: widget.ActionButton, Index: int(id)})
 	}
 	f.key('x', 0) // a key with no document to receive it
@@ -689,18 +699,20 @@ func TestRunDrivesTheWindow(t *testing.T) {
 	dir := t.TempDir()
 	path := testpdf.Write(t, dir, "run.pdf", testpdf.BuildPages([][2]int{{200, 300}, {200, 300}}))
 
-	// A fixture with the same document gives the position of the PDF/A button,
-	// and of the Verify button in the panel it opens.
+	// A fixture with the same document gives the position of the menu's button,
+	// of its item that checks the document, and of the panel that opens.
 	ref := newFixture(t)
 	ref.open(path)
 	ref.a.Handle(platform.FrameEvent{})
-	btn := ref.a.toolbar.ButtonRect(widget.ButtonPDFA)
-	bx, by := (btn.Min.X+btn.Max.X)/2, (btn.Min.Y+btn.Max.Y)/2
+	bx, by := mid(ref.a.toolbar.ButtonRect(widget.ButtonMenu))
+	ref.clickButton(widget.ButtonMenu)
+	ref.a.Handle(platform.FrameEvent{})
+	// Without a print dialog or further windows, the items are the same.
+	ix, iy := mid(ref.a.menu.ItemRect(slices.Index(ref.a.menu.Items, "Check PDF/A…")))
+	ref.special(platform.KeyEscape, 0)
 	ref.a.setSide(sidePDFA)
 	ref.a.Handle(platform.FrameEvent{})
 	panel := ref.a.panelRect()
-	vr := ref.a.panel.ItemRect(widget.PanelAction{Kind: widget.PanelVerify}, panel.Dx()).Add(panel.Min)
-	vx, vy := (vr.Min.X+vr.Max.X)/2, (vr.Min.Y+vr.Max.Y)/2
 
 	errc := make(chan error, 1)
 	go func() {
@@ -723,8 +735,7 @@ func TestRunDrivesTheWindow(t *testing.T) {
 		t.Errorf("title = %q", fw.Title())
 	}
 
-	// The PDF/A button opens the panel, whose Verify button checks in the
-	// background; the result comes back through the event loop and shows in
+	// The menu's item opens the panel and checks in the background; the result comes back through the event loop and shows in
 	// the panel in the OK colour.
 	ok := theme.Light().OK
 	okPixel := color.RGBA{ok.R, ok.G, ok.B, 255}
@@ -734,7 +745,7 @@ func TestRunDrivesTheWindow(t *testing.T) {
 		fw.Send(platform.PointerEvent{Kind: platform.Release, Button: platform.Left, X: float64(x), Y: float64(y)})
 	}
 	click(bx, by)
-	click(vx, vy)
+	click(ix, iy)
 	waitFor(t, "the verification result in the panel", func() bool {
 		shots := fw.Presented()
 		if len(shots) == 0 {
@@ -840,34 +851,40 @@ func TestPointerOverContentWithNoDocumentIsIgnored(t *testing.T) {
 	f.pointer(platform.Release, platform.Left, c.Min.X+10, c.Min.Y+10)
 }
 
-func TestTheScrubberDragsThroughThePages(t *testing.T) {
+// TestTheScrollbarDragsThroughThePages verifies that the thumb at the right
+// edge scrolls the pages, with the page it is at beside it.
+func TestTheScrollbarDragsThroughThePages(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 12))
 	c := f.content()
 	view := f.a.current().view
-	// The view has no vertical scrollbar: the scrubber stands in for it.
-	f.a.Handle(platform.FrameEvent{})
-	s := f.a.scrub.Rect()
-	if s.Empty() || s.Max.X > c.Max.X {
-		t.Fatalf("scrubber at %v", s)
+	// The last few pixels are the window's frame, which resizes it.
+	x, tip := c.Max.X-10, image.Rect(c.Max.X-120, c.Max.Y-60, c.Max.X-20, c.Max.Y)
+	shot := func() *image.RGBA {
+		f.a.Handle(platform.FrameEvent{})
+		shots := f.win.Presented()
+		return shots[len(shots)-1]
 	}
-	x := s.Min.X + s.Dx()/2
-	f.pointer(platform.Move, platform.None, x, s.Min.Y+2)
-	f.pointer(platform.Press, platform.Left, x, s.Min.Y+2)
+	f.pointer(platform.Move, platform.None, x, c.Min.Y+5)
+	f.pointer(platform.Press, platform.Left, x, c.Min.Y+5)
 	if view.Page() != 0 {
-		t.Errorf("pressing the top of the scrubber went to page %d", view.Page()+1)
+		t.Errorf("pressing the thumb went to page %d", view.Page()+1)
 	}
-	f.pointer(platform.Move, platform.None, x, c.Max.Y) // past its end
+	f.pointer(platform.Move, platform.None, x, c.Max.Y+200) // past its end
 	if view.Page() != 11 {
 		t.Errorf("dragging to the bottom went to page %d of 12", view.Page()+1)
 	}
+	held := shot()
 	f.pointer(platform.Release, platform.Left, x, c.Max.Y)
-	// A press on the page view's right edge is for the page, not a bar.
-	before := view.Layout().Scroll()
-	f.pointer(platform.Press, platform.Left, c.Max.X-3, c.Min.Y+c.Dy()/2)
-	f.pointer(platform.Release, platform.Left, c.Max.X-3, c.Min.Y+c.Dy()/2)
-	if view.Layout().Scroll() != before {
-		t.Error("a press at the right edge scrolled")
+	released := shot()
+	differs := false
+	for y := tip.Min.Y; y < tip.Max.Y; y++ {
+		for x := tip.Min.X; x < tip.Max.X; x++ {
+			differs = differs || held.RGBAAt(x, y) != released.RGBAAt(x, y)
+		}
+	}
+	if !differs {
+		t.Error("no page number beside the dragged thumb")
 	}
 }
 
@@ -1327,7 +1344,8 @@ func TestTheContextMenuCopiesAndSelectsAll(t *testing.T) {
 	if r := f.a.menu.Rect(); r.Min != p {
 		t.Errorf("menu at %v, want its corner at %v", r.Min, p)
 	}
-	if d := f.a.menu.Disabled; !d[contextCopy] || len(d) > contextSelectAll && d[contextSelectAll] {
+	const contextCopy, contextSelectAll = 0, 1
+	if d := f.a.menu.Disabled; !d[contextCopy] || d[contextSelectAll] {
 		t.Errorf("disabled = %v", f.a.menu.Disabled)
 	}
 	if f.win.Cursor() != platform.CursorDefault {
@@ -1361,7 +1379,7 @@ func TestTheContextMenuCopiesAndSelectsAll(t *testing.T) {
 	}
 	// Other menus show no shortcuts and nothing disabled.
 	f.a.openZoomMenu()
-	if f.a.menu.Shortcuts != nil || f.a.menu.Disabled != nil {
+	if slices.ContainsFunc(f.a.menu.Shortcuts, func(s string) bool { return s != "" }) || slices.Contains(f.a.menu.Disabled, true) {
 		t.Error("the zoom menu kept the context menu's shortcuts")
 	}
 }

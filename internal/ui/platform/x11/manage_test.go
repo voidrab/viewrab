@@ -29,7 +29,7 @@ func rootMessages(f *fakeX, typ string) [][6]uint32 {
 
 func TestMoveResizeAndMenuGoToTheWindowManager(t *testing.T) {
 	f, b := startBackend(t, withWM("_NET_WM_MOVERESIZE", "_GTK_SHOW_WINDOW_MENU"))
-	w := openWindow(t, f, b, platform.WindowOptions{})
+	w := openWindowState(t, f, b)
 	f.event(inputEv(evButtonPress, 1, 50, w.id, 300, 400, 30, 40, 0))
 	want[platform.PointerEvent](t, w)
 	w.Move()
@@ -68,13 +68,16 @@ func TestMaximizeMinimizeAndActivate(t *testing.T) {
 	want[platform.KeyEvent](t, w)
 	w.SetMaximized(true)
 	w.SetMaximized(false)
+	w.SetFullscreen(true)
+	w.SetFullscreen(false)
 	w.Minimize()
 	w.Activate("")
 	w.Activate("host-1-launch_TIME1234")
 	w.Activate("no-time_TIMEx")
 	b.c.Sync()
 	vert, horz := f.atom("_NET_WM_STATE_MAXIMIZED_VERT"), f.atom("_NET_WM_STATE_MAXIMIZED_HORZ")
-	if got := rootMessages(f, "_NET_WM_STATE"); len(got) != 2 || got[0] != [6]uint32{w.id, 1, vert, horz, sourceApp} || got[1][1] != 0 {
+	if got := rootMessages(f, "_NET_WM_STATE"); len(got) != 4 || got[0] != [6]uint32{w.id, 1, vert, horz, sourceApp} || got[1][1] != 0 ||
+		got[2] != [6]uint32{w.id, 1, f.atom("_NET_WM_STATE_FULLSCREEN"), 0, sourceApp} || got[3][1] != 0 {
 		t.Errorf("states %v", got)
 	}
 	if got := rootMessages(f, "WM_CHANGE_STATE"); len(got) != 1 || got[0][1] != iconicState {
@@ -133,5 +136,69 @@ func TestSetCursor(t *testing.T) {
 	}
 	if n := len(f.requests(opOpenFont)); n != 1 {
 		t.Errorf("font opened %d times", n)
+	}
+}
+
+func TestSetDarkNamesTheThemeVariant(t *testing.T) {
+	f, b := startBackend(t, nil)
+	w := openWindow(t, f, b, platform.WindowOptions{})
+	for dark, want := range map[bool]string{true: "dark", false: "light"} {
+		w.SetDark(dark)
+		b.c.Sync()
+		if p, _ := f.prop(w.id, f.atom("_GTK_THEME_VARIANT")); string(p.value) != want {
+			t.Errorf("SetDark(%v) set %q", dark, p.value)
+		}
+	}
+}
+
+// TestADenseScreenScalesTheWindow verifies that with the desktop's Xft.dpi at
+// one and a half times the usual, windows are made that much larger and
+// report their sizes and the pointer in their own pixels.
+func TestADenseScreenScalesTheWindow(t *testing.T) {
+	f, b := startBackend(t, func(f *fakeX) {
+		f.setProp(fakeRoot, atomResourceManager, atomString, 8, []byte("Xft.dpi:\t144\n"))
+	})
+	pw, err := b.NewWindow(platform.WindowOptions{Size: platform.Size{W: 40, H: 30}, MinSize: platform.Size{W: 20, H: 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := pw.(*window)
+	t.Cleanup(w.Close)
+	b.c.Sync()
+	reqs := f.requests(opCreateWindow)
+	if r := reqs[len(reqs)-1]; r.u16(12) != 60 || r.u16(14) != 45 {
+		t.Errorf("made %dx%d, want 60x45", r.u16(12), r.u16(14))
+	}
+	if h, _ := f.prop(w.id, atomWMNormal); h.u32s()[5] != 30 || h.u32s()[6] != 15 {
+		t.Errorf("least size %v", h.u32s()[5:7])
+	}
+	f.event(mapEv(w.id))
+	if r := want[platform.ResizeEvent](t, w); r != (platform.ResizeEvent{Size: platform.Size{W: 40, H: 30}, Scale: 1.5}) {
+		t.Errorf("first size %+v", r)
+	}
+	want[platform.FrameEvent](t, w)
+	f.event(inputEv(evMotionNotify, 0, 9, w.id, 0, 0, 30, 15, 0))
+	if p := want[platform.PointerEvent](t, w); p.X != 20 || p.Y != 10 {
+		t.Errorf("pointer at %v,%v, want 20,10", p.X, p.Y)
+	}
+}
+
+// TestTheSizeComesBeforeAnyFrame verifies that a frame asked for as soon as
+// the window's state is known still follows the window's size: an application
+// cannot answer one before it, and would get no other.
+func TestTheSizeComesBeforeAnyFrame(t *testing.T) {
+	for range 50 {
+		f, b := startBackend(t, withWM())
+		pw, err := b.NewWindow(platform.WindowOptions{Size: platform.Size{W: 40, H: 30}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := pw.(*window)
+		f.event(mapEv(w.id))
+		want[platform.StateEvent](t, w)
+		w.Invalidate()
+		want[platform.ResizeEvent](t, w)
+		want[platform.FrameEvent](t, w)
+		w.Close()
 	}
 }

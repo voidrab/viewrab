@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -18,6 +20,8 @@ const (
 	portalPath      = "/org/freedesktop/portal/desktop"
 	chooserOpenFile = "org.freedesktop.portal.FileChooser.OpenFile"
 	chooserSaveFile = "org.freedesktop.portal.FileChooser.SaveFile"
+	printPrepare    = "org.freedesktop.portal.Print.PreparePrint"
+	printPrint      = "org.freedesktop.portal.Print.Print"
 	requestIface    = "org.freedesktop.portal.Request"
 	responseSignal  = requestIface + ".Response"
 )
@@ -44,12 +48,23 @@ func saveFile(suggested string) (path string, err error) {
 	return path, err
 }
 
+// printFile shows the desktop's print dialog for the PDF at path. The desktop
+// reads the file itself, so it must not need a password.
+func printFile(path string, password []byte) error {
+	if password != nil {
+		return errors.New("the desktop cannot print a password-protected file")
+	}
+	return withBus(func(ctx context.Context, bus portal.Bus) error {
+		return portal.Print(ctx, bus, filepath.Base(path), path)
+	})
+}
+
 // withBus runs a dialog on a fresh connection to the session bus, so that a
 // dialog never depends on the state of an earlier one.
 func withBus(dialog func(ctx context.Context, bus portal.Bus) error) error {
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
-		return fmt.Errorf("no desktop file dialog: %w", err)
+		return fmt.Errorf("no desktop dialogs: %w", err)
 	}
 	defer conn.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), dialogTimeout)
@@ -100,7 +115,8 @@ func (b dbusBus) Subscribe(path string) (<-chan portal.Response, func(), error) 
 
 // parseResponse decodes the body of a Request.Response signal, which holds
 // the response code and a dictionary of results. It reports false if the body
-// does not have that shape. The URIs are read from the "uris" entry, if any.
+// does not have that shape. The URIs are read from the "uris" entry and the token from "token",
+// if any.
 func parseResponse(body []any) (portal.Response, bool) {
 	if len(body) != 2 {
 		return portal.Response{}, false
@@ -114,6 +130,7 @@ func parseResponse(body []any) (portal.Response, bool) {
 		if uris, ok := results["uris"].Value().([]string); ok {
 			resp.URIs = uris
 		}
+		resp.Token, _ = results["token"].Value().(uint32)
 	}
 	return resp, true
 }
@@ -126,16 +143,46 @@ func (b dbusBus) SaveFile(parent, title string, options map[string]any) (string,
 	return b.choose(chooserSaveFile, parent, title, options)
 }
 
+func (b dbusBus) PreparePrint(parent, title string, options map[string]any) (string, error) {
+	// No settings and no page setup: the dialog starts with the user's own.
+	none := map[string]dbus.Variant{}
+	request, err := b.request(printPrepare, parent, title, none, none, variants(options))
+	if err != nil {
+		return "", errors.Join(errors.New("the desktop has no print dialog"), err)
+	}
+	return request, nil
+}
+
+func (b dbusBus) Print(parent, title string, f *os.File, options map[string]any) (string, error) {
+	request, err := b.request(printPrint, parent, title, dbus.UnixFD(f.Fd()), variants(options))
+	if err != nil {
+		return "", errors.Join(errors.New("the desktop has no print dialog"), err)
+	}
+	return request, nil
+}
+
 // choose calls the FileChooser method and returns the request's object path.
 func (b dbusBus) choose(method, parent, title string, options map[string]any) (string, error) {
+	request, err := b.request(method, parent, title, variants(options))
+	if err != nil {
+		return "", errors.Join(errors.New("the desktop has no file dialog"), err)
+	}
+	return request, nil
+}
+
+// request calls the portal's method with args and returns the object path of
+// the request it started.
+func (b dbusBus) request(method string, args ...any) (string, error) {
+	var request dbus.ObjectPath
+	err := b.conn.Object(portalName, portalPath).Call(method, 0, args...).Store(&request)
+	return string(request), err
+}
+
+// variants wraps the values of options, as the portal takes them.
+func variants(options map[string]any) map[string]dbus.Variant {
 	vars := make(map[string]dbus.Variant, len(options))
 	for k, v := range options {
 		vars[k] = dbus.MakeVariant(v)
 	}
-	var request dbus.ObjectPath
-	call := b.conn.Object(portalName, portalPath).Call(method, 0, parent, title, vars)
-	if err := call.Store(&request); err != nil {
-		return "", errors.Join(errors.New("the desktop has no file dialog"), err)
-	}
-	return string(request), nil
+	return vars
 }

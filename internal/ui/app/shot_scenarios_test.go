@@ -49,18 +49,19 @@ func init() {
 }
 
 func init() {
-	// With the result in, the card closed, and the pointer on page 13's tick.
-	scrub := func(s *shooter) {
+	// With the card closed, the thumb dragged half way down.
+	scroll := func(s *shooter) {
 		s.a.setSide(sideNone)
 		s.a.Handle(platform.FrameEvent{})
-		r := s.a.scrub.TickRect(12)
-		s.move(r.Min.X+r.Dx()/2, r.Min.Y+r.Dy()/2)
+		c := s.a.content()
+		s.a.Handle(platform.PointerEvent{Kind: platform.Press, Button: platform.Left, X: float64(c.Max.X - 10), Y: float64(c.Min.Y + c.Dy()/2)})
+		s.settle(800 * time.Millisecond)
 	}
 	shotScenarios = append(shotScenarios, struct {
 		name string
 		wait time.Duration
 		run  func(s *shooter)
-	}{"scrub", 500 * time.Millisecond, scrub})
+	}{"scroll", 500 * time.Millisecond, scroll})
 }
 
 func init() {
@@ -89,4 +90,31 @@ func init() {
 		wait time.Duration
 		run  func(s *shooter)
 	}{"about", 200 * time.Millisecond, about})
+}
+
+func init() {
+	// What a window with a title bar of its own shows, and its menu.
+	native := func(s *shooter) {
+		s.a.about.Close()
+		s.a.Handle(platform.PointerEvent{Kind: platform.Release, Button: platform.Left})
+		s.a.Handle(platform.StateEvent{Decorated: true})
+		s.a.Handle(platform.FrameEvent{})
+	}
+	menu := func(s *shooter) { s.click(centre(s.a.toolbar.ButtonRect(widget.ButtonMenu))) }
+	password := func(s *shooter) {
+		s.a.Handle(platform.KeyEvent{Key: platform.KeyEscape, Down: true})
+		s.a.askPassword("/tmp/Contract.pdf")
+		s.a.password.Paste("secret")
+	}
+	wrong := func(s *shooter) { s.a.password.Reject(); s.a.invalidate() }
+	for _, sc := range []struct {
+		name string
+		run  func(s *shooter)
+	}{{"native", native}, {"menu", menu}, {"password", password}, {"wrong", wrong}} {
+		shotScenarios = append(shotScenarios, struct {
+			name string
+			wait time.Duration
+			run  func(s *shooter)
+		}{sc.name, 500 * time.Millisecond, sc.run})
+	}
 }

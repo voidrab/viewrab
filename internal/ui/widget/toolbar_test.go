@@ -20,7 +20,7 @@ func newToolbar(t *testing.T) *Toolbar {
 	tb := NewToolbar(palette, f.Text, f.Small)
 	tb.Title, tb.Facts = "report.pdf", "12 pages · 1.2 MB"
 	tb.Page, tb.Pages, tb.ZoomText = 3, 12, "125%"
-	tb.Labels[ButtonSignatures], tb.Labels[ButtonPDFA] = "2 signatures", "PDF/A-1b"
+	tb.Labels[ButtonSignatures] = "2 signatures"
 	tb.Controls = true
 	tb.Layout(win)
 	return tb
@@ -39,7 +39,7 @@ func draw(tb *Toolbar) *paint.Canvas {
 var dockOrder = []ButtonID{ButtonOpen, ButtonFind, ButtonPrev, ButtonPage, ButtonNext, ButtonZoomOut, ButtonZoomMode, ButtonZoomIn, ButtonFit}
 
 // topOrder is the order of the controls in the bar, right to left.
-var topOrder = []ButtonID{ButtonCloseWindow, ButtonMaximize, ButtonMinimize, ButtonMenu, ButtonTheme, ButtonPDFA, ButtonSignatures}
+var topOrder = []ButtonID{ButtonCloseWindow, ButtonMaximize, ButtonMinimize, ButtonMenu, ButtonTheme, ButtonSignatures}
 
 func TestToolbarLayout(t *testing.T) {
 	tb := newToolbar(t)
@@ -96,10 +96,10 @@ func TestToolbarLayout(t *testing.T) {
 		t.Errorf("the zoom is %d wide for 50%%, %d for 125%%", tb.rects[ButtonZoomMode].Dx(), w)
 	}
 	tb.ZoomText = "a zoom wider than any percentage"
-	sw := tb.rects[ButtonPDFA].Dx()
-	tb.Labels[ButtonPDFA] = "PDF/A-2b, and a long label"
+	sw := tb.rects[ButtonSignatures].Dx()
+	tb.Labels[ButtonSignatures] = "2 signatures, and a long label"
 	tb.Layout(win)
-	if tb.rects[ButtonZoomMode].Dx() <= w || tb.rects[ButtonPDFA].Dx() <= sw {
+	if tb.rects[ButtonZoomMode].Dx() <= w || tb.rects[ButtonSignatures].Dx() <= sw {
 		t.Error("longer text did not make room for itself")
 	}
 	// A long title is cut short of the controls at the top.
@@ -177,7 +177,7 @@ func TestToolbarClicksFireOnRelease(t *testing.T) {
 func TestToolbarOverCoversOnlyTheControls(t *testing.T) {
 	tb := newToolbar(t)
 	// The whole bar is the toolbar's, between its controls too.
-	for _, p := range []image.Point{{2, 2}, {win.X / 2, BarHeight / 2}, {win.X - 2, BarHeight - 1}, mid2(tb.DockRect()), mid2(tb.rects[ButtonPDFA])} {
+	for _, p := range []image.Point{{2, 2}, {win.X / 2, BarHeight / 2}, {win.X - 2, BarHeight - 1}, mid2(tb.DockRect()), mid2(tb.rects[ButtonSignatures])} {
 		if !tb.Over(p) {
 			t.Errorf("%v is not over the controls", p)
 		}
@@ -226,9 +226,9 @@ func TestToolbarTitleMovesTheWindow(t *testing.T) {
 	}
 	tb.HandleEvent(ptr(platform.Release, platform.Left, gap.X, gap.Y))
 	// The controls are not the title, disabled ones neither.
-	tb.Disabled[ButtonPDFA] = true
+	tb.Disabled[ButtonSignatures] = true
 	tb.Disabled[ButtonPrev] = true
-	for _, id := range []ButtonID{ButtonOpen, ButtonPrev, ButtonPage, ButtonPDFA, ButtonTheme, ButtonMinimize} {
+	for _, id := range []ButtonID{ButtonOpen, ButtonPrev, ButtonPage, ButtonSignatures, ButtonTheme, ButtonMinimize} {
 		x, y := mid(tb.rects[id])
 		if a := tb.HandleEvent(ptr(platform.Press, platform.Right, x, y)); a != (Action{}) {
 			t.Errorf("right press on %d = %+v", id, a)
@@ -312,9 +312,9 @@ func TestToolbarDisabledButtonsIgnoreThePointer(t *testing.T) {
 
 func TestToolbarHover(t *testing.T) {
 	tb := newToolbar(t)
-	x, y := mid(tb.rects[ButtonPDFA])
+	x, y := mid(tb.rects[ButtonSignatures])
 	tb.HandleEvent(ptr(platform.Move, platform.None, x, y))
-	if tb.hover != ButtonPDFA {
+	if tb.hover != ButtonSignatures {
 		t.Errorf("hover = %d", tb.hover)
 	}
 	tb.HandleEvent(ptr(platform.Move, platform.None, 3, 3))
@@ -371,12 +371,12 @@ func TestToolbarDrawsItsStates(t *testing.T) {
 	tb.HandleEvent(ptr(platform.Leave, platform.None, 0, 0))
 	// A switched-on button is filled with the accent colour; a switched-on
 	// status control is outlined instead, its label in the text colour.
-	tb.On[ButtonFind], tb.On[ButtonPDFA] = true, true
+	tb.On[ButtonFind], tb.On[ButtonSignatures] = true, true
 	c = draw(tb)
 	if got := inside(c, tb, ButtonFind); got != nrgba(palette.Accent) {
 		t.Errorf("a switched-on button is %v", got)
 	}
-	r := tb.rects[ButtonPDFA]
+	r := tb.rects[ButtonSignatures]
 	if inkIn(c, image.Rect(r.Min.X+r.Dy()/2, r.Min.Y, r.Max.X-r.Dy()/2, r.Min.Y+2), palette.Muted).Empty() {
 		t.Error("a switched-on status control is not outlined")
 	}
@@ -555,14 +555,14 @@ func TestSignaturesButtonShowsOnlyWhenNotHidden(t *testing.T) {
 	wide := tb.TitleRect()
 	tb.Hidden[ButtonSignatures] = false
 	tb.Layout(win)
-	sig, pdfa := tb.rects[ButtonSignatures], tb.rects[ButtonPDFA]
-	if !tb.shown(ButtonSignatures) || sig.Max.X > pdfa.Min.X || tb.TitleRect().Dx() >= wide.Dx() {
-		t.Fatalf("Signatures at %v, PDF/A at %v, title %v", sig, pdfa, tb.TitleRect())
+	sig, themed := tb.rects[ButtonSignatures], tb.rects[ButtonTheme]
+	if !tb.shown(ButtonSignatures) || sig.Max.X > themed.Min.X || tb.TitleRect().Dx() >= wide.Dx() {
+		t.Fatalf("Signatures at %v, the theme switch at %v, title %v", sig, themed, tb.TitleRect())
 	}
 	tb.NoDocument = true
 	tb.Layout(win)
-	if tb.shown(ButtonSignatures) || tb.shown(ButtonPDFA) {
-		t.Error("the status controls show with no document")
+	if tb.shown(ButtonSignatures) {
+		t.Error("the signatures show with no document")
 	}
 }
 
@@ -578,4 +578,56 @@ func sameIn(a, b *paint.Canvas, r image.Rectangle) bool {
 		}
 	}
 	return true
+}
+
+// TestToolbarWithoutABarMovesItsControlsToTheDock verifies that a window the
+// desktop gives a title bar keeps the signatures and the menu in the dock, and
+// leaves the pages the rest.
+func TestToolbarWithoutABarMovesItsControlsToTheDock(t *testing.T) {
+	tb := newToolbar(t)
+	tb.NoBar = true
+	tb.Layout(win)
+	if !tb.BarRect().Empty() || !tb.TitleRect().Empty() || tb.Over(image.Pt(win.X/2, 10)) {
+		t.Errorf("a bar at %v, a title at %v", tb.BarRect(), tb.TitleRect())
+	}
+	for _, id := range []ButtonID{ButtonTheme, ButtonMinimize, ButtonMaximize, ButtonCloseWindow} {
+		if tb.shown(id) {
+			t.Errorf("control %d shows without a bar", id)
+		}
+	}
+	order := append(append([]ButtonID{}, dockOrder...), ButtonSignatures, ButtonMenu)
+	for i, id := range order {
+		if r := tb.rects[id]; r.Empty() || !r.In(tb.DockRect()) || i > 0 && r.Min.X < tb.rects[order[i-1]].Max.X {
+			t.Errorf("control %d at %v, dock at %v", id, r, tb.DockRect())
+		}
+	}
+	if c := draw(tb); !anyInk(c, image.Rect(0, 0, win.X, BarHeight)).Empty() {
+		t.Error("something is drawn where the bar would be")
+	}
+	// A press on the menu works there, and one at the top is not the bar's.
+	x, y := mid(tb.rects[ButtonMenu])
+	tb.HandleEvent(ptr(platform.Press, platform.Left, x, y))
+	if a := tb.HandleEvent(ptr(platform.Release, platform.Left, x, y)); a.Index != int(ButtonMenu) || a.Kind != ActionButton {
+		t.Errorf("a click on the menu = %+v", a)
+	}
+	if a := tb.HandleEvent(ptr(platform.Press, platform.Left, 10, 10)); a != (Action{}) {
+		t.Errorf("a press at the top = %+v", a)
+	}
+	// Unsigned documents show no signatures; a search takes the room of both.
+	tb.Hidden[ButtonSignatures] = true
+	tb.Layout(win)
+	if tb.shown(ButtonSignatures) || !tb.shown(ButtonMenu) {
+		t.Error("the dock of an unsigned document")
+	}
+	tb.Finding = true
+	tb.Layout(win)
+	if tb.shown(ButtonMenu) {
+		t.Error("the menu shows during a search")
+	}
+	// An empty window keeps the menu.
+	tb.Finding, tb.NoDocument = false, true
+	tb.Layout(win)
+	if !tb.shown(ButtonOpen) || !tb.shown(ButtonMenu) {
+		t.Error("an empty window's dock lacks Open or the menu")
+	}
 }

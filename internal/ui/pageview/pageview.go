@@ -62,9 +62,6 @@ type Options struct {
 	// Scrollbar is the colour of the scrollbars drawn over the pages, whose
 	// opacity the view sets; zero means a mid gray.
 	Scrollbar color.NRGBA
-	// NoVerticalBar leaves out the vertical scrollbar, for an application
-	// that shows where the view is in its own way.
-	NoVerticalBar bool
 	// Render, if not nil, renders pages in place of the document's own
 	// rendering. It must return the pixels gopdfrab's Page.Render returns. It
 	// lets pages render elsewhere, such as in other processes.
@@ -596,10 +593,10 @@ var pageShadow = []uint8{36, 20, 10, 5}
 
 func abs(v int) int { return max(v, -v) }
 
-// SetColors changes the colours of the backdrop behind the pages and of the
-// selection laid over text.
-func (v *View) SetColors(background, selection color.NRGBA) {
-	v.opts.Background, v.opts.Selection = background, selection
+// SetColors changes the colours of the backdrop behind the pages, of the
+// selection laid over text and of the scrollbars.
+func (v *View) SetColors(background, selection, scrollbar color.NRGBA) {
+	v.opts.Background, v.opts.Selection, v.opts.Scrollbar = background, selection, scrollbar
 }
 
 // SetPageShadow changes the shadow around the pages, as Options.PageShadow
@@ -690,6 +687,34 @@ func (v *View) ZoomPercent() string {
 	return fmt.Sprintf("%d%%", int(math.Round(v.lay.Scale()/CSSScale*100)))
 }
 
+// Place is where in a document a view is, and at which zoom, for a later view
+// of the document to go back to. Its fields are those of layout.Position, and
+// the zoom mode and scale, which counts only in a fixed zoom.
+type Place struct {
+	Page int             `json:"page"`
+	Frac float64         `json:"frac"`
+	Mode layout.ZoomMode `json:"mode"`
+	Zoom float64         `json:"zoom"`
+}
+
+// Place returns where the view is.
+func (v *View) Place() Place {
+	page, frac := v.lay.Position()
+	return Place{Page: page, Frac: frac, Mode: v.lay.Mode(), Zoom: v.lay.Zoom()}
+}
+
+// GoToPlace takes the view to p, clamped to the document and the zooms there
+// are.
+func (v *View) GoToPlace(p Place) {
+	switch p.Mode {
+	case layout.ZoomFitWidth, layout.ZoomFitPage:
+		v.lay.SetMode(p.Mode)
+	default:
+		v.lay.SetZoom(p.Zoom)
+	}
+	v.lay.SetPosition(p.Page, p.Frac)
+}
+
 // HandleEvent applies a resize, scroll, pan, zoom or key event and reports
 // whether the view needs redrawing. Events it does not use return false.
 func (v *View) HandleEvent(ev platform.Event) bool {
@@ -739,6 +764,13 @@ func (v *View) key(ev platform.KeyEvent) bool {
 		default:
 			return false
 		}
+		return true
+	}
+	if ev.Rune == ' ' { // pages down, or with Shift up
+		if ev.Mods&platform.Shift != 0 {
+			page.Y = -page.Y
+		}
+		v.lay.ScrollBy(page)
 		return true
 	}
 	switch ev.Key {

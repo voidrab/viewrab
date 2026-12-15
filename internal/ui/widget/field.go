@@ -22,6 +22,8 @@ type Field struct {
 	All bool
 	// Accept, if set, limits the runes that may be typed or pasted.
 	Accept func(r rune) bool
+	// Mask, if set, is shown in place of each rune, as for a password.
+	Mask rune
 	// Right aligns the text with the right edge of the field.
 	Right bool
 }
@@ -121,15 +123,27 @@ func (f *Field) Insert(s string) bool {
 	return true
 }
 
+// shown returns the text as it is drawn: itself, or as many of Mask.
+func (f *Field) shown() []rune {
+	if f.Mask == 0 {
+		return f.Text
+	}
+	out := make([]rune, len(f.Text))
+	for i := range out {
+		out[i] = f.Mask
+	}
+	return out
+}
+
 // origin returns where the text starts within r: at its left edge, or right
 // aligned, and shifted left as far as it takes to keep the caret in view.
 func (f *Field) origin(face *text.Face, r image.Rectangle) int {
-	w := face.Width(string(f.Text))
+	w := face.Width(string(f.shown()))
 	x := r.Min.X
 	if f.Right && w < r.Dx()-1 {
 		x = r.Max.X - 1 - w
 	}
-	return x - max(0, face.Width(string(f.Text[:f.Cursor]))-r.Dx()+2)
+	return x - max(0, face.Width(string(f.shown()[:f.Cursor]))-r.Dx()+2)
 }
 
 // Draw paints the text within r in col, the selection behind it when all of
@@ -140,11 +154,11 @@ func (f *Field) Draw(c *paint.Canvas, r image.Rectangle, face *text.Face, p them
 	x := f.origin(face, r)
 	y := r.Min.Y + (r.Dy()-face.Height())/2
 	if f.All {
-		c.Fill(image.Rect(x, y, x+face.Width(string(f.Text)), y+face.Height()), p.Selection)
+		c.Fill(image.Rect(x, y, x+face.Width(string(f.shown())), y+face.Height()), p.Selection)
 	}
-	face.Draw(c, x, y, string(f.Text), col)
+	face.Draw(c, x, y, string(f.shown()), col)
 	if caret {
-		cx := x + face.Width(string(f.Text[:f.Cursor]))
+		cx := x + face.Width(string(f.shown()[:f.Cursor]))
 		c.Fill(image.Rect(cx, y, cx+1, y+face.Height()), p.Accent)
 	}
 }
@@ -155,7 +169,7 @@ func (f *Field) CaretAt(face *text.Face, r image.Rectangle, x int) int {
 	o := f.origin(face, r)
 	f.Cursor, f.All = len(f.Text), false
 	for i := range f.Text {
-		mid := o + (face.Width(string(f.Text[:i]))+face.Width(string(f.Text[:i+1])))/2
+		mid := o + (face.Width(string(f.shown()[:i]))+face.Width(string(f.shown()[:i+1])))/2
 		if x < mid {
 			f.Cursor = i
 			break

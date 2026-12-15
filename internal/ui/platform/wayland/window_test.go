@@ -151,8 +151,9 @@ func (f *fakeWM) request(s *server, ev Event, d *Decoder) {
 		case toplevelShowWindowMenu:
 			f.manage = append(f.manage, fmt.Sprintf("menu %d %d %d %d", d.Uint(), d.Uint(), d.Int(), d.Int()))
 			f.log <- "menu"
-		case toplevelSetMaximized, toplevelUnsetMaximized, toplevelSetMinimized:
-			name := map[uint16]string{toplevelSetMaximized: "maximize", toplevelUnsetMaximized: "unmaximize", toplevelSetMinimized: "minimize"}[ev.Opcode]
+		case toplevelSetMaximized, toplevelUnsetMaximized, toplevelSetFullscreen, toplevelUnsetFullscreen, toplevelSetMinimized:
+			name := map[uint16]string{toplevelSetMaximized: "maximize", toplevelUnsetMaximized: "unmaximize",
+				toplevelSetFullscreen: "fullscreen", toplevelUnsetFullscreen: "unfullscreen", toplevelSetMinimized: "minimize"}[ev.Opcode]
 			f.manage = append(f.manage, name)
 			f.log <- name
 		}

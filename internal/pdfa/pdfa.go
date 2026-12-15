@@ -103,6 +103,21 @@ type Report struct {
 	Millis int64   `json:"millis"`
 }
 
+// passwordKey is the key of a document's password in a context.
+type passwordKey struct{}
+
+// WithPassword returns a context under which Verify and Convert, and their
+// counterparts for bytes, open a protected document with password.
+func WithPassword(ctx context.Context, password []byte) context.Context {
+	return context.WithValue(ctx, passwordKey{}, password)
+}
+
+// options returns gopdfrab's options for a call under ctx.
+func options(ctx context.Context) gopdfrab.Options {
+	password, _ := ctx.Value(passwordKey{}).([]byte)
+	return gopdfrab.Options{Password: password}
+}
+
 // Verify checks the document at path against the named profile.
 func Verify(ctx context.Context, path, profile string) (Report, error) {
 	p, err := lookup(profile)
@@ -110,7 +125,7 @@ func Verify(ctx context.Context, path, profile string) (Report, error) {
 		return Report{}, explain(err)
 	}
 	start := time.Now()
-	res, err := gopdfrab.VerifyContext(ctx, path, p, gopdfrab.Options{})
+	res, err := gopdfrab.VerifyContext(ctx, path, p, options(ctx))
 	if err != nil {
 		return Report{}, explain(err)
 	}
@@ -125,7 +140,7 @@ func VerifyBytes(ctx context.Context, data []byte, profile string) (Report, erro
 		return Report{}, explain(err)
 	}
 	start := time.Now()
-	res, err := gopdfrab.VerifyBytesContext(ctx, data, p, gopdfrab.Options{})
+	res, err := gopdfrab.VerifyBytesContext(ctx, data, p, options(ctx))
 	if err != nil {
 		return Report{}, explain(err)
 	}
@@ -193,7 +208,7 @@ func Convert(ctx context.Context, in, out, profile string) (ConvertReport, error
 		return ConvertReport{}, explain(err)
 	}
 	start := time.Now()
-	cr, err := gopdfrab.ConvertContext(ctx, in, p, gopdfrab.Options{})
+	cr, err := gopdfrab.ConvertContext(ctx, in, p, options(ctx))
 	if err != nil {
 		return ConvertReport{}, explain(err)
 	}
@@ -214,7 +229,7 @@ func ConvertBytes(ctx context.Context, data []byte, out, profile string) (Conver
 		return ConvertReport{}, nil, explain(err)
 	}
 	start := time.Now()
-	cr, err := gopdfrab.ConvertBytesContext(ctx, data, p, gopdfrab.Options{})
+	cr, err := gopdfrab.ConvertBytesContext(ctx, data, p, options(ctx))
 	if err != nil {
 		return ConvertReport{}, nil, explain(err)
 	}

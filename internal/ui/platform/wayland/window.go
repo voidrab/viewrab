@@ -59,18 +59,20 @@ const (
 
 	activationActivate = 2 // xdg_activation_v1.activate(token, surface)
 
-	toplevelDestroy        = 0
-	toplevelSetTitle       = 2
-	toplevelSetAppID       = 3
-	toplevelShowWindowMenu = 4
-	toplevelMove           = 5
-	toplevelResize         = 6
-	toplevelSetMinSize     = 8
-	toplevelSetMaximized   = 9
-	toplevelUnsetMaximized = 10
-	toplevelSetMinimized   = 13
-	toplevelConfigure      = 0
-	toplevelClose          = 1
+	toplevelDestroy         = 0
+	toplevelSetTitle        = 2
+	toplevelSetAppID        = 3
+	toplevelShowWindowMenu  = 4
+	toplevelMove            = 5
+	toplevelResize          = 6
+	toplevelSetMinSize      = 8
+	toplevelSetMaximized    = 9
+	toplevelUnsetMaximized  = 10
+	toplevelSetFullscreen   = 11
+	toplevelUnsetFullscreen = 12
+	toplevelSetMinimized    = 13
+	toplevelConfigure       = 0
+	toplevelClose           = 1
 
 	toplevelStateMaximized  = 1
 	toplevelStateFullscreen = 2
@@ -159,9 +161,9 @@ func Open(conn *Conn) (*Backend, error) {
 			b.clip.device, _ = b.c.Create(b.dataManager, dataManagerGetDevice, b.onDataDevice, func(id uint32, e *Encoder) { e.Uint(id).Uint(b.seat) })
 		}
 	}
-	// zxdg_decoration_manager_v1 is optional. With it, windows ask to draw
-	// their own title bar, which the compositor may refuse. Without it,
-	// windows make no request and the compositor's default applies.
+	// zxdg_decoration_manager_v1 is optional. With it, windows ask the
+	// compositor to draw their title bar, which it may refuse. Without it,
+	// as on GNOME, the application draws its own.
 	b.decoration, _, _ = b.c.Bind("zxdg_decoration_manager_v1", 1, nil)
 	// xdg_activation_v1 lets a window ask to be brought forward. It is
 	// optional: without it, Activate does nothing.
@@ -239,7 +241,7 @@ func (b *Backend) NewWindow(opts platform.WindowOptions) (platform.Window, error
 			w.toplevel, err = c.Create(w.xdgSurface, xdgSurfaceGetToplevel, w.onToplevel, func(id uint32, e *Encoder) { e.Uint(id) })
 			return err
 		},
-		w.requestClientDecoration,
+		w.requestDecoration,
 		func() error { return c.Send(w.toplevel, toplevelSetTitle, func(e *Encoder) { e.String(opts.Title) }) },
 		func() error { return c.Send(w.toplevel, toplevelSetAppID, func(e *Encoder) { e.String(opts.AppID) }) },
 		func() error {
@@ -316,7 +318,7 @@ func (w *window) setScale(scale float64) {
 // size at its scale, rounded as paint.NewScaled rounds it. The caller holds
 // w.mu.
 func (w *window) deviceSize() platform.Size {
-	return platform.Size{W: int(math.Round(float64(w.size.W) * w.scale)), H: int(math.Round(float64(w.size.H) * w.scale))}
+	return desktop.Device(w.size, w.scale)
 }
 
 // retireBuffers marks the buffers that no longer fit the window's frames
@@ -331,18 +333,18 @@ func (w *window) retireBuffers() {
 	w.dropStale()
 }
 
-// requestClientDecoration tells the compositor that the window draws its own
-// title bar and frame. The compositor answers with the mode it settles on,
-// which the window reports in its StateEvents. It does nothing when the
-// compositor does not offer zxdg_decoration_manager_v1.
-func (w *window) requestClientDecoration() error {
+// requestDecoration asks the compositor to draw the window's title bar and
+// frame. The compositor answers with the mode it settles on, which the window
+// reports in its StateEvents. It does nothing when the compositor does not
+// offer zxdg_decoration_manager_v1, and the application then draws them.
+func (w *window) requestDecoration() error {
 	if w.b.decoration == 0 {
 		return nil
 	}
 	c := w.b.c
 	var err error
 	w.decoration, err = c.Create(w.b.decoration, decorationGetToplevel, w.onDecoration, func(id uint32, e *Encoder) { e.Uint(id).Uint(w.toplevel) })
-	return errors.Join(err, c.Send(w.decoration, decorationSetMode, func(e *Encoder) { e.Uint(decorationModeClient) }))
+	return errors.Join(err, c.Send(w.decoration, decorationSetMode, func(e *Encoder) { e.Uint(decorationModeServer) }))
 }
 
 // onDecoration records the decoration mode the compositor chose. It takes
@@ -476,11 +478,13 @@ func (w *window) onToplevel(opcode uint16, d *Decoder) {
 		if width > 0 && height > 0 {
 			w.size = platform.Size{W: int(width), H: int(height)}
 		}
-		w.pending.Maximized = false
+		w.pending.Maximized, w.pending.Fullscreen = false, false
 		for i := 0; i+4 <= len(states); i += 4 {
 			switch order.Uint32(states[i:]) {
-			case toplevelStateMaximized, toplevelStateFullscreen:
+			case toplevelStateMaximized:
 				w.pending.Maximized = true
+			case toplevelStateFullscreen:
+				w.pending.Maximized, w.pending.Fullscreen = true, true
 			}
 		}
 		w.mu.Unlock()
@@ -496,20 +500,22 @@ func (w *window) onXdgSurface(opcode uint16, d *Decoder) {
 	}
 	serial := d.Uint()
 	w.b.c.Send(w.xdgSurface, xdgSurfaceAckConfigure, func(e *Encoder) { e.Uint(serial) })
+	// The state and the size go out together: a frame asked for in between
+	// would reach the application before it knows its first size, and it would
+	// not answer.
 	w.mu.Lock()
-	size, scale := w.size, w.scale
+	defer w.mu.Unlock()
+	if w.closed {
+		return
+	}
 	w.configured = true
 	w.retireBuffers()
-	state, changed := w.pending, w.pending != w.state
-	w.state = w.pending
-	w.mu.Unlock()
-	if changed {
-		w.emit(state)
+	if w.pending != w.state {
+		w.state = w.pending
+		w.send(w.state)
 	}
-	w.emit(platform.ResizeEvent{Size: size, Scale: scale})
-	w.mu.Lock()
+	w.send(platform.ResizeEvent{Size: w.size, Scale: w.scale})
 	w.requestFrame()
-	w.mu.Unlock()
 }
 
 // Events implements platform.Window.

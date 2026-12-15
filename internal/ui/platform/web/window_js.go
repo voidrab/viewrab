@@ -137,6 +137,8 @@ func decode(v js.Value) Message {
 		m.X, m.Y, m.Factor = num("x"), num("y"), num("factor")
 	case "resize":
 		m.W, m.H, m.Scale = int(num("w")), int(num("h")), num("scale")
+	case "fullscreen":
+		m.On = flag("on")
 	case "paste", "clipboard":
 		m.Text = str("text")
 	}
@@ -262,8 +264,13 @@ func (w *window) RequestPaste() {
 func (w *window) Move()                {}
 func (w *window) Resize(platform.Edge) {}
 func (w *window) SetMaximized(bool)    {}
+func (w *window) SetDark(bool)         {}
 func (w *window) Minimize()            {}
 func (w *window) ShowMenu(int, int)    {}
+
+// SetFullscreen implements platform.Window. The page tells with a message
+// once the browser has changed it.
+func (w *window) SetFullscreen(fullscreen bool) { toPage("setFullscreen", fullscreen) }
 
 // SetCursor implements platform.Window.
 func (w *window) SetCursor(c platform.Cursor) { toPage("setCursor", c.CSSName()) }

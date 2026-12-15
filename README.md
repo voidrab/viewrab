@@ -18,8 +18,12 @@ Check out out the live demo at [voidrab.github.io/viewrab](https://voidrab.githu
 
 - One document per window: zoom, page field, text selection and copy,
   find, and links
-- PDF/A panel to verify against PDF/A-1b, PDF/A-2b or plain PDF structure, jump
-  to the pages an issue is on, and convert to a conformant copy
+- Password-protected files, printing, and full screen
+- Opens a file at the page and zoom it was left at
+- The desktop's own title bar, where it offers one
+- PDF/A on request, from the menu: verify against PDF/A-1b, PDF/A-2b or plain
+  PDF structure, jump to the pages an issue is on, and convert to a conformant
+  copy
 - Digital signatures: a Signatures panel lists each signature with its status,
   signer and time; signature fields are outlined on the page in the colour of
   their status, and clicking one, or its row, opens its details: the checks
@@ -61,12 +65,20 @@ viewrab --version
 | Ctrl+O                    | Open, in place of the document  |
 | Ctrl+N / Ctrl+W           | New window / close the window   |
 | Ctrl+Q                    | Close every window              |
+| Ctrl+P                    | Print                           |
+| F11                       | Full screen                     |
 | ← / →                     | Previous / next page            |
+| Space / Shift+Space       | Scroll down / up by a screen    |
 | Ctrl+F, Enter/Shift+Enter | Find, next / previous match     |
+| F3 / Shift+F3             | Find next / previous match      |
 | Ctrl+A / Ctrl+C           | Select all / copy               |
 | Ctrl+= / Ctrl+− / Ctrl+0  | Zoom in / out / fit width       |
 | Ctrl+wheel                | Zoom around the pointer         |
-| Esc                       | Close actions; clear selection  |
+| Esc                       | Close actions; clear selection; leave full screen |
+
+The page and zoom of the last 200 files are kept in `viewrab/places.json` in
+your configuration directory. The desktop and the browser cannot print a
+password-protected file; on Windows, Viewrab prints it itself.
 
 Dragging on text selects it; elsewhere it pans, as does the middle button.
 

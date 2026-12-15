@@ -34,6 +34,7 @@ type Palette struct {
 	Bad       color.NRGBA
 	Warn      color.NRGBA
 	Selection color.NRGBA // translucent text selection
+	Scrollbar color.NRGBA // the thumbs of the scrollbars over the pages
 	// Dark is set in the dark palette.
 	Dark bool
 }
@@ -58,7 +59,7 @@ func Light() Palette {
 		Chip: color.NRGBA{0, 0, 0, 15}, ChipHover: color.NRGBA{0, 0, 0, 32},
 		Accent: rgb(0x4e8a0c), OnAccent: rgb(0xffffff),
 		OK: rgb(0x18935a), Bad: rgb(0xd93848), Warn: rgb(0xb97800),
-		Selection: color.NRGBA{60, 120, 230, 70},
+		Selection: color.NRGBA{60, 120, 230, 70}, Scrollbar: rgb(0x5f6673),
 	}
 }
 
@@ -74,7 +75,7 @@ func Dark() Palette {
 		Chip: color.NRGBA{255, 255, 255, 18}, ChipHover: color.NRGBA{255, 255, 255, 42},
 		Accent: rgb(0xb9f26b), OnAccent: rgb(0x111111),
 		OK: rgb(0x5ee0a0), Bad: rgb(0xff6f7d), Warn: rgb(0xffc46b),
-		Selection: color.NRGBA{116, 173, 255, 80}, Dark: true,
+		Selection: color.NRGBA{116, 173, 255, 80}, Scrollbar: rgb(0xa3a9b8), Dark: true,
 	}
 }
 

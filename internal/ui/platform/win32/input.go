@@ -34,6 +34,8 @@ const (
 	vkRight    = 0x27
 	vkDown     = 0x28
 	vkDelete   = 0x2e
+	vkF3       = 0x72
+	vkF11      = 0x7a
 	vkLWin     = 0x5b
 	vkRWin     = 0x5c
 	vkSeparate = 0x6c // the keypad's Enter on some keyboards
@@ -46,6 +48,7 @@ var virtualKeys = map[uintptr]platform.Key{
 	vkTab: platform.KeyTab, vkBack: platform.KeyBackspace, vkDelete: platform.KeyDelete,
 	vkLeft: platform.KeyLeft, vkRight: platform.KeyRight, vkUp: platform.KeyUp, vkDown: platform.KeyDown,
 	vkPrior: platform.KeyPageUp, vkNext: platform.KeyPageDown, vkHome: platform.KeyHome, vkEnd: platform.KeyEnd,
+	vkF3: platform.KeyF3, vkF11: platform.KeyF11,
 }
 
 // modifiers returns the modifiers held, given a test of whether the key with

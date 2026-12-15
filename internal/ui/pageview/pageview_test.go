@@ -469,8 +469,9 @@ func TestZoomPresetsApplyAndAreRecognised(t *testing.T) {
 func TestSetColorsRepaintsTheBackdrop(t *testing.T) {
 	v, _ := newView(t, openDoc(t, 1), image.Pt(60, 60), Options{})
 	bg, sel := color.NRGBA{10, 20, 30, 255}, color.NRGBA{1, 2, 3, 4}
-	v.SetColors(bg, sel)
-	if v.opts.Background != bg || v.opts.Selection != sel {
+	bar := color.NRGBA{5, 6, 7, 255}
+	v.SetColors(bg, sel, bar)
+	if v.opts.Background != bg || v.opts.Selection != sel || v.opts.Scrollbar != bar {
 		t.Errorf("colours %v %v", v.opts.Background, v.opts.Selection)
 	}
 	c := paint.New(60, 60)
@@ -547,5 +548,39 @@ func TestSetPageShadowChangesTheShadow(t *testing.T) {
 	v.SetPageShadow([]uint8{200, 200, 200, 200}, 0)
 	if after := draw(); after.R >= before.R {
 		t.Errorf("a darker shadow left %v as %v", before, after)
+	}
+}
+
+func TestAPlaceBringsAViewBack(t *testing.T) {
+	doc := openDoc(t, 10)
+	for _, zoom := range []ZoomPreset{ZoomPresets[0], ZoomPresets[1], ZoomPresets[5]} {
+		v, _ := newView(t, doc, image.Pt(124, 300), Options{})
+		v.SetZoomPreset(zoom)
+		v.Layout().GoTo(4)
+		v.Layout().ScrollBy(image.Pt(0, 37))
+		p := v.Place()
+		w, _ := newView(t, doc, image.Pt(124, 300), Options{})
+		w.GoToPlace(p)
+		if w.Layout().Scroll() != v.Layout().Scroll() || w.ZoomLabel() != zoom.Label {
+			t.Errorf("%s: at %v zoom %s, want %v", zoom.Label, w.Layout().Scroll(), w.ZoomLabel(), v.Layout().Scroll())
+		}
+	}
+	// A place damaged in storage is clamped.
+	v, _ := newView(t, doc, image.Pt(124, 300), Options{})
+	v.GoToPlace(Place{Page: 99, Frac: 5, Mode: 77, Zoom: 99})
+	if v.Page() != 9 {
+		t.Errorf("a place past the end is page %d", v.Page())
+	}
+}
+
+func TestSpaceTurnsThePage(t *testing.T) {
+	v, _ := newView(t, openDoc(t, 10), image.Pt(124, 300), Options{})
+	space := platform.KeyEvent{Rune: ' ', Down: true}
+	if !v.HandleEvent(space) || v.Layout().Scroll().Y <= 0 {
+		t.Errorf("Space scrolled to %v", v.Layout().Scroll())
+	}
+	space.Mods = platform.Shift
+	if !v.HandleEvent(space) || v.Layout().Scroll().Y != 0 {
+		t.Errorf("Shift+Space scrolled to %v", v.Layout().Scroll())
 	}
 }

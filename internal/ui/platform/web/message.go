@@ -32,6 +32,8 @@ type Message struct {
 	Scale float64
 	// Text is the text of a "paste".
 	Text string
+	// On reports, for "fullscreen", whether the page now covers the screen.
+	On bool
 	// Factor is the zoom of a "pinch" since the one before, at (X, Y).
 	Factor float64
 }
@@ -77,6 +79,8 @@ func (m Message) Event() (platform.Event, bool) {
 		return platform.DragEvent{Kind: platform.DragMove, X: m.X, Y: m.Y}, true
 	case "dragleave":
 		return platform.DragEvent{Kind: platform.DragLeave, X: m.X, Y: m.Y}, true
+	case "fullscreen":
+		return platform.StateEvent{Maximized: true, Decorated: true, Fullscreen: m.On}, true
 	case "resize":
 		if m.W <= 0 || m.H <= 0 {
 			return nil, false

@@ -108,7 +108,7 @@ func TestTheSignaturePanelTakesThePlaceOfThePDFAPanel(t *testing.T) {
 	if got := f.a.sigPanel.Signatures; len(got) != 2 || f.a.sigPanel.Name != "signed.pdf" {
 		t.Errorf("the panel shows %d signatures of %q", len(got), f.a.sigPanel.Name)
 	}
-	f.clickButton(widget.ButtonPDFA)
+	f.a.setSide(sidePDFA)
 	if f.a.side != sidePDFA {
 		t.Errorf("after PDF/A: side panel %v", f.a.side)
 	}
@@ -117,6 +117,11 @@ func TestTheSignaturePanelTakesThePlaceOfThePDFAPanel(t *testing.T) {
 	f.special(platform.KeyEscape, 0)
 	if f.a.side == sideSignatures {
 		t.Error("Escape did not close the signature panel")
+	}
+	f.clickButton(widget.ButtonSignatures)
+	f.clickButton(widget.ButtonSignatures)
+	if f.a.side != sideNone {
+		t.Error("the button did not close the panel it opened")
 	}
 }
 
@@ -279,30 +284,6 @@ func TestSignatureDetailsOpenBesideWhatOpenedThem(t *testing.T) {
 	pr := f.a.panelRect()
 	if card := f.a.certs.CardRect(f.a.bounds()); !f.a.certs.Open || card.Max.X > pr.Min.X {
 		t.Errorf("the details at %v, the card at %v", card, pr)
-	}
-}
-
-func TestTheScrubberMarksSignedPagesAndMakesRoomForTheCard(t *testing.T) {
-	f := newFixture(t)
-	f.openSigned()
-	s := f.a.scrub
-	if s.Pages != 2 || s.Marks[0] != f.a.opts.Palette.OK || s.Note(0) != "signed by Alice" {
-		t.Errorf("pages %d, marks %v, note %q", s.Pages, s.Marks, s.Note(0))
-	}
-	if s.Rect().Max.X != winW-cardMargin {
-		t.Errorf("scrubber at %v", s.Rect())
-	}
-	f.a.setSide(sideSignatures)
-	f.a.Handle(platform.FrameEvent{})
-	if s.Rect().Max.X > f.a.panelRect().Min.X {
-		t.Errorf("scrubber at %v, card at %v", s.Rect(), f.a.panelRect())
-	}
-	// A window with no document has none.
-	empty := newFixture(t)
-	empty.start()
-	empty.a.Handle(platform.FrameEvent{})
-	if r := empty.a.scrub.Rect(); !r.Empty() {
-		t.Errorf("a scrubber with no document at %v", r)
 	}
 }
 

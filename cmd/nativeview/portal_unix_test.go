@@ -19,6 +19,7 @@ func TestParseResponse(t *testing.T) {
 		ok   bool
 	}{
 		"success":       {[]any{uint32(0), uris}, portal.Response{Code: 0, URIs: []string{"file:///a.pdf", "file:///b.pdf"}}, true},
+		"print token":   {[]any{uint32(0), map[string]dbus.Variant{"token": dbus.MakeVariant(uint32(7))}}, portal.Response{Token: 7}, true},
 		"cancelled":     {[]any{uint32(1), map[string]dbus.Variant{}}, portal.Response{Code: 1}, true},
 		"no uris":       {[]any{uint32(0), map[string]dbus.Variant{"other": dbus.MakeVariant("x")}}, portal.Response{}, true},
 		"results wrong": {[]any{uint32(2), "not a map"}, portal.Response{Code: 2}, true},

@@ -137,6 +137,16 @@ func Download(path string) error {
 	return nil
 }
 
+// Print opens the browser's print dialog for the program's file at path.
+func Print(path string) error {
+	data, err := ReadFile(path)
+	if err != nil {
+		return err
+	}
+	host().Call("print", jsBytes(data))
+	return nil
+}
+
 // jsBytes copies b into a new Uint8Array.
 func jsBytes(b []byte) js.Value {
 	a := js.Global().Get("Uint8Array").New(len(b))

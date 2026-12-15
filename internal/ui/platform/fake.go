@@ -56,6 +56,7 @@ type FakeWindow struct {
 	closed      bool
 	calls       []string
 	cursor      Cursor
+	dark        bool
 }
 
 // Events implements Window.
@@ -134,6 +135,25 @@ func (w *FakeWindow) Resize(edges Edge) { w.record(fmt.Sprintf("resize %d", edge
 // SetMaximized implements Window by recording the call.
 func (w *FakeWindow) SetMaximized(maximized bool) {
 	w.record(map[bool]string{true: "maximize", false: "unmaximize"}[maximized])
+}
+
+// SetFullscreen implements Window by recording the call.
+func (w *FakeWindow) SetFullscreen(fullscreen bool) {
+	w.record(map[bool]string{true: "fullscreen", false: "unfullscreen"}[fullscreen])
+}
+
+// SetDark implements Window by keeping whether the window is dark.
+func (w *FakeWindow) SetDark(dark bool) {
+	w.mu.Lock()
+	w.dark = dark
+	w.mu.Unlock()
+}
+
+// Dark returns what was last given to SetDark.
+func (w *FakeWindow) Dark() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.dark
 }
 
 // Minimize implements Window by recording the call.

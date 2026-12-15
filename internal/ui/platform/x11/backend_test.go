@@ -43,7 +43,7 @@ func TestOpenReadsTheServer(t *testing.T) {
 	if !b.shm.present || !b.render.present || b.argbPict != argbFormat.id {
 		t.Errorf("extensions shm %v render %v pict %#x", b.shm.present, b.render.present, b.argbPict)
 	}
-	if b.noWM || !b.supports("_NET_WM_MOVERESIZE") || b.supports("_GTK_SHOW_WINDOW_MENU") || !b.clientDecorated() {
+	if b.noWM || !b.supports("_NET_WM_MOVERESIZE") || b.supports("_GTK_SHOW_WINDOW_MENU") {
 		t.Errorf("wm %v %v", b.noWM, b.wm)
 	}
 	if len(f.requests(opCreateWindow)) != 1 { // the selection window
@@ -51,17 +51,11 @@ func TestOpenReadsTheServer(t *testing.T) {
 	}
 }
 
-func TestDecoratedByAWindowManagerThatCannotMoveOnRequest(t *testing.T) {
+func TestAWindowManagerDecoratesTheWindows(t *testing.T) {
 	f, b := startBackend(t, withWM())
-	if b.noWM || b.clientDecorated() {
-		t.Fatalf("noWM %v, client decorated %v", b.noWM, b.clientDecorated())
-	}
 	w := openWindowState(t, f, b)
 	if !w.decorated {
 		t.Error("window not decorated")
-	}
-	if _, ok := f.prop(w.id, f.atom("_MOTIF_WM_HINTS")); ok {
-		t.Error("decorations turned off")
 	}
 }
 
@@ -96,7 +90,7 @@ func TestWindowManagerCheck(t *testing.T) {
 		t.Error("stale check window taken for a manager")
 	}
 	_, b = startBackend(t, nil)
-	if !b.noWM || !b.clientDecorated() {
+	if !b.noWM {
 		t.Error("no manager not noticed")
 	}
 }
@@ -324,9 +318,6 @@ func TestNewWindowSetsPropertiesAndMaps(t *testing.T) {
 	if v := ic.u32s(); !slices.Equal(v, []uint32{2, 1, 0, 0x80ff0000}) {
 		t.Errorf("_NET_WM_ICON = %#x", v)
 	}
-	if p, _ := f.prop(w.id, f.atom("_MOTIF_WM_HINTS")); !slices.Equal(p.u32s(), []uint32{2, 0, 0, 0, 0}) {
-		t.Errorf("_MOTIF_WM_HINTS = %v", p.u32s())
-	}
 	protocols, _ := f.prop(w.id, f.atom("WM_PROTOCOLS"))
 	if v := protocols.u32s(); !slices.Equal(v, []uint32{f.atom("WM_DELETE_WINDOW"), f.atom("_NET_WM_PING")}) {
 		t.Errorf("WM_PROTOCOLS = %v", v)
@@ -424,7 +415,7 @@ func TestWindowLifecycle(t *testing.T) {
 
 func TestStateEventsFollowNetWMState(t *testing.T) {
 	f, b := startBackend(t, withWM("_NET_WM_MOVERESIZE"))
-	w := openWindow(t, f, b, platform.WindowOptions{})
+	w := openWindowState(t, f, b)
 	state := f.atom("_NET_WM_STATE")
 	set := func(atoms ...string) {
 		var v []uint32
@@ -435,7 +426,7 @@ func TestStateEventsFollowNetWMState(t *testing.T) {
 		f.event(propertyEv(w.id, state, false))
 	}
 	set("_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ")
-	if s := want[platform.StateEvent](t, w); !s.Maximized || s.Decorated {
+	if s := want[platform.StateEvent](t, w); !s.Maximized || !s.Decorated || s.Fullscreen {
 		t.Errorf("state = %+v", s)
 	}
 	set("_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ", "_NET_WM_STATE_FOCUSED")
@@ -445,7 +436,7 @@ func TestStateEventsFollowNetWMState(t *testing.T) {
 		t.Errorf("half maximised = %+v", s)
 	}
 	set("_NET_WM_STATE_FULLSCREEN")
-	if s := want[platform.StateEvent](t, w); !s.Maximized {
+	if s := want[platform.StateEvent](t, w); !s.Maximized || !s.Fullscreen {
 		t.Errorf("full screen = %+v", s)
 	}
 	// A state that cannot be read leaves the state as it was.

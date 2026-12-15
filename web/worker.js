@@ -177,6 +177,10 @@ importScripts(asset("wasm_exec.js"));
 		download(name, bytes) {
 			postMessage({ op: "download", arg: { name, bytes } }, [bytes.buffer]);
 		},
+		// print has the page print bytes, a copy of a PDF, which it takes.
+		print(bytes) {
+			postMessage({ op: "print", arg: bytes }, [bytes.buffer]);
+		},
 		store(key, value) {
 			if (value === "") delete host.storage[key]; else host.storage[key] = value;
 			postMessage({ op: "store", arg: { key, value } });

@@ -50,17 +50,23 @@ type Options struct {
 	// suggested, and returns "" if they choose nowhere. Nil means the platform
 	// provides no save dialog, and copies are saved at the suggested path.
 	SaveFile func(suggested string) (string, error)
-	// Open opens the document at path and returns it with the file's size.
+	// Print asks the user how to print the file at path, which password
+	// opens if it is protected, and prints it. Nil means the platform cannot
+	// print.
+	Print func(path string, password []byte) error
+	// Open opens the document at path with password, or nil, and returns it
+	// with the file's size. Its error matches gopdfrab.ErrPasswordRequired
+	// when the password does not open the document.
 	// Nil means from the file system; a platform without one, such as the
 	// browser, opens its files from where it keeps them.
-	Open func(path string) (doc *gopdfrab.Document, size int64, err error)
-	// Verify, Convert and Inspect default to the pdfa package's.
-	Verify func(ctx context.Context, path, profile string) (pdfa.Report, error)
-	// NoCheckOnOpen leaves a document unchecked until the user asks, where
-	// it is otherwise checked against PDF/A-1b as soon as it opens.
-	NoCheckOnOpen bool
-	Convert       func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error)
-	Inspect       func(doc *gopdfrab.Document) pdfa.Info
+	Open func(path string, password []byte) (doc *gopdfrab.Document, size int64, err error)
+	// Places, if not nil, keeps where the user left each file.
+	Places Places
+	// Verify, Convert and Inspect default to the pdfa package's, which take
+	// the document's password from the context.
+	Verify  func(ctx context.Context, path, profile string) (pdfa.Report, error)
+	Convert func(ctx context.Context, in, out, profile string) (pdfa.ConvertReport, error)
+	Inspect func(doc *gopdfrab.Document) pdfa.Info
 	// Signatures reads and checks a document's signatures; it defaults to
 	// gopdfrab's, against the system's trusted roots.
 	Signatures func(ctx context.Context, doc *gopdfrab.Document) ([]gopdfrab.Signature, error)
@@ -86,6 +92,15 @@ type Options struct {
 	// platforms that render in other workers, such as the browser.
 	Render        func(ctx context.Context, path string, page int, scale float64, region image.Rectangle) (*image.RGBA, error)
 	RenderWorkers int
+}
+
+// Places keeps where in each file the user was when it was last closed. Its
+// methods may be called from several goroutines.
+type Places interface {
+	// Place returns the place kept for the file at path, if there is one.
+	Place(path string) (pageview.Place, bool)
+	// SetPlace keeps p for the file at path.
+	SetPlace(path string, p pageview.Place)
 }
 
 // withDefaults returns opts with the zero fields that have defaults set.
@@ -137,6 +152,7 @@ var (
 // document is one open PDF, shown in one window.
 type document struct {
 	path, name       string
+	password         []byte // what opened it, or nil
 	bytes            int64
 	version, claimed string
 	doc              *gopdfrab.Document
@@ -161,8 +177,7 @@ const (
 	sectionToolbar         // the floating controls
 	sectionContent
 	sectionPanel
-	sectionScrubber // the column of page ticks
-	sectionFrame    // the window's edges, which resize it
+	sectionFrame // the window's edges, which resize it
 )
 
 // App is one of the viewer's windows.
@@ -179,13 +194,15 @@ type App struct {
 
 	toolbar  *widget.Toolbar
 	toast    *widget.Toast
-	scrub    *widget.Scrubber
 	certSig  int          // the signature the certificate popover shows, while it is open
 	faces    widget.Faces // the faces of the cards and the empty state
 	menu     *widget.Menu // the zoom, application or context menu
 	menuKind menuKind     // which of them it is
+	menuDo   []func()     // what each of its items does
 	about    *widget.About
 	certs    *widget.CertDialog // the details of a signature
+	password *widget.PasswordDialog
+	locked   string // the file password asks for, or ""
 
 	doc *document // the document shown, or nil
 
@@ -233,14 +250,15 @@ type App struct {
 
 	// The window as the compositor shows it: decorated by it, or with the
 	// toolbar as its title bar; maximised or not.
-	decorated, maximized bool
-	cursor               platform.Cursor // the cursor last set
-	titlePress           time.Time       // when the title bar was last pressed
-	quitting             bool            // the window's close control was clicked
+	decorated, maximized, fullscreen bool
+	cursor                           platform.Cursor // the cursor last set
+	titlePress                       time.Time       // when the title bar was last pressed
+	quitting                         bool            // the window's close control was clicked
 
-	picking bool          // a file dialog is open
-	inbox   chan func()   // work finished off the event loop, run on it
-	done    chan struct{} // closed when the event loop has ended
+	picking  bool          // a file dialog is open
+	printing bool          // the print dialog is open
+	inbox    chan func()   // work finished off the event loop, run on it
+	done     chan struct{} // closed when the event loop has ended
 
 	dropTint bool // whether a drop on the content area is wanted
 }
@@ -281,7 +299,6 @@ func newApp(s *session, win platform.Window) (*App, error) {
 	a.toolbar = widget.NewToolbar(opts.Palette, face, small)
 	a.menu = widget.NewMenu(opts.Palette, face)
 	a.toast = widget.NewToast(opts.Palette, face)
-	a.scrub = widget.NewScrubber(opts.Palette, small)
 	a.findBar = widget.NewFindBar(opts.Palette, face)
 	a.profiles = pdfa.Profiles()
 	var labels []string
@@ -293,6 +310,8 @@ func newApp(s *session, win platform.Window) (*App, error) {
 	a.about.Version = opts.Version
 	a.sigPanel = widget.NewSignaturePanel(opts.Palette, faces)
 	a.certs = widget.NewCertDialog(opts.Palette, faces)
+	a.password = widget.NewPasswordDialog(opts.Palette, faces)
+	win.SetDark(opts.Palette.Dark)
 	return a, nil
 }
 
@@ -413,20 +432,31 @@ func addDirty(dirty []image.Rectangle, r image.Rectangle) []image.Rectangle {
 
 func (a *App) bounds() image.Rectangle { return image.Rect(0, 0, a.size.W, a.size.H) }
 
-// content returns where the pages are: the window below the bar, under the
-// floating dock.
+// noBar reports whether the window does without the bar along its top: when
+// the desktop gives it a title bar, and in full screen.
+func (a *App) noBar() bool { return a.decorated || a.fullscreen }
+
+// barHeight returns the height of the bar along the top, if there is one.
+func (a *App) barHeight() int {
+	if a.noBar() {
+		return 0
+	}
+	return widget.BarHeight
+}
+
+// content returns where the pages are: the window below the bar, if it has
+// one, under the floating dock.
 func (a *App) content() image.Rectangle {
 	r := a.bounds()
-	r.Min.Y = min(widget.BarHeight, r.Max.Y)
+	r.Min.Y = min(a.barHeight(), r.Max.Y)
 	return r
 }
 
 // Card geometry, in pixels: the card's width, at most, and its margins from
-// the window's edges, from the controls at the top, and from the dock.
+// the window's edges, from the bar and from the dock.
 const (
 	cardWidth  = 380
 	cardMargin = 16
-	cardTop    = widget.BarHeight + 12
 )
 
 // panelRect returns where the card is, which is empty when
@@ -443,7 +473,8 @@ func (a *App) panelRect() image.Rectangle {
 	if dock := a.toolbar.DockRect(); dock.Max.X+cardMargin > x0 {
 		bottom = dock.Min.Y - cardMargin
 	}
-	return image.Rect(x0, min(cardTop, h), x1, max(bottom, min(cardTop, h)))
+	top := min(a.barHeight()+cardMargin, h)
+	return image.Rect(x0, top, x1, max(bottom, top))
 }
 
 // showsPanel reports whether a panel shows, the PDF/A or the signature
@@ -458,6 +489,8 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 	case platform.FocusEvent:
 		if ev.Focused {
 			a.s.focus(a)
+		} else {
+			a.printOpened() // the print dialog, if one is opening, has the focus
 		}
 	case platform.DragEvent:
 		a.dragOver(ev)
@@ -471,8 +504,8 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 	case platform.PointerEvent:
 		a.pointer(ev)
 	case platform.StateEvent:
-		a.decorated, a.maximized = ev.Decorated, ev.Maximized
-		a.invalidate()
+		a.decorated, a.maximized, a.fullscreen = ev.Decorated, ev.Maximized, ev.Fullscreen
+		a.afterChange() // the bar, and with it the room of the pages, may change
 	case platform.ScrollEvent:
 		if a.scrollPanel(ev.X, ev.Y, ev.DY*panelScrollSpeed) {
 			break
@@ -493,10 +526,13 @@ func (a *App) Handle(ev platform.Event) (quit bool) {
 			return true
 		}
 	case platform.PasteEvent:
-		if a.findBar.Open {
+		switch {
+		case a.password.Open:
+			a.password.Paste(ev.Text)
+		case a.findBar.Open:
 			a.findAction(a.findBar.Paste(ev.Text))
-			a.invalidate()
 		}
+		a.invalidate()
 	}
 	return a.quitting
 }
@@ -590,10 +626,29 @@ func absPaths(paths []string) []string {
 }
 
 // show opens path and shows it in place of the window's document, which is
-// closed. A file that cannot be opened is reported in a message, and the
-// document stays.
+// closed. It asks for the password of a file that needs one. A file that
+// cannot be opened is reported in a message, and the document stays.
 func (a *App) show(path string) {
-	d, err := a.load(path)
+	a.locked = ""
+	a.password.Close()
+	a.unlock(path, nil)
+}
+
+// unlock is show with password, or nil, to open the file with.
+func (a *App) unlock(path string, password []byte) {
+	// The file may be the one shown, opened again.
+	a.keepPlace()
+	d, err := a.load(path, password)
+	switch {
+	case errors.Is(err, gopdfrab.ErrPasswordRequired) && a.password.Open:
+		a.password.Reject()
+		return
+	case errors.Is(err, gopdfrab.ErrPasswordRequired):
+		a.askPassword(path)
+		return
+	}
+	a.locked = ""
+	a.password.Close()
 	if err != nil {
 		a.say(widget.MessageBad, fmt.Sprintf("Could not open %s: %v", filepath.Base(path), err))
 		return
@@ -605,39 +660,48 @@ func (a *App) show(path string) {
 		a.drop(old)
 	}
 	a.doc = d
-	a.autoVerify()
+	a.panel.Profile = a.claimedProfile(d)
+}
+
+// keepPlace keeps where the document's view is, for when its file is next
+// opened.
+func (a *App) keepPlace() {
+	if d := a.doc; d != nil && a.opts.Places != nil {
+		a.opts.Places.SetPlace(d.path, d.view.Place())
+	}
 }
 
 // shows reports whether the window shows path, or will once it has a size.
 func (a *App) shows(path string) bool {
-	return a.doc != nil && a.doc.path == path || slices.Contains(a.pending, path)
+	return a.doc != nil && a.doc.path == path || path == a.locked && path != "" || slices.Contains(a.pending, path)
 }
 
 // empty reports whether the window shows no document, and none is on its way.
-func (a *App) empty() bool { return a.doc == nil && len(a.pending) == 0 }
+func (a *App) empty() bool { return a.doc == nil && a.locked == "" && len(a.pending) == 0 }
 
 // openFile opens the document at path in the file system, for Options.Open.
-func openFile(path string) (*gopdfrab.Document, int64, error) {
+func openFile(path string, password []byte) (*gopdfrab.Document, int64, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil, 0, errors.Unwrap(err)
 	}
-	doc, err := gopdfrab.Open(path)
+	doc, err := gopdfrab.OpenWithPassword(path, password)
 	if err != nil {
 		return nil, 0, err
 	}
 	return doc, st.Size(), nil
 }
 
-// load opens path and builds its view.
-func (a *App) load(path string) (*document, error) {
-	doc, size, err := a.opts.Open(path)
+// load opens path with password, or nil, and builds its view, at the place
+// kept for it if there is one.
+func (a *App) load(path string, password []byte) (*document, error) {
+	doc, size, err := a.opts.Open(path, password)
 	if err != nil {
 		return nil, err
 	}
 	content := a.content()
 	pal := a.opts.Palette
-	d := &document{path: path, name: filepath.Base(path), bytes: size, doc: doc}
+	d := &document{path: path, name: filepath.Base(path), bytes: size, doc: doc, password: password}
 	// Inspect runs before newView, so the properties are read before any
 	// render of doc starts.
 	info := a.opts.Inspect(doc)
@@ -647,10 +711,11 @@ func (a *App) load(path string) (*document, error) {
 		// The view calls it on the window's event loop.
 		OpenSignature: func(i int) { a.openSignature(d, i) },
 		Background:    pal.Canvas, Selection: pal.Selection, Zoom: pageview.DefaultZoom,
-		Backdrop: a.backdrop, NoVerticalBar: true, // the scrubber shows where the view is
+		Backdrop: a.backdrop, Scrollbar: pal.Scrollbar,
 	}
 	opts.PageShadow, opts.ShadowDrop = pageShadow(pal)
-	if render := a.opts.Render; render != nil {
+	// Renderers elsewhere know only the file, not its password.
+	if render := a.opts.Render; render != nil && password == nil {
 		opts.Render = func(ctx context.Context, p *gopdfrab.Page, scale float64, region image.Rectangle) (*image.RGBA, error) {
 			return render(ctx, path, p.Index(), scale, region)
 		}
@@ -660,6 +725,11 @@ func (a *App) load(path string) (*document, error) {
 	if err != nil {
 		doc.Close()
 		return nil, err
+	}
+	if a.opts.Places != nil {
+		if p, ok := a.opts.Places.Place(path); ok {
+			d.view.GoToPlace(p)
+		}
 	}
 	// The first pages are rendered in the background, while the window
 	// still shows what it showed.
@@ -679,6 +749,7 @@ func (a *App) drop(d *document) {
 
 // closeAll closes the document and takes the window out of its session.
 func (a *App) closeAll() {
+	a.keepPlace()
 	if a.doc != nil {
 		a.drop(a.doc)
 		a.doc = nil
@@ -697,10 +768,13 @@ func (a *App) afterChange() {
 }
 
 // say shows a message for a few seconds.
-func (a *App) say(kind widget.MessageKind, msg string) {
+func (a *App) say(kind widget.MessageKind, msg string) { a.sayFor(messageTime, kind, msg) }
+
+// sayFor is say for a message that stays up for d.
+func (a *App) sayFor(d time.Duration, kind widget.MessageKind, msg string) {
 	a.message, a.messageKind = msg, kind
-	a.messageUntil = a.opts.Now().Add(messageTime)
-	a.opts.AfterFunc(messageTime, a.invalidate)
+	a.messageUntil = a.opts.Now().Add(d)
+	a.opts.AfterFunc(d, a.invalidate)
 	a.invalidate()
 }
 
@@ -736,11 +810,12 @@ func (a *App) setTheme(dark bool) {
 	p := theme.Of(dark)
 	a.s.setPalette(p)
 	a.opts.Palette = p
-	a.toolbar.Palette, a.toast.Palette, a.scrub.Palette = p, p, p
+	a.toolbar.Palette, a.toast.Palette = p, p
 	a.findBar.Palette, a.panel.Palette, a.menu.Palette, a.about.Palette = p, p, p, p
-	a.sigPanel.Palette, a.certs.Palette = p, p
+	a.sigPanel.Palette, a.certs.Palette, a.password.Palette = p, p, p
+	a.win.SetDark(dark)
 	if d := a.doc; d != nil {
-		d.view.SetColors(p.Canvas, p.Selection)
+		d.view.SetColors(p.Canvas, p.Selection, p.Scrollbar)
 		d.view.SetPageShadow(pageShadow(p))
 		d.view.SetSignatures(a.signatureMarks(d))
 	}

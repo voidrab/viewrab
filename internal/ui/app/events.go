@@ -22,8 +22,6 @@ func (a *App) hit(p image.Point) section {
 		return sectionPanel
 	case a.toolbar.Over(p):
 		return sectionToolbar
-	case a.doc != nil && a.scrub.Over(p):
-		return sectionScrubber
 	case p.In(a.content()):
 		return sectionContent
 	}
@@ -46,6 +44,12 @@ func (a *App) origin(s section) image.Point {
 // is held, every event goes to the section the press began in, so a drag can
 // go beyond it.
 func (a *App) pointer(ev platform.PointerEvent) {
+	if act, taken := a.password.HandlePointer(ev, a.bounds()); taken {
+		a.capture = sectionNone
+		a.passwordAction(act)
+		a.setCursor(platform.CursorDefault)
+		return
+	}
 	// An open menu takes every event, and a press elsewhere closes it.
 	if chosen, taken := a.menu.HandlePointer(ev); taken {
 		a.choose(chosen)
@@ -127,7 +131,7 @@ func (a *App) pointer(ev platform.PointerEvent) {
 }
 
 // deliver passes ev, in section coordinates, to the floating controls, the
-// page view, the card, the scrubber or the frame, and carries out what it asks
+// page view, the card or the frame, and carries out what it asks
 // for. It returns where in the window that may have changed what is shown:
 // the bar and the dock for the controls, nothing for the frame or for the
 // pages when they show no change, and the whole window otherwise.
@@ -159,10 +163,6 @@ func (a *App) deliver(s section, ev platform.PointerEvent) []image.Rectangle {
 // deliverOther is deliver for the sections other than the frame.
 func (a *App) deliverOther(s section, ev platform.PointerEvent) {
 	switch s {
-	case sectionScrubber:
-		if page := a.scrub.HandlePointer(ev); page >= 0 && a.doc != nil {
-			a.doc.view.GoToPage(page)
-		}
 	case sectionPanel:
 		if a.side == sideSignatures {
 			a.sigPanelAction(a.sigPanel.HandlePointer(ev, a.panelRect().Size()))
@@ -221,9 +221,6 @@ func (a *App) toolbarAction(act widget.Action) {
 			a.openFind()
 		}
 		return
-	case widget.ButtonPDFA:
-		a.toggleSide(sidePDFA)
-		return
 	case widget.ButtonSignatures:
 		a.toggleSide(sideSignatures)
 		return
@@ -231,8 +228,7 @@ func (a *App) toolbarAction(act widget.Action) {
 		a.toggleTheme()
 		return
 	case widget.ButtonMenu:
-		anchor := a.toolbar.ButtonRect(widget.ButtonMenu)
-		a.showMenu(menuApp, appMenu, -1, anchor)
+		a.openAppMenu()
 		return
 	}
 	d := a.current()
@@ -270,81 +266,81 @@ const (
 	menuContext                 // the page's context menu
 )
 
-// appMenu is the application menu's items.
-var appMenu = []string{"About Viewrab"}
+// menuItem is an item of a menu: its label, its key shortcut, if it has one,
+// and what choosing it does. A disabled one cannot be chosen.
+type menuItem struct {
+	label, shortcut string
+	disabled        bool
+	do              func()
+}
 
-// The context menu's items, in order, and their shortcuts.
-const (
-	contextCopy = iota
-	contextSelectAll
-)
+// setMenu fills the menu of kind with items, checked at checked, or none
+// when it is -1, for the caller to show. It takes the pointer from the
+// sections: the open menu takes every event, including the release of a press
+// that opened it.
+func (a *App) setMenu(kind menuKind, items []menuItem, checked int) {
+	a.deliver(a.hover, platform.PointerEvent{Kind: platform.Leave})
+	a.hover, a.capture = sectionNone, sectionNone
+	m := a.menu
+	a.menuKind, a.menuDo, m.Checked = kind, nil, checked
+	m.Items, m.Shortcuts, m.Disabled = nil, nil, nil
+	for _, it := range items {
+		a.menuDo = append(a.menuDo, it.do)
+		m.Items = append(m.Items, it.label)
+		m.Shortcuts = append(m.Shortcuts, it.shortcut)
+		m.Disabled = append(m.Disabled, it.disabled)
+	}
+}
 
-var (
-	contextMenu      = []string{contextCopy: "Copy", contextSelectAll: "Select All"}
-	contextShortcuts = []string{contextCopy: "Ctrl+C", contextSelectAll: "Ctrl+A"}
-)
-
-// showMenu opens the menu of kind with items, checked at checked, below
-// anchor, in window coordinates.
-func (a *App) showMenu(kind menuKind, items []string, checked int, anchor image.Rectangle) {
-	a.setMenu(kind, items, checked, nil, nil)
-	a.menu.Show(anchor, a.bounds())
+// openAppMenu opens the application menu at its button.
+func (a *App) openAppMenu() {
+	d := a.current()
+	theme := "Dark Theme"
+	if a.opts.Palette.Dark {
+		theme = "Light Theme"
+	}
+	full := "Full Screen"
+	if a.fullscreen {
+		full = "Leave Full Screen"
+	}
+	a.setMenu(menuApp, []menuItem{
+		{label: "Open…", shortcut: "Ctrl+O", do: a.pick},
+		{label: "New Window", shortcut: "Ctrl+N", disabled: a.s.opts.NewWindow == nil, do: a.newWindow},
+		{label: "Print…", shortcut: "Ctrl+P", disabled: d == nil || a.opts.Print == nil, do: a.print},
+		{label: full, shortcut: "F11", do: func() { a.win.SetFullscreen(!a.fullscreen) }},
+		{label: "Check PDF/A…", disabled: d == nil, do: a.checkPDFA},
+		{label: theme, do: a.toggleTheme},
+		{label: "About Viewrab", do: a.about.Show},
+	}, -1)
+	a.menu.Show(a.toolbar.ButtonRect(widget.ButtonMenu), a.bounds())
 }
 
 // openContextMenu opens the page's context menu at at, in window coordinates.
 // Copy is offered only while text is selected.
 func (a *App) openContextMenu(at image.Point) {
-	a.setMenu(menuContext, contextMenu, -1, contextShortcuts, []bool{contextCopy: !a.current().view.HasSelection()})
+	v := a.current().view
+	a.setMenu(menuContext, []menuItem{
+		{label: "Copy", shortcut: "Ctrl+C", disabled: !v.HasSelection(), do: a.copySelection},
+		{label: "Select All", shortcut: "Ctrl+A", do: v.SelectAll},
+	}, -1)
 	a.menu.ShowAt(at, a.bounds())
 }
 
-// setMenu fills the menu for kind, and takes the pointer from the sections:
-// the open menu takes every event, including the release of a press that
-// opened it.
-func (a *App) setMenu(kind menuKind, items []string, checked int, shortcuts []string, disabled []bool) {
-	a.deliver(a.hover, platform.PointerEvent{Kind: platform.Leave})
-	a.hover, a.capture = sectionNone, sectionNone
-	a.menuKind = kind
-	m := a.menu
-	m.Items, m.Checked, m.Shortcuts, m.Disabled = items, checked, shortcuts, disabled
-}
-
-// openZoomMenu opens the zoom presets below the zoom drop-down.
+// openZoomMenu opens the zoom presets at the zoom drop-down.
 func (a *App) openZoomMenu() {
-	anchor := a.toolbar.ButtonRect(widget.ButtonZoomMode)
-	a.showMenu(menuZoom, zoomLabels(), a.current().view.ZoomPresetIndex(), anchor)
-}
-
-// zoomLabels are the labels of the zoom presets, as the zoom menu offers them.
-func zoomLabels() []string {
-	labels := make([]string, len(pageview.ZoomPresets))
-	for i, p := range pageview.ZoomPresets {
-		labels[i] = p.Label
+	v := a.current().view
+	var items []menuItem
+	for _, p := range pageview.ZoomPresets {
+		items = append(items, menuItem{label: p.Label, do: func() { v.SetZoomPreset(p) }})
 	}
-	return labels
+	a.setMenu(menuZoom, items, v.ZoomPresetIndex())
+	a.menu.Show(a.toolbar.ButtonRect(widget.ButtonZoomMode), a.bounds())
 }
 
 // choose carries out the choice of item i, if it is one, in the menu.
 func (a *App) choose(i int) {
-	if i < 0 || i >= len(a.menu.Items) {
-		return
-	}
-	switch a.menuKind {
-	case menuZoom:
-		if d := a.current(); d != nil {
-			d.view.SetZoomPreset(pageview.ZoomPresets[i])
-		}
-	case menuApp:
-		a.about.Show()
-	case menuContext:
-		switch i {
-		case contextCopy:
-			a.copySelection()
-		case contextSelectAll:
-			if d := a.current(); d != nil {
-				d.view.SelectAll()
-			}
-		}
+	if i >= 0 && i < len(a.menuDo) {
+		a.menuDo[i]()
 	}
 }
 
@@ -415,6 +411,10 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 	if !ev.Down {
 		return false
 	}
+	if a.password.Open {
+		a.passwordKey(ev)
+		return false
+	}
 	if a.menu.Open {
 		a.choose(a.menu.HandleKey(ev))
 		a.invalidate()
@@ -428,6 +428,14 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 	if a.certs.Open {
 		a.certs.HandleKey(ev, a.bounds())
 		a.invalidate()
+		return false
+	}
+	switch ev.Key {
+	case platform.KeyF11:
+		a.win.SetFullscreen(!a.fullscreen)
+		return false
+	case platform.KeyF3:
+		a.findAgain(ev.Mods&platform.Shift != 0)
 		return false
 	}
 	if a.toolbar.EditingPage && a.pageKey(ev) {
@@ -451,9 +459,15 @@ func (a *App) key(ev platform.KeyEvent) (quit bool) {
 		a.invalidate()
 		return false
 	}
-	// Escape that clears no selection closes the panel.
-	if ev.Key == platform.KeyEscape && a.side != sideNone {
-		a.setSide(sideNone)
+	// Escape that clears no selection closes the panel, or else leaves full
+	// screen.
+	if ev.Key == platform.KeyEscape {
+		switch {
+		case a.side != sideNone:
+			a.setSide(sideNone)
+		case a.fullscreen:
+			a.win.SetFullscreen(false)
+		}
 	}
 	return false
 }
@@ -477,6 +491,21 @@ func (a *App) openFind() {
 		a.findBar.SelectAll()
 		d.view.Find(sel)
 	}
+	a.invalidate()
+}
+
+// findAgain goes to the next match, or the previous one, opening the find
+// field first if it is closed.
+func (a *App) findAgain(back bool) {
+	if !a.findBar.Open {
+		a.openFind()
+		return
+	}
+	act := widget.FindNext
+	if back {
+		act = widget.FindPrev
+	}
+	a.findAction(act)
 	a.invalidate()
 }
 
@@ -548,9 +577,9 @@ func (a *App) shortcut(ev platform.KeyEvent) bool {
 	case 'o':
 		a.pick()
 	case 'n':
-		if err := a.s.openWindow(nil, ""); err != nil {
-			a.say(widget.MessageWarn, "Could not open a window: "+err.Error())
-		}
+		a.newWindow()
+	case 'p':
+		a.print()
 	case 'f':
 		a.openFind()
 	case 'c':
@@ -563,4 +592,11 @@ func (a *App) shortcut(ev platform.KeyEvent) bool {
 		return false
 	}
 	return true
+}
+
+// newWindow opens another window, without a document.
+func (a *App) newWindow() {
+	if err := a.s.openWindow(nil, ""); err != nil {
+		a.say(widget.MessageWarn, "Could not open a window: "+err.Error())
+	}
 }

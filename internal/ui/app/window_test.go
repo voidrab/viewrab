@@ -57,6 +57,9 @@ func TestWindowControlsDriveTheWindow(t *testing.T) {
 	if g.a.toolbar.Controls {
 		t.Error("a decorated window shows its own window controls")
 	}
+	if c := g.content(); c != image.Rect(0, 0, winW, winH) {
+		t.Errorf("a decorated window leaves the pages %v", c)
+	}
 }
 
 func mid(r image.Rectangle) (int, int) { return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2 }
@@ -194,5 +197,34 @@ func TestAHandShowsOverALink(t *testing.T) {
 	f.pointer(platform.Leave, platform.None, x, y)
 	if f.win.Cursor() != platform.CursorDefault {
 		t.Errorf("cursor after leaving = %d", f.win.Cursor())
+	}
+}
+
+func TestFullScreen(t *testing.T) {
+	f := newFixture(t)
+	f.open(f.pdf("a.pdf", 1))
+	f.special(platform.KeyF11, 0)
+	if got := f.calls(); !slices.Equal(got, []string{"fullscreen"}) {
+		t.Fatalf("F11 calls %q", got)
+	}
+	f.a.Handle(platform.StateEvent{Maximized: true, Fullscreen: true})
+	if c := f.content(); c != image.Rect(0, 0, winW, winH) {
+		t.Errorf("in full screen the pages have %v", c)
+	}
+	// Escape closes an open card first, and then leaves.
+	f.a.setSide(sidePDFA)
+	f.special(platform.KeyEscape, 0)
+	if got := f.calls(); len(got) != 0 || f.a.side != sideNone {
+		t.Errorf("Escape with a card open: calls %q, card %v", got, f.a.side)
+	}
+	f.special(platform.KeyEscape, 0)
+	f.special(platform.KeyF11, 0)
+	f.chooseItem("Leave Full Screen")
+	if got := f.calls(); !slices.Equal(got, []string{"unfullscreen", "unfullscreen", "unfullscreen"}) {
+		t.Errorf("leaving calls %q", got)
+	}
+	f.a.Handle(platform.StateEvent{})
+	if c := f.content(); c.Min.Y != widget.BarHeight {
+		t.Errorf("the bar did not come back: the pages have %v", c)
 	}
 }

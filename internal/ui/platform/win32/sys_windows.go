@@ -48,7 +48,14 @@ var (
 	procClientToScreen     = user32.NewProc("ClientToScreen")
 	procGetKeyState        = user32.NewProc("GetKeyState")
 	procMapVirtualKey      = user32.NewProc("MapVirtualKeyW")
-	procGetSystemMetrics   = user32.NewProc("GetSystemMetrics")
+	procAdjustWindowRect   = user32.NewProc("AdjustWindowRectEx")
+	procAdjustRectForDpi   = user32.NewProc("AdjustWindowRectExForDpi")
+	procGetDpiForWindow    = user32.NewProc("GetDpiForWindow")
+	procSetWindowLongPtr   = user32.NewProc(setWindowLongPtr)
+	procGetWindowPlacement = user32.NewProc("GetWindowPlacement")
+	procSetWindowPlacement = user32.NewProc("SetWindowPlacement")
+	procMonitorFromWindow  = user32.NewProc("MonitorFromWindow")
+	procGetMonitorInfo     = user32.NewProc("GetMonitorInfoW")
 	procGetSystemMenu      = user32.NewProc("GetSystemMenu")
 	procEnableMenuItem     = user32.NewProc("EnableMenuItem")
 	procTrackPopupMenu     = user32.NewProc("TrackPopupMenu")
@@ -82,7 +89,7 @@ var (
 	procGetSaveFileName  = comdlg32.NewProc("GetSaveFileNameW")
 	procCommDlgExtendErr = comdlg32.NewProc("CommDlgExtendedError")
 
-	procDwmExtendFrame = dwmapi.NewProc("DwmExtendFrameIntoClientArea")
+	procDwmSetAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
 )
 
 // Window messages.
@@ -96,9 +103,6 @@ const (
 	wmSetCursor      = 0x0020
 	wmGetMinMaxInfo  = 0x0024
 	wmSetIcon        = 0x0080
-	wmNCCalcSize     = 0x0083
-	wmNCHitTest      = 0x0084
-	wmNCActivate     = 0x0086
 	wmNCLButtonDown  = 0x00a1
 	wmKeyDown        = 0x0100
 	wmKeyUp          = 0x0101
@@ -118,6 +122,7 @@ const (
 	wmCaptureChanged = 0x0215
 	wmDropFiles      = 0x0233
 	wmMouseLeave     = 0x02a3
+	wmDpiChanged     = 0x02e0
 	wmApp            = 0x8000
 	wmRun            = wmApp + 1 // runs the functions queued for the UI thread
 )
@@ -125,7 +130,15 @@ const (
 // Window styles, extended styles and other flags.
 const (
 	wsOverlappedWindow = 0x00cf0000
+	wsPopup            = 0x80000000
+	wsVisible          = 0x10000000
 	wsExAppWindow      = 0x00040000
+
+	gwlStyle = ^uintptr(15) // -16
+
+	monitorDefaultToNearest = 2
+
+	dwmwaDarkMode = 20 // DWMWA_USE_IMMERSIVE_DARK_MODE
 
 	cwUseDefault = ^uintptr(0x7fffffff) // 0x80000000 as an int
 
@@ -141,10 +154,6 @@ const (
 	swpNoZOrder     = 0x0004
 	swpNoActivate   = 0x0010
 	swpFrameChanged = 0x0020
-
-	smCXFrame        = 32
-	smCYFrame        = 33
-	smCXPaddedBorder = 92
 
 	tmeLeave = 0x00000002
 
@@ -264,9 +273,17 @@ type minMaxInfo struct {
 	reserved, maxSize, maxPosition, minTrackSize, maxTrackSize point
 }
 
-type ncCalcSizeParams struct {
-	rects [3]rect
-	pos   uintptr
+type windowPlacement struct {
+	length, flags, showCmd uint32
+	minPosition            point
+	maxPosition            point
+	normalPosition         rect
+}
+
+type monitorInfo struct {
+	size          uint32
+	monitor, work rect
+	flags         uint32
 }
 
 type iconInfo struct {
@@ -276,8 +293,6 @@ type iconInfo struct {
 	mask     uintptr
 	color    uintptr
 }
-
-type margins struct{ left, right, top, bottom int32 }
 
 type openFileName struct {
 	structSize    uint32

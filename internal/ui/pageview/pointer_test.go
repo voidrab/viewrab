@@ -269,12 +269,19 @@ func TestDraggingABarThatDisappearsOrHasNoRoom(t *testing.T) {
 	}
 }
 
-func TestTheVerticalBarCanBeLeftOut(t *testing.T) {
-	v, _ := newView(t, openDoc(t, 10), image.Pt(124, 300), Options{NoVerticalBar: true})
-	if _, ok := v.bar(vertical); ok {
-		t.Error("a vertical bar with NoVerticalBar set")
+func TestTheDraggedThumb(t *testing.T) {
+	v := tall(t)
+	x := v.lay.Viewport().X - 3
+	if _, ok := v.DraggedThumb(); ok {
+		t.Error("a thumb is dragged before any press")
 	}
-	if v.barAt(image.Pt(120, 100)) != noAxis {
-		t.Error("the right edge takes clicks as a bar")
+	v.HandlePointer(ptr(platform.Press, platform.Left, x, 5))
+	b, _ := v.bar(vertical)
+	if r, ok := v.DraggedThumb(); !ok || r.Min.Y != b.start || r.Dy() != b.length || !r.In(b.strip) {
+		t.Errorf("dragged thumb at %v %v, bar %+v", r, ok, b)
+	}
+	v.HandlePointer(ptr(platform.Release, platform.Left, x, 5))
+	if _, ok := v.DraggedThumb(); ok {
+		t.Error("a thumb is dragged after the release")
 	}
 }

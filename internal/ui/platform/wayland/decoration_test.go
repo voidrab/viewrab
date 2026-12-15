@@ -11,7 +11,7 @@ import (
 
 var decorationGlobals = append(append([]Global(nil), wmGlobals...), Global{Name: 9, Interface: "zxdg_decoration_manager_v1", Version: 1})
 
-func TestClientSideDecorationIsRequestedWhenOffered(t *testing.T) {
+func TestTheCompositorIsAskedToDecorate(t *testing.T) {
 	be, f, _ := wmSetup(t, decorationGlobals)
 	win, err := be.NewWindow(platform.WindowOptions{Size: platform.Size{W: 100, H: 100}})
 	if err != nil {
@@ -21,8 +21,8 @@ func TestClientSideDecorationIsRequestedWhenOffered(t *testing.T) {
 	f.wait("set_mode")
 	f.wait("commit") // the mode is set before the first commit
 	f.mu.Lock()
-	if f.decorationMode != decorationModeClient {
-		t.Errorf("mode = %d, want client-side (%d)", f.decorationMode, decorationModeClient)
+	if f.decorationMode != decorationModeServer {
+		t.Errorf("mode = %d, want server-side (%d)", f.decorationMode, decorationModeServer)
 	}
 	f.mu.Unlock()
 
@@ -94,10 +94,13 @@ func TestMaximizedAndFullscreenStatesAreReportedWhenTheyChange(t *testing.T) {
 	next(t, win) // resize
 	next(t, win) // frame
 	skipFrame(win)
-	// Full screen counts as maximised, so nothing changes.
+	// Full screen counts as maximised.
 	f.configureStates(srv, 200, 100, 7, toplevelStateFullscreen)
+	if ev := next(t, win); ev != (platform.StateEvent{Maximized: true, Fullscreen: true}) {
+		t.Errorf("full screen: %#v", ev)
+	}
 	if ev := next(t, win); ev != (platform.ResizeEvent{Size: platform.Size{W: 200, H: 100}, Scale: 1}) {
-		t.Errorf("full screen: %#v, want only the resize", ev)
+		t.Errorf("full screen: %#v, want the resize", ev)
 	}
 	next(t, win)
 	skipFrame(win)

@@ -56,6 +56,7 @@ var keysymKeys = map[uint32]platform.Key{
 	0xff56: platform.KeyPageDown, 0xff9b: platform.KeyPageDown,
 	0xff50: platform.KeyHome, 0xff95: platform.KeyHome,
 	0xff57: platform.KeyEnd, 0xff9c: platform.KeyEnd,
+	0xffc0: platform.KeyF3, 0xffc8: platform.KeyF11,
 }
 
 // keysymRunes maps the keypad's operators, and the legacy keysyms of the

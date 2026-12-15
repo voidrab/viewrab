@@ -16,9 +16,9 @@ import (
 // rate of most screens, as GDI gives no signal of when a frame is shown.
 const frameInterval = time.Second / 60
 
-// window is a top-level window. Its title bar is the application's: the
-// window keeps the frame Windows resizes, snaps and shadows, but its client
-// area covers all of it.
+// window is a top-level window, with the title bar and frame Windows gives
+// it. Windows is told that the program is aware of each monitor's density, so
+// its messages are in device pixels, while the events are in the window's.
 type window struct {
 	b       *Backend
 	hwnd    uintptr
@@ -34,9 +34,14 @@ type window struct {
 	lastX     float64 // where the pointer was last
 	lastY     float64
 	chars     chars
+	// full is set while the window covers the screen, and before is where it
+	// was until then.
+	full   bool
+	before windowPlacement
 
 	mu     sync.Mutex
-	size   platform.Size
+	size   platform.Size       // the client area, in device pixels
+	scale  float64             // device pixels to each of the window's
 	state  platform.StateEvent // the state last reported
 	shown  bool
 	closed bool
@@ -75,18 +80,49 @@ func (w *window) create(opts platform.WindowOptions) error {
 		}
 	}
 	procDragAcceptFiles.Call(hwnd, 1)
-	// A one-pixel top margin extended into the client area keeps the shadow
-	// the desktop draws around the window.
-	if procDwmExtendFrame.Find() == nil {
-		m := margins{top: 1}
-		procDwmExtendFrame.Call(hwnd, uintptr(unsafe.Pointer(&m)))
-	}
-	// The frame is worked out again, now that WM_NCCALCSIZE gives it all to
-	// the client area.
-	procSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, swpFrameChanged|swpNoMove|swpNoSize|swpNoZOrder|swpNoActivate)
+	// Only now is the density of the monitor the window opens on known, and
+	// with it how large it is to be.
+	w.scale = windowScale(hwnd)
+	outer := w.outerSize(opts.Size)
+	procSetWindowPos.Call(hwnd, 0, 0, 0, uintptr(outer.W), uintptr(outer.H), swpNoMove|swpNoZOrder|swpNoActivate)
 	procShowWindow.Call(hwnd, swShow)
 	w.onShown()
 	return nil
+}
+
+// windowScale returns the scale of the monitor window hwnd is on.
+func windowScale(hwnd uintptr) float64 {
+	if procGetDpiForWindow.Find() != nil {
+		return 1 // before Windows 10 1607
+	}
+	dpi, _, _ := procGetDpiForWindow.Call(hwnd)
+	return desktop.DPIScale(float64(dpi))
+}
+
+// outerSize returns the size, in device pixels, the whole window has when
+// its client area has size, in window pixels. It runs on the UI thread.
+func (w *window) outerSize(size platform.Size) platform.Size {
+	d := desktop.Device(size, w.scale)
+	r := rect{Right: int32(d.W), Bottom: int32(d.H)}
+	if procAdjustRectForDpi.Find() == nil {
+		procAdjustRectForDpi.Call(uintptr(unsafe.Pointer(&r)), wsOverlappedWindow, 0, wsExAppWindow, uintptr(w.scale*96))
+	} else {
+		procAdjustWindowRect.Call(uintptr(unsafe.Pointer(&r)), wsOverlappedWindow, 0, wsExAppWindow)
+	}
+	return platform.Size{W: int(r.Right - r.Left), H: int(r.Bottom - r.Top)}
+}
+
+// resized returns the event that reports the window's size. The caller holds
+// w.mu.
+func (w *window) resized() platform.ResizeEvent {
+	return platform.ResizeEvent{Size: desktop.Logical(w.size, w.scale), Scale: w.scale}
+}
+
+// frameSize returns the size of the window's frames, in device pixels: that
+// of its canvas, which may reach past the window by part of a window pixel.
+// The caller holds w.mu.
+func (w *window) frameSize() platform.Size {
+	return desktop.Device(desktop.Logical(w.size, w.scale), w.scale)
 }
 
 // onShown reports the window's state and size and asks for the first frame.
@@ -98,8 +134,8 @@ func (w *window) onShown() {
 	defer w.mu.Unlock()
 	w.shown = true
 	w.size = platform.Size{W: int(r.Right - r.Left), H: int(r.Bottom - r.Top)}
-	w.reportState(platform.StateEvent{Maximized: zoomed != 0})
-	w.send(platform.ResizeEvent{Size: w.size, Scale: 1})
+	w.reportState(platform.StateEvent{Maximized: zoomed != 0, Decorated: true})
+	w.send(w.resized())
 	w.requestFrame()
 }
 
@@ -116,36 +152,15 @@ func (w *window) reportState(state platform.StateEvent) {
 // message to leave to DefWindowProc.
 func (w *window) handle(message uint32, wp, lp uintptr) (uintptr, bool) {
 	switch message {
-	case wmNCCalcSize:
-		if wp == 0 {
-			return 0, false
-		}
-		// The client area takes the whole window. A maximised window reaches
-		// past the screen by its frame, which is cut off here.
-		if zoomed, _, _ := procIsZoomed.Call(w.hwnd); zoomed != 0 {
-			p := (*ncCalcSizeParams)(ptr(lp))
-			fx, _, _ := procGetSystemMetrics.Call(smCXFrame)
-			fy, _, _ := procGetSystemMetrics.Call(smCYFrame)
-			pad, _, _ := procGetSystemMetrics.Call(smCXPaddedBorder)
-			dx, dy := int32(fx+pad), int32(fy+pad)
-			r := &p.rects[0]
-			r.Left, r.Top, r.Right, r.Bottom = r.Left+dx, r.Top+dy, r.Right-dx, r.Bottom-dy
-		}
+	case wmDpiChanged:
+		w.onDpiChanged(wp, lp)
 		return 0, true
-	case wmNCHitTest:
-		// The application finds its own edges and title bar, and asks for a
-		// move or resize itself.
-		return htClient, true
-	case wmNCActivate:
-		// Without a frame of its own to draw, the window keeps DefWindowProc
-		// from painting one over it while it changes activation.
-		r, _, _ := procDefWindowProc.Call(w.hwnd, uintptr(message), wp, ^uintptr(0))
-		return r, true
 	case wmEraseBkgnd:
 		return 1, true
 	case wmGetMinMaxInfo:
 		info := (*minMaxInfo)(ptr(lp))
-		info.minTrackSize = point{int32(w.minSize.W), int32(w.minSize.H)}
+		least := w.outerSize(w.minSize)
+		info.minTrackSize = point{int32(least.W), int32(least.H)}
 		return 0, true
 	case wmSize:
 		w.onSize(wp, lp)
@@ -212,12 +227,32 @@ func (w *window) onSize(wp, lp uintptr) {
 	if !w.shown {
 		return // onShown reads the size the window is shown at
 	}
-	w.reportState(platform.StateEvent{Maximized: wp == sizeMaximize})
+	w.reportState(platform.StateEvent{Maximized: wp == sizeMaximize || w.full, Decorated: true, Fullscreen: w.full})
 	if size != w.size && !w.closed {
 		w.size = size
-		w.send(platform.ResizeEvent{Size: size, Scale: 1})
+		w.send(w.resized())
 	}
 	w.requestFrame()
+}
+
+// onDpiChanged handles the window moving to a monitor of another density, or
+// the density of its own changing: it takes the place Windows suggests, which
+// keeps its size to the eye.
+func (w *window) onDpiChanged(wp, lp uintptr) {
+	w.mu.Lock()
+	w.scale = desktop.DPIScale(float64(wp & 0xffff))
+	w.mu.Unlock()
+	r := (*rect)(ptr(lp))
+	procSetWindowPos.Call(w.hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top),
+		swpNoZOrder|swpNoActivate)
+	// The client area may have come out as large as it was, which WM_SIZE
+	// does not report.
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.shown && !w.closed {
+		w.send(w.resized())
+		w.requestFrame()
+	}
 }
 
 // paint answers WM_PAINT with the last frame.
@@ -303,7 +338,7 @@ func (w *window) Present(img *image.RGBA) {
 	size := platform.Size{W: img.Rect.Dx(), H: img.Rect.Dy()}
 	w.mu.Lock()
 	w.frameQueued = false
-	if w.closed || !w.shown || w.busy || size != w.size || size.W == 0 || size.H == 0 {
+	if w.closed || !w.shown || w.busy || size != w.frameSize() || size.W == 0 || size.H == 0 {
 		if w.frameWanted {
 			w.requestFrame()
 		}
@@ -400,6 +435,51 @@ func (w *window) SetMaximized(maximized bool) {
 	w.b.post(func() { procShowWindow.Call(w.hwnd, cmd) })
 }
 
+// SetFullscreen implements platform.Window: the window gives up its frame
+// and covers its monitor, and later takes both back.
+func (w *window) SetFullscreen(fullscreen bool) {
+	w.b.post(func() {
+		if fullscreen == w.full {
+			return
+		}
+		style := uintptr(wsOverlappedWindow | wsVisible)
+		if !fullscreen {
+			w.full = false
+			procSetWindowLongPtr.Call(w.hwnd, gwlStyle, style)
+			procSetWindowPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.before)))
+			procSetWindowPos.Call(w.hwnd, 0, 0, 0, 0, 0, swpFrameChanged|swpNoMove|swpNoSize|swpNoZOrder)
+			return
+		}
+		mi := monitorInfo{}
+		mi.size = uint32(unsafe.Sizeof(mi))
+		monitor, _, _ := procMonitorFromWindow.Call(w.hwnd, monitorDefaultToNearest)
+		w.before.length = uint32(unsafe.Sizeof(w.before))
+		placed, _, _ := procGetWindowPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.before)))
+		if ok, _, _ := procGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&mi))); ok == 0 || placed == 0 {
+			return
+		}
+		w.full = true
+		procSetWindowLongPtr.Call(w.hwnd, gwlStyle, wsPopup|wsVisible)
+		m := mi.monitor
+		procSetWindowPos.Call(w.hwnd, 0, uintptr(m.Left), uintptr(m.Top), uintptr(m.Right-m.Left), uintptr(m.Bottom-m.Top),
+			swpFrameChanged|swpNoZOrder)
+	})
+}
+
+// SetDark implements platform.Window, with the title bar Windows 10 2004 and
+// later have for dark programs. Earlier ones refuse the attribute.
+func (w *window) SetDark(dark bool) {
+	w.b.post(func() {
+		var on int32
+		if dark {
+			on = 1
+		}
+		if procDwmSetAttribute.Find() == nil {
+			procDwmSetAttribute.Call(w.hwnd, dwmwaDarkMode, uintptr(unsafe.Pointer(&on)), unsafe.Sizeof(on))
+		}
+	})
+}
+
 // Minimize implements platform.Window.
 func (w *window) Minimize() {
 	w.b.post(func() { procShowWindow.Call(w.hwnd, swMinimize) })
@@ -425,7 +505,8 @@ func (w *window) ShowMenu(x, y int) {
 			}
 			procEnableMenuItem.Call(menu, id, flags)
 		}
-		p := point{int32(x), int32(y)}
+		at := desktop.Device(platform.Size{W: x, H: y}, w.scale)
+		p := point{int32(at.W), int32(at.H)}
 		procClientToScreen.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
 		w.releasePointer()
 		procSetForeground.Call(w.hwnd)
@@ -484,7 +565,7 @@ func (w *window) Close() {
 // releases until the last button is up, even outside the window.
 func (w *window) onButton(message uint32, lp uintptr) {
 	px, py := lparamPoint(lp)
-	x, y := float64(px), float64(py)
+	x, y := float64(px)/w.scale, float64(py)/w.scale
 	mods := currentMods()
 	if !w.inside {
 		w.inside = true
@@ -543,7 +624,7 @@ func (w *window) onWheel(message uint32, wp, lp uintptr) {
 	p := point{sx, sy}
 	procScreenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&p)))
 	dx, dy := wheel(int16(wp>>16), message == wmMouseHWheel)
-	w.emit(platform.ScrollEvent{DX: dx, DY: dy, X: float64(p.X), Y: float64(p.Y), Mods: currentMods()})
+	w.emit(platform.ScrollEvent{DX: dx, DY: dy, X: float64(p.X) / w.scale, Y: float64(p.Y) / w.scale, Mods: currentMods()})
 }
 
 // onLeave handles the pointer leaving the window, which counts only once no
@@ -598,7 +679,7 @@ func (w *window) onDropFiles(drop uintptr) {
 	}
 	var p point
 	procDragQueryPoint.Call(drop, uintptr(unsafe.Pointer(&p)))
-	w.emit(platform.DropEvent{X: float64(p.X), Y: float64(p.Y), Paths: paths})
+	w.emit(platform.DropEvent{X: float64(p.X) / w.scale, Y: float64(p.Y) / w.scale, Paths: paths})
 }
 
 // SetClipboard implements platform.Window.
