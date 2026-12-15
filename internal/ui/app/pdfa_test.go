@@ -31,15 +31,17 @@ func (f *fixture) panelClick(act widget.PanelAction) {
 	f.click(x, y)
 }
 
-func TestThePDFAButtonTogglesThePanel(t *testing.T) {
+func TestTheMenuOpensThePDFAPanel(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 2))
 	before := f.a.current().view.Layout().Viewport()
-	f.clickButton(widget.ButtonPDFA)
+	f.a.opts.Verify = func(context.Context, string, string) (pdfa.Report, error) { return pdfa.Report{Valid: true}, nil }
+	f.chooseItem("Check PDF/A…")
+	f.drain()
 	f.a.Handle(platform.FrameEvent{})
 	pr := f.a.panelRect()
-	if f.a.side != sidePDFA || !f.a.toolbar.On[widget.ButtonPDFA] || pr.Dx() != cardWidth || pr.Max.X != winW-cardMargin {
-		t.Fatalf("side panel %v, button on %v, panel %v", f.a.side, f.a.toolbar.On[widget.ButtonPDFA], pr)
+	if f.a.side != sidePDFA || pr.Dx() != cardWidth || pr.Max.X != winW-cardMargin {
+		t.Fatalf("side panel %v, panel %v", f.a.side, pr)
 	}
 	// It floats over the pages, which keep their room.
 	if vp := f.a.current().view.Layout().Viewport(); vp != before {
@@ -50,20 +52,18 @@ func TestThePDFAButtonTogglesThePanel(t *testing.T) {
 	if p.Name != "a.pdf" || !strings.Contains(p.Meta, "2 pages") || !strings.Contains(p.Meta, "claims PDF/A-1b") {
 		t.Errorf("panel name %q meta %q", p.Name, p.Meta)
 	}
-	// Its close button, Escape and the toolbar button each close it.
+	// Its close button and Escape each close it.
 	f.panelClick(widget.PanelAction{Kind: widget.PanelClose})
 	if f.a.side == sidePDFA {
 		t.Error("the close button left the panel open")
 	}
-	f.clickButton(widget.ButtonPDFA)
+	f.chooseItem("Check PDF/A…")
+	if f.a.job != nil {
+		t.Error("a document already checked was checked again")
+	}
 	f.special(platform.KeyEscape, 0)
 	if f.a.side == sidePDFA {
 		t.Error("Escape left the panel open")
-	}
-	f.clickButton(widget.ButtonPDFA)
-	f.clickButton(widget.ButtonPDFA)
-	if f.a.side == sidePDFA {
-		t.Error("the toolbar button left the panel open")
 	}
 	// Escape with nothing to close does nothing.
 	f.special(platform.KeyEscape, 0)
@@ -433,95 +433,35 @@ func TestClickingAnIssueGoesThroughItsPages(t *testing.T) {
 			t.Errorf("after a click on the issue, page %d, want %d", got+1, want+1)
 		}
 	}
-	// The scrubber marks the pages with issues, and says how many.
-	f.a.Handle(platform.FrameEvent{})
-	s := f.a.scrub
-	if s.Marks[1] != f.a.opts.Palette.Bad || s.Marks[3] != f.a.opts.Palette.Bad || s.Note(1) != "1 issue" {
-		t.Errorf("marks %v, note %q", s.Marks, s.Note(1))
-	}
-	if _, ok := s.Marks[0]; ok {
-		t.Error("a page with no issue is marked")
-	}
 }
 
-// TestOpeningADocumentChecksIt verifies that a document is checked against
-// PDF/A-1b as it opens, which the card then has chosen, and that the outcome
-// shows on the PDF/A control without a message.
-func TestOpeningADocumentChecksIt(t *testing.T) {
+// TestADocumentIsCheckedOnlyWhenAsked verifies that opening a document checks
+// nothing, and that asking checks it against the part of PDF/A it claims.
+func TestADocumentIsCheckedOnlyWhenAsked(t *testing.T) {
 	f := newFixture(t)
-	f.a.opts.NoCheckOnOpen = false
 	var checked []string
 	f.a.opts.Verify = func(_ context.Context, path, profile string) (pdfa.Report, error) {
 		checked = append(checked, filepath.Base(path)+" "+profile)
 		return pdfa.Report{Total: 3, Issues: make([]pdfa.Issue, 2)}, nil
 	}
-	f.a.panel.Profile = 1 // the user chose another profile before
+	f.a.opts.Inspect = func(*gopdfrab.Document) pdfa.Info { return pdfa.Info{Claimed: "PDF/A-2u"} }
 	f.open(f.pdf("a.pdf", 1))
-	if f.a.job == nil || !f.a.job.auto || f.a.profile().Name != "pdfa1b" {
-		t.Fatalf("job %+v, profile %q", f.a.job, f.a.profile().Name)
+	if f.a.job != nil || f.a.doc.result != nil || f.a.message != "" {
+		t.Fatalf("opening started job %+v, message %q", f.a.job, f.a.message)
 	}
+	f.a.checkPDFA()
 	f.drain()
-	if !slices.Equal(checked, []string{"a.pdf pdfa1b"}) {
+	if !slices.Equal(checked, []string{"a.pdf pdfa2b"}) {
 		t.Errorf("checked %q", checked)
 	}
-	if res := f.a.doc.result; res == nil || res.Report == nil || res.Report.Total != 3 || f.a.job != nil {
-		t.Errorf("result %+v, job %v", res, f.a.job)
+	if res := f.a.doc.result; res == nil || res.Report == nil || res.Report.Total != 3 || f.a.side != sidePDFA {
+		t.Errorf("result %+v, card %v", res, f.a.side)
 	}
-	if f.a.message != "" {
-		t.Errorf("the check on opening said %q", f.a.message)
-	}
-	f.a.Handle(platform.FrameEvent{})
-	if got := f.a.toolbar.Badges[widget.ButtonPDFA]; got != f.a.opts.Palette.Bad {
-		t.Errorf("the PDF/A control's dot is %v, want the colour of issues", got)
-	}
-	// A check the user asks for says how it went, as before.
-	f.a.verify()
-	f.drain()
-	if f.a.message == "" {
-		t.Error("a check asked for said nothing")
-	}
-}
-
-// TestReplacingADocumentChecksTheNewOne verifies that a document opened in
-// the place of one being checked is checked at once, and that what the
-// dropped check finds later is ignored.
-func TestReplacingADocumentChecksTheNewOne(t *testing.T) {
-	f := newFixture(t)
-	f.a.opts.NoCheckOnOpen = false
-	release := make(chan struct{})
-	f.a.opts.Verify = func(ctx context.Context, path, _ string) (pdfa.Report, error) {
-		if filepath.Base(path) == "a.pdf" {
-			<-release // finishes only after b.pdf opened
-			return pdfa.Report{Valid: true}, nil
-		}
-		return pdfa.Report{Total: 1, Issues: make([]pdfa.Issue, 1)}, nil
-	}
-	f.open(f.pdf("a.pdf", 1))
-	first := f.a.job
+	// A document that claims nothing starts with the first profile.
+	f.a.opts.Inspect = func(*gopdfrab.Document) pdfa.Info { return pdfa.Info{} }
 	f.a.Open(f.pdf("b.pdf", 1))
-	if f.a.job == nil || f.a.job == first || f.a.job.doc != f.a.doc {
-		t.Fatalf("job %+v after replacing the document", f.a.job)
-	}
-	close(release)
-	f.drain()
-	f.drain()
-	if res := f.a.doc.result; f.a.doc.name != "b.pdf" || res == nil || res.Report == nil || res.Report.Valid || f.a.job != nil {
-		t.Errorf("%s shows %+v, job %v", f.a.doc.name, res, f.a.job)
-	}
-}
-
-// TestTheScrubberMarksTheIssuesOfAConversion verifies that the pages a
-// conversion left issues on are marked, with how many.
-func TestTheScrubberMarksTheIssuesOfAConversion(t *testing.T) {
-	f := newFixture(t)
-	f.open(f.pdf("a.pdf", 3))
-	d := f.a.current()
-	d.result = &widget.PanelResult{Label: "PDF/A-1b", Conversion: &pdfa.ConvertReport{Report: pdfa.Report{Issues: []pdfa.Issue{
-		{Clause: "1", Pages: []int{2}}, {Clause: "2", Pages: []int{2, 0}},
-	}}}}
-	marks, note := f.a.pageMarks(d)
-	if marks[1] != f.a.opts.Palette.Bad || len(marks) != 1 || note(1) != "2 issues" || note(0) != "" {
-		t.Errorf("marks %v, notes %q and %q", marks, note(1), note(0))
+	if f.a.panel.Profile != 0 {
+		t.Errorf("profile %d for a document that claims none", f.a.panel.Profile)
 	}
 }
 

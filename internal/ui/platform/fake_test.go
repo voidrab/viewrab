@@ -124,9 +124,11 @@ func TestFakeWindowRecordsWindowManagement(t *testing.T) {
 	w.Resize(EdgeBottom | EdgeRight)
 	w.SetMaximized(true)
 	w.SetMaximized(false)
+	w.SetFullscreen(true)
+	w.SetFullscreen(false)
 	w.Minimize()
 	w.ShowMenu(4, 5)
-	want := []string{"move", "resize 10", "maximize", "unmaximize", "minimize", "menu 4 5"}
+	want := []string{"move", "resize 10", "maximize", "unmaximize", "fullscreen", "unfullscreen", "minimize", "menu 4 5"}
 	if got := w.Calls(); len(got) != len(want) {
 		t.Fatalf("calls = %q", got)
 	} else {
@@ -135,6 +137,9 @@ func TestFakeWindowRecordsWindowManagement(t *testing.T) {
 				t.Errorf("call %d = %q, want %q", i, got[i], want[i])
 			}
 		}
+	}
+	if w.SetDark(true); !w.Dark() {
+		t.Error("SetDark not kept")
 	}
 	w.SetCursor(CursorResizeSE)
 	if w.Cursor() != CursorResizeSE {

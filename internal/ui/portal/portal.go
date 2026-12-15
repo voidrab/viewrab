@@ -1,7 +1,7 @@
 //go:build !windows
 
-// Package portal asks the desktop's file chooser, through the
-// xdg-desktop-portal D-Bus service, for files to open and where to save one.
+// Package portal asks the desktop, through the xdg-desktop-portal D-Bus
+// service, for files to open and where to save one, and to print one.
 // It holds the protocol logic; the D-Bus connection itself is supplied as a
 // Bus.
 package portal
@@ -12,12 +12,16 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 )
 
 // ErrFailed is returned when the portal reports that the dialog failed.
 var ErrFailed = errors.New("the file dialog failed")
+
+// ErrPrintFailed is returned when the portal reports that printing failed.
+var ErrPrintFailed = errors.New("the print dialog failed")
 
 // Response is the outcome the portal reports for a request.
 type Response struct {
@@ -26,9 +30,11 @@ type Response struct {
 	Code uint32
 	// URIs are the chosen files as file:// URIs.
 	URIs []string
+	// Token names what the user chose in a print dialog, for Print.
+	Token uint32
 }
 
-// Bus is the part of a D-Bus session connection the file chooser needs.
+// Bus is the part of a D-Bus session connection the dialogs need.
 type Bus interface {
 	// Sender returns the connection's unique name, such as ":1.42".
 	Sender() string
@@ -41,6 +47,13 @@ type Bus interface {
 	// SaveFile calls org.freedesktop.portal.FileChooser.SaveFile and returns
 	// the object path of the request it started.
 	SaveFile(parent, title string, options map[string]any) (request string, err error)
+	// PreparePrint calls org.freedesktop.portal.Print.PreparePrint, which
+	// shows the print dialog, and returns the object path of the request it
+	// started.
+	PreparePrint(parent, title string, options map[string]any) (request string, err error)
+	// Print calls org.freedesktop.portal.Print.Print with the open PDF f and
+	// returns the object path of the request it started.
+	Print(parent, title string, f *os.File, options map[string]any) (request string, err error)
 }
 
 // FilterSpec is one pattern of a file filter: a glob (Kind 0) or a MIME type
@@ -112,7 +125,32 @@ func SavePDF(ctx context.Context, bus Bus, title, suggested string) (string, err
 	return "", nil
 }
 
-// ask makes a file chooser request with call, which is given the request's
+// Print shows the desktop's print dialog, titled title, for the PDF at path,
+// which the desktop then prints. It returns no error when the user cancels,
+// and ctx.Err() when ctx ends first.
+func Print(ctx context.Context, bus Bus, title, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	// The dialog comes first, and answers with a token for what was chosen in
+	// it. Print alone may show a dialog too, but KDE's fails without a token.
+	resp, err := ask(ctx, bus, func(token string) (string, error) {
+		return bus.PreparePrint("", title, map[string]any{"handle_token": token, "modal": true})
+	})
+	if err == nil && resp != nil {
+		_, err = ask(ctx, bus, func(token string) (string, error) {
+			return bus.Print("", title, f, map[string]any{"handle_token": token, "token": resp.Token})
+		})
+	}
+	if errors.Is(err, ErrFailed) {
+		return ErrPrintFailed
+	}
+	return err
+}
+
+// ask makes a dialog request with call, which is given the request's
 // token, and waits for its response. It returns a nil response when the user
 // cancels.
 func ask(ctx context.Context, bus Bus, call func(token string) (string, error)) (*Response, error) {

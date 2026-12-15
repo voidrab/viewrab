@@ -33,6 +33,11 @@ func TestWindowManagementRequestsFollowTheLatestPress(t *testing.T) {
 	f.wait("maximize")
 	ss.win.SetMaximized(false)
 	f.wait("unmaximize")
+	ss.win.SetFullscreen(true)
+	f.wait("fullscreen")
+	ss.win.SetFullscreen(false)
+	f.wait("unfullscreen")
+	ss.win.SetDark(true) // which asks for nothing
 	ss.win.Minimize()
 	f.wait("minimize")
 
@@ -40,7 +45,7 @@ func TestWindowManagementRequestsFollowTheLatestPress(t *testing.T) {
 	defer f.mu.Unlock()
 	want := []string{
 		fmt.Sprintf("move %d 42", seat), fmt.Sprintf("resize %d 42 10", seat), fmt.Sprintf("menu %d 42 10 -2", seat),
-		"maximize", "unmaximize", "minimize",
+		"maximize", "unmaximize", "fullscreen", "unfullscreen", "minimize",
 	}
 	if !slices.Equal(f.manage, want) {
 		t.Errorf("requests = %q\nwant %q", f.manage, want)
@@ -107,4 +112,27 @@ func TestSetCursorWithoutTheProtocolOnlyRemembersIt(t *testing.T) {
 	if got := win.(*window).currentCursor(); got != platform.CursorResizeN {
 		t.Errorf("cursor = %d", got)
 	}
+}
+
+// TestTheSizeComesBeforeAnyFrame verifies that a frame asked for as soon as
+// the window's state is known still follows the window's size: an application
+// cannot answer one before it, and would get no other.
+func TestTheSizeComesBeforeAnyFrame(t *testing.T) {
+	be, f, srv := wmSetup(t, wmGlobals)
+	win, err := be.NewWindow(platform.WindowOptions{Size: platform.Size{W: 100, H: 100}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.wait("commit")
+	f.configureStates(srv, 100, 100, 5, toplevelStateMaximized)
+	if ev := next(t, win); ev != (platform.StateEvent{Maximized: true}) {
+		t.Fatalf("first event = %#v", ev)
+	}
+	win.Invalidate()
+	if ev, ok := next(t, win).(platform.ResizeEvent); !ok {
+		t.Errorf("second event = %#v, want the size", ev)
+	}
+	// A configure that arrives once the window is closed is only acknowledged.
+	win.Close()
+	win.(*window).onXdgSurface(xdgSurfaceConfigure, &Decoder{buf: order.AppendUint32(nil, 6)})
 }

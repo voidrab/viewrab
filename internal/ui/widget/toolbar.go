@@ -28,12 +28,11 @@ const (
 	ButtonZoomMode // the zoom drop-down, which shows ZoomText
 	ButtonZoomIn
 	ButtonFit // switches between fitting the page and fitting its width
-	// In the bar, at the right: the status of the document's signatures, shown only
-	// when Hidden leaves it, for a signed document, and of its PDF/A
-	// conformance, each opening its card; then the theme switch and the
-	// application menu.
+	// In the bar, at the right, or at the dock's end when there is no bar:
+	// the status of the document's signatures, shown only when Hidden leaves
+	// it, for a signed document, which opens its card; then the theme switch,
+	// which only the bar has, and the application menu.
 	ButtonSignatures
-	ButtonPDFA
 	ButtonTheme
 	ButtonMenu
 	// The window controls, at the bar's right end, shown when Controls is set.
@@ -73,14 +72,16 @@ const (
 // docOnly are the controls shown only while a document is open.
 var docOnly = map[ButtonID]bool{
 	ButtonFind: true, ButtonPrev: true, ButtonPage: true, ButtonNext: true, ButtonZoomOut: true,
-	ButtonZoomMode: true, ButtonZoomIn: true, ButtonFit: true, ButtonSignatures: true, ButtonPDFA: true,
+	ButtonZoomMode: true, ButtonZoomIn: true, ButtonFit: true, ButtonSignatures: true,
 }
 
 // Toolbar is the window's controls: the bar along the top, with the title at
 // its left and the status controls, the theme switch, the menu and the window
 // controls at its right, which away from its controls is the handle the
 // window is moved by; and the dock floating at the bottom, with the
-// document's controls. Its coordinates are the window's.
+// document's controls. A window with a title bar of its own has no bar: NoBar
+// moves what the bar holds, the title aside, to the dock. Its coordinates are
+// the window's.
 type Toolbar struct {
 	Palette theme.Palette
 	// Face sets the controls and the title's name, and Small the facts after
@@ -111,6 +112,9 @@ type Toolbar struct {
 	// and Badges the colour of the dot before it.
 	Labels map[ButtonID]string
 	Badges map[ButtonID]color.NRGBA
+	// NoBar leaves out the bar, for a window whose title bar the desktop
+	// draws, or one that has none, such as a full-screen one.
+	NoBar bool
 	// Controls shows the window controls, for a window the compositor does
 	// not decorate. Maximized shows the maximise control as one that
 	// restores.
@@ -157,7 +161,7 @@ func isControl(id ButtonID) bool { return id >= ButtonMinimize }
 
 // isStatus reports whether id is a status control, which shows a dot and a
 // label.
-func isStatus(id ButtonID) bool { return id == ButtonSignatures || id == ButtonPDFA }
+func isStatus(id ButtonID) bool { return id == ButtonSignatures }
 
 // pagesText is the page count shown after the page field.
 func (t *Toolbar) pagesText() string { return "/ " + strconv.Itoa(t.Pages) }
@@ -204,8 +208,13 @@ func (t *Toolbar) Layout(size image.Point) {
 // scrolling stands in for.
 var compact = [][]ButtonID{{ButtonFit}, {ButtonZoomOut, ButtonZoomIn}, {ButtonPrev, ButtonNext}}
 
-// layoutTop places the bar and its controls, from its right end.
+// layoutTop places the bar and its controls, from its right end, unless
+// NoBar is set.
 func (t *Toolbar) layoutTop() {
+	t.bar = image.Rectangle{}
+	if t.NoBar {
+		return
+	}
 	t.bar = image.Rect(0, 0, t.size.X, BarHeight)
 	right := t.size.X - barPad
 	y := (BarHeight - barButton) / 2
@@ -221,14 +230,14 @@ func (t *Toolbar) layoutTop() {
 	}
 	place(ButtonMenu, barButton)
 	place(ButtonTheme, barButton)
-	if !t.NoDocument {
+	if t.signed() {
 		right -= barGap
-		place(ButtonPDFA, t.statusWidth(ButtonPDFA))
-		if !t.Hidden[ButtonSignatures] {
-			place(ButtonSignatures, t.statusWidth(ButtonSignatures))
-		}
+		place(ButtonSignatures, t.statusWidth(ButtonSignatures))
 	}
 }
+
+// signed reports whether the status of the document's signatures is shown.
+func (t *Toolbar) signed() bool { return !t.NoDocument && !t.Hidden[ButtonSignatures] }
 
 // topLeft returns the left edge of the leftmost control in the bar.
 func (t *Toolbar) topLeft() int {
@@ -242,8 +251,12 @@ func (t *Toolbar) topLeft() int {
 }
 
 // layoutTitle places the title at the bar's left, as wide as its text, within
-// the room the controls leave.
+// the room the controls leave. Without a bar there is none.
 func (t *Toolbar) layoutTitle() {
+	t.title = image.Rectangle{}
+	if t.NoBar {
+		return
+	}
 	w := titleLogo + 10 + t.Face.Width(t.Title)
 	if t.Facts != "" {
 		w += 10 + t.Small.Width(t.Facts)
@@ -265,6 +278,9 @@ func (t *Toolbar) layoutDock(hidden map[ButtonID]bool) bool {
 	for id := ButtonOpen; id <= ButtonFit; id++ {
 		t.rects[id] = image.Rectangle{}
 	}
+	if t.NoBar {
+		t.rects[ButtonSignatures], t.rects[ButtonMenu] = image.Rectangle{}, image.Rectangle{}
+	}
 	t.find, t.pagesBox, t.dividers = image.Rectangle{}, image.Rectangle{}, nil
 	room := t.size.X - 2*hudMargin
 	items := []dockItem{{ButtonOpen, dockButton}}
@@ -279,6 +295,15 @@ func (t *Toolbar) layoutDock(hidden map[ButtonID]bool) bool {
 			dockItem{ButtonNext, dockButton}, dockItem{-1, dockDivider},
 			dockItem{ButtonZoomOut, dockButton}, dockItem{ButtonZoomMode, t.zoomWidth()}, dockItem{ButtonZoomIn, dockButton},
 			dockItem{ButtonFit, dockButton})
+	}
+	// What the bar holds otherwise comes last, except during a search, which
+	// needs the room.
+	if t.NoBar && (t.NoDocument || !t.Finding) {
+		items = append(items, dockItem{-1, dockDivider})
+		if t.signed() {
+			items = append(items, dockItem{ButtonSignatures, t.statusWidth(ButtonSignatures)})
+		}
+		items = append(items, dockItem{ButtonMenu, dockButton})
 	}
 	var kept []dockItem
 	w := 2 * dockPad
@@ -406,8 +431,10 @@ func dim(col color.NRGBA) color.NRGBA {
 func (t *Toolbar) Draw(c *paint.Canvas) {
 	t.ensureLaid()
 	p := t.Palette
-	t.drawBar(c)
-	t.drawTitle(c)
+	if !t.NoBar {
+		t.drawBar(c)
+		t.drawTitle(c)
+	}
 	Glass(c, t.dock, dockHeight/2, p)
 	for _, x := range t.dividers {
 		c.Fill(image.Rect(x, t.dock.Min.Y+16, x+1, t.dock.Max.Y-16), p.Border)
@@ -587,13 +614,13 @@ func (t *Toolbar) DockRect() image.Rectangle {
 	return t.dock
 }
 
-// TitleRect returns where the title is, in the bar.
+// TitleRect returns where the title is in the bar, or an empty rectangle.
 func (t *Toolbar) TitleRect() image.Rectangle {
 	t.ensureLaid()
 	return t.title
 }
 
-// BarRect returns where the bar is.
+// BarRect returns where the bar is, or an empty rectangle.
 func (t *Toolbar) BarRect() image.Rectangle {
 	t.ensureLaid()
 	return t.bar

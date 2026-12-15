@@ -234,6 +234,27 @@ func (l *Layout) HitPage(p image.Point) (page int, pt Size, ok bool) {
 	return 0, Size{}, false
 }
 
+// Position returns the place of the view's top edge: a page, and how far down
+// it the edge is, as a fraction of the page's height, which is negative above
+// the first page. It holds at any zoom.
+func (l *Layout) Position() (page int, frac float64) {
+	if len(l.pages) == 0 {
+		return 0, 0
+	}
+	a := l.anchor()
+	return a.page, a.frac - float64(a.above)/float64(l.pixelSize(a.page).Y)
+}
+
+// SetPosition scrolls to the place Position returned, clamped to the
+// document.
+func (l *Layout) SetPosition(page int, frac float64) {
+	if len(l.pages) == 0 {
+		return
+	}
+	page = clamp(page, 0, len(l.pages)-1)
+	l.ScrollTo(image.Pt(l.scroll.X, l.tops[page]+int(math.Round(frac*float64(l.pixelSize(page).Y)))))
+}
+
 // anchor is a position inside the document that survives a relayout: a page
 // and the fraction of its height the view's top edge is at.
 type anchor struct {

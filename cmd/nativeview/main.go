@@ -94,7 +94,7 @@ func run(paths []string) error {
 		return err
 	}
 	return app.Run(win, paths, app.Options{
-		PickFiles: pickFiles, SaveFile: saveFile, Requests: requests, OpenURI: openURI,
+		PickFiles: pickFiles, SaveFile: saveFile, Print: printFile, Places: newPlaces(dir), Requests: requests, OpenURI: openURI,
 		Dark: dark, Themes: themeChanges, SaveTheme: saveTheme(theme), NewWindow: newWindow,
 		Version: appVersion(),
 	})

@@ -5,6 +5,10 @@ package portal
 import (
 	"context"
 	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -21,7 +25,8 @@ type fakeBus struct {
 	opened    map[string]any
 	parent    string
 	title     string
-	method    string // "save" after a SaveFile call
+	method    string // "save" after a SaveFile call, "print" after a Print
+	printed   string
 }
 
 func (b *fakeBus) Sender() string { return b.sender }
@@ -46,6 +51,22 @@ func (b *fakeBus) OpenFile(parent, title string, options map[string]any) (string
 // SaveFile records its call like OpenFile, under the method name "save".
 func (b *fakeBus) SaveFile(parent, title string, options map[string]any) (string, error) {
 	b.method = "save"
+	return b.OpenFile(parent, title, options)
+}
+
+// PreparePrint records its call like OpenFile, under the method name
+// "prepare".
+func (b *fakeBus) PreparePrint(parent, title string, options map[string]any) (string, error) {
+	b.method = "prepare"
+	return b.OpenFile(parent, title, options)
+}
+
+// Print records its call like OpenFile, under the method name "print", and
+// what it can read of the file.
+func (b *fakeBus) Print(parent, title string, f *os.File, options map[string]any) (string, error) {
+	b.method = "print"
+	data, _ := io.ReadAll(f)
+	b.printed = string(data)
 	return b.OpenFile(parent, title, options)
 }
 
@@ -249,5 +270,30 @@ func TestSaveReportsCancellationAndFailure(t *testing.T) {
 	}
 	if _, err := save(t, answering(Response{Code: 2})); !errors.Is(err, ErrFailed) {
 		t.Errorf("a failed dialog = %v", err)
+	}
+}
+
+func TestPrintHandsTheFileToTheDesktop(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.pdf")
+	if err := os.WriteFile(path, []byte("%PDF"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bus := &fakeBus{sender: ":1.5", open: func(string, string, map[string]any) (string, error) { return "/r", nil }}
+	for _, tc := range []struct {
+		code   uint32
+		want   error
+		method string // the last call made
+	}{{1, nil, "prepare"}, {2, ErrPrintFailed, "prepare"}, {0, nil, "print"}} {
+		bus.response = &Response{Code: tc.code, Token: 7}
+		if err := Print(context.Background(), bus, "a.pdf", path); err != tc.want || bus.method != tc.method {
+			t.Errorf("response %d: %v after %q, want %v after %q", tc.code, err, bus.method, tc.want, tc.method)
+		}
+	}
+	// What is printed is what was chosen in the dialog.
+	if bus.title != "a.pdf" || bus.printed != "%PDF" || bus.opened["handle_token"] == "" || bus.opened["token"] != uint32(7) {
+		t.Errorf("title %q, file %q, options %v", bus.title, bus.printed, bus.opened)
+	}
+	if err := Print(context.Background(), bus, "x", path+".gone"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file that is gone: %v", err)
 	}
 }

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"image"
 	"image/color"
 	"testing"
 	"time"
@@ -152,11 +151,9 @@ func TestTheZoomDropDownOffersThePresets(t *testing.T) {
 	if m.Open || view.ZoomLabel() != "75%" || f.a.message != "" {
 		t.Errorf("a click outside: open %v, zoom %q, message %q", m.Open, view.ZoomLabel(), f.a.message)
 	}
-	// A choice left over once the document is gone does nothing.
-	f.a.showMenu(menuZoom, []string{"fit width"}, 0, image.Rect(0, 0, 10, 10))
-	f.key('w', platform.Ctrl)
-	f.a.choose(0)
-	f.a.choose(5) // not an item
+	// What is not an item does nothing.
+	f.a.choose(99) // not an item
+	f.a.choose(-1)
 }
 
 func TestTheProfileChipsChooseTheProfile(t *testing.T) {
@@ -192,6 +189,9 @@ func TestTheThemeSwitch(t *testing.T) {
 	if !f.a.opts.Palette.Dark || f.a.toolbar.Palette != dark || f.a.toast.Palette != dark ||
 		f.a.findBar.Palette != dark || f.a.panel.Palette != dark || f.a.menu.Palette != dark {
 		t.Error("the switch did not make every part dark")
+	}
+	if !f.win.Dark() || f.a.password.Palette != dark {
+		t.Error("the title bar or the password dialog did not turn dark")
 	}
 	if len(saved) != 1 || !saved[0] {
 		t.Errorf("saved %v", saved)

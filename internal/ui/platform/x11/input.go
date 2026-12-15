@@ -69,7 +69,7 @@ func (b *Backend) onPointer(ev []byte) {
 	in.mu.Lock()
 	mods := in.keymap.mods(state)
 	in.mu.Unlock()
-	fx, fy := float64(x), float64(y)
+	fx, fy := float64(x)/b.scale, float64(y)/b.scale
 	switch kind {
 	case evMotionNotify:
 		w.emit(platform.PointerEvent{Kind: platform.Move, X: fx, Y: fy, Mods: mods})
@@ -124,7 +124,7 @@ func mapButton(n byte) platform.Button {
 // once no button holds it in the window.
 func (b *Backend) onCrossing(ev []byte) {
 	detail, t, id, mode := ev[1], u32At(ev, 4), u32At(ev, 12), ev[30]
-	x, y, state := float64(i16At(ev, 24)), float64(i16At(ev, 26)), u16At(ev, 28)
+	x, y, state := float64(i16At(ev, 24))/b.scale, float64(i16At(ev, 26))/b.scale, u16At(ev, 28)
 	b.in.setTime(t)
 	w := b.windowFor(id)
 	if w == nil || detail == notifyInferior {

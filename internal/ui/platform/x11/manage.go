@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"viewrab/internal/ui/platform"
+	"viewrab/internal/ui/platform/desktop"
 )
 
 // _NET_WM_MOVERESIZE directions, and the source of a request made by an
@@ -70,11 +71,12 @@ func (w *window) Resize(edges platform.Edge) {
 // (x, y) is relative to the window and is sent in root coordinates.
 func (w *window) ShowMenu(x, y int) {
 	b := w.b
+	at := desktop.Device(platform.Size{W: x, H: y}, b.scale)
 	if !b.supports("_GTK_SHOW_WINDOW_MENU") {
 		return
 	}
 	p := b.releaseToWM()
-	b.toRoot(w.id, "_GTK_SHOW_WINDOW_MENU", 0, uint32(p.rootX-p.x+x), uint32(p.rootY-p.y+y))
+	b.toRoot(w.id, "_GTK_SHOW_WINDOW_MENU", 0, uint32(p.rootX-p.x+at.W), uint32(p.rootY-p.y+at.H))
 }
 
 // SetMaximized implements platform.Window with _NET_WM_STATE.
@@ -85,6 +87,27 @@ func (w *window) SetMaximized(maximized bool) {
 	}
 	b := w.b
 	b.toRoot(w.id, "_NET_WM_STATE", action, b.atom("_NET_WM_STATE_MAXIMIZED_VERT"), b.atom("_NET_WM_STATE_MAXIMIZED_HORZ"), sourceApp)
+}
+
+// SetFullscreen implements platform.Window with _NET_WM_STATE.
+func (w *window) SetFullscreen(fullscreen bool) {
+	action := uint32(0) // remove
+	if fullscreen {
+		action = 1 // add
+	}
+	b := w.b
+	b.toRoot(w.id, "_NET_WM_STATE", action, b.atom("_NET_WM_STATE_FULLSCREEN"), 0, sourceApp)
+}
+
+// SetDark implements platform.Window with _GTK_THEME_VARIANT, which window
+// managers that have both choose the title bar's theme by.
+func (w *window) SetDark(dark bool) {
+	variant := "light"
+	if dark {
+		variant = "dark"
+	}
+	b := w.b
+	b.c.Send(changeProperty(propReplace, w.id, b.atom("_GTK_THEME_VARIANT"), b.atom("UTF8_STRING"), 8, []byte(variant)))
 }
 
 // iconicState is the ICCCM state of a minimised window.

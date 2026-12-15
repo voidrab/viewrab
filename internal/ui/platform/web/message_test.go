@@ -42,6 +42,8 @@ func TestMessageEvent(t *testing.T) {
 		{"resize to nothing", Message{Type: "resize", W: 0, H: 600}, nil},
 		{"drop", Message{Type: "drop"}, nil},
 		{"paste", Message{Type: "paste", Text: "x"}, nil},
+		{"full screen", Message{Type: "fullscreen", On: true}, platform.StateEvent{Maximized: true, Decorated: true, Fullscreen: true}},
+		{"full screen left", Message{Type: "fullscreen"}, platform.StateEvent{Maximized: true, Decorated: true}},
 		{"unknown", Message{Type: "click"}, nil},
 	} {
 		got, ok := tc.m.Event()

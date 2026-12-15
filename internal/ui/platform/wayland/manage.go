@@ -97,5 +97,19 @@ func (w *window) SetMaximized(maximized bool) {
 	w.b.c.Send(w.toplevel, op, nil)
 }
 
+// SetFullscreen implements platform.Window, leaving the choice of output to
+// the compositor.
+func (w *window) SetFullscreen(fullscreen bool) {
+	if !fullscreen {
+		w.b.c.Send(w.toplevel, toplevelUnsetFullscreen, nil)
+		return
+	}
+	w.b.c.Send(w.toplevel, toplevelSetFullscreen, func(e *Encoder) { e.Uint(0) })
+}
+
+// SetDark implements platform.Window. Wayland has no way to say it: the
+// compositor's title bars follow the desktop's colours.
+func (w *window) SetDark(bool) {}
+
 // Minimize implements platform.Window.
 func (w *window) Minimize() { w.b.c.Send(w.toplevel, toplevelSetMinimized, nil) }

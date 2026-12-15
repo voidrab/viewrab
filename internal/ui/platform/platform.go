@@ -61,6 +61,8 @@ const (
 	KeyPageDown
 	KeyHome
 	KeyEnd
+	KeyF3
+	KeyF11
 )
 
 // Event is one input or lifecycle notification from a window.
@@ -134,6 +136,9 @@ type StateEvent struct {
 	// Decorated reports that the compositor draws the window's title bar and
 	// frame, so the application should not draw its own window controls.
 	Decorated bool
+	// Fullscreen reports that the window covers the whole screen, without a
+	// title bar, the desktop's or its own. Maximized is then set too.
+	Fullscreen bool
 }
 
 // DragKind tells what a DragEvent reports.
@@ -300,6 +305,12 @@ type Window interface {
 	Resize(edges Edge)
 	// SetMaximized maximises the window, or restores it from maximised.
 	SetMaximized(maximized bool)
+	// SetFullscreen shows the window over the whole screen, or as it was
+	// before.
+	SetFullscreen(fullscreen bool)
+	// SetDark tells the desktop whether the window is dark, for the title bar
+	// it draws, where it lets a window say so.
+	SetDark(dark bool)
 	// Minimize hides the window to the taskbar or dock.
 	Minimize()
 	// ShowMenu opens the compositor's window menu at (x, y), following the

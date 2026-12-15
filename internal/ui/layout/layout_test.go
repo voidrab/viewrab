@@ -218,3 +218,33 @@ func TestZoomInTheTopMarginKeepsTheMargin(t *testing.T) {
 		t.Errorf("zooming in the margin scrolled to %d, want 4", got)
 	}
 }
+
+func TestAPositionHoldsAtAnyZoom(t *testing.T) {
+	l := sample()
+	l.SetZoom(2)
+	l.GoTo(1)
+	l.ScrollBy(image.Pt(0, 31))
+	want := l.Scroll()
+	page, frac := l.Position()
+	l.SetZoom(1)
+	l.ScrollTo(image.Point{})
+	l.SetZoom(2)
+	if l.SetPosition(page, frac); l.Scroll().Y != want.Y {
+		t.Errorf("back at %v, want %v", l.Scroll(), want)
+	}
+	// Above the first page is a position too.
+	l.ScrollTo(image.Pt(0, 3))
+	page, frac = l.Position()
+	if page != 0 || frac >= 0 {
+		t.Errorf("in the margin: page %d, %v", page, frac)
+	}
+	l.GoTo(2)
+	if l.SetPosition(page, frac); l.Scroll().Y != 3 {
+		t.Errorf("back in the margin at %v", l.Scroll())
+	}
+	empty := New(nil, image.Pt(100, 100), 10, 10)
+	empty.SetPosition(3, 0.5)
+	if page, frac := empty.Position(); page != 0 || frac != 0 || empty.Scroll() != (image.Point{}) {
+		t.Errorf("an empty document is at page %d, %v", page, frac)
+	}
+}

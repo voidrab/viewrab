@@ -57,11 +57,9 @@ type cursors struct {
 
 // init reads the cursor theme and size from the environment or, failing
 // that, the X resources, as libXcursor does.
-func (cs *cursors) init(b *Backend) {
+func (cs *cursors) init(res map[string]string) {
 	cs.made = map[platform.Cursor]uint32{}
 	cs.theme, cs.size = "default", 24
-	p, _ := b.c.getProperty(b.root, atomResourceManager, false, 1<<20)
-	res := parseResources(string(p.value))
 	if t := res["Xcursor.theme"]; t != "" {
 		cs.theme = t
 	}
@@ -74,6 +72,13 @@ func (cs *cursors) init(b *Backend) {
 	if n, err := strconv.Atoi(os.Getenv("XCURSOR_SIZE")); err == nil && n > 0 {
 		cs.size = n
 	}
+}
+
+// resources returns the resource database the desktop keeps on the root
+// window, empty when there is none.
+func (b *Backend) resources() map[string]string {
+	p, _ := b.c.getProperty(b.root, atomResourceManager, false, 1<<20)
+	return parseResources(string(p.value))
 }
 
 // parseResources reads the lines "name: value" of a resource database.

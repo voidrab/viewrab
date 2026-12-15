@@ -26,6 +26,10 @@ func saveFile(suggested string) (string, error) {
 	return win32.SavePDF("Save converted PDF", suggested)
 }
 
+// printFile shows the Print dialog for the PDF at path, which password opens
+// if it is protected, and prints it.
+func printFile(path string, password []byte) error { return win32.PrintPDF(path, password) }
+
 // launch opens uri in the program the user picked for it; tests replace it.
 var launch = func(uri string) { win32.Open(uri) }
 

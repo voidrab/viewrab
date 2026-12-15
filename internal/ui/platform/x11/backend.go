@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strconv"
 	"sync"
 	"viewrab/internal/ui/platform/desktop"
 
@@ -43,7 +44,7 @@ var atomNames = []string{
 	"_NET_WM_STATE_FULLSCREEN", "_NET_WM_MOVERESIZE", "_NET_ACTIVE_WINDOW",
 	"_NET_SUPPORTED", "_NET_SUPPORTING_WM_CHECK", "_NET_WM_WINDOW_TYPE",
 	"_NET_WM_WINDOW_TYPE_NORMAL", "_NET_WM_WINDOW_TYPE_DND", "_NET_STARTUP_ID",
-	"_NET_STARTUP_INFO_BEGIN", "_NET_STARTUP_INFO", "_MOTIF_WM_HINTS", "_GTK_SHOW_WINDOW_MENU",
+	"_NET_STARTUP_INFO_BEGIN", "_NET_STARTUP_INFO", "_GTK_THEME_VARIANT", "_GTK_SHOW_WINDOW_MENU",
 	"CLIPBOARD", "TARGETS", "TEXT", "INCR", "text/plain;charset=utf-8", "text/plain",
 	"VIEWRAB_SELECTION", "XdndAware", "XdndEnter", "XdndPosition", "XdndStatus", "XdndLeave",
 	"XdndDrop", "XdndFinished", "XdndSelection", "XdndTypeList", "XdndActionCopy",
@@ -86,6 +87,10 @@ type Backend struct {
 	clip    clipboard
 	drop    xdndTarget
 	cursors cursors
+	// scale is how many device pixels a window has to each of its own, from
+	// the Xft.dpi resource the desktop sets. Windows keep their sizes and
+	// positions in device pixels, and their events are in window pixels.
+	scale float64
 
 	// startupID is the startup notification the launch began with, which the
 	// first window to map ends.
@@ -127,7 +132,10 @@ func Open(conn *Conn) (*Backend, error) {
 	if err := conn.Send(r); err != nil {
 		return nil, err
 	}
-	b.cursors.init(b)
+	res := b.resources()
+	b.cursors.init(res)
+	dpi, _ := strconv.ParseFloat(res["Xft.dpi"], 64) // zero when missing
+	b.scale = desktop.DPIScale(dpi)
 	b.startupID = os.Getenv("DESKTOP_STARTUP_ID")
 	os.Unsetenv("DESKTOP_STARTUP_ID") // not for the programs the viewer starts
 	go b.run()
@@ -265,14 +273,6 @@ func (b *Backend) queryWM() {
 
 // supports reports whether the window manager supports the hint name.
 func (b *Backend) supports(name string) bool { return slices.Contains(b.wm, b.atom(name)) }
-
-// clientDecorated reports whether windows draw their own title bar and
-// frame. They do when the window manager can move and resize them on
-// request, or when there is no manager to draw a frame; otherwise the
-// manager's frame stays, since without it the window could not be moved.
-func (b *Backend) clientDecorated() bool {
-	return b.noWM || b.supports("_NET_WM_MOVERESIZE")
-}
 
 // run dispatches events until the connection ends, then closes the windows.
 func (b *Backend) run() {

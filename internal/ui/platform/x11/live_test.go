@@ -98,8 +98,8 @@ func pixel(t *testing.T, b *Backend, window uint32, x, y int) (r, g, bl byte) {
 
 func TestLivePresent(t *testing.T) {
 	b := liveBackend(t)
-	t.Logf("vendor %q, shm %v, render %v, wm %v, client decorated %v",
-		b.c.Setup.Vendor, b.shm.present, b.render.present, !b.noWM, b.clientDecorated())
+	t.Logf("vendor %q, shm %v, render %v, wm %v, scale %v",
+		b.c.Setup.Vendor, b.shm.present, b.render.present, !b.noWM, b.scale)
 	w := liveWindow(t, b, "live present ✓")
 	for i, c := range []color.RGBA{{200, 30, 40, 255}, {10, 220, 60, 255}} {
 		present(w, c)

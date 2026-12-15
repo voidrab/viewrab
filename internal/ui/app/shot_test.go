@@ -184,7 +184,7 @@ func TestShots(t *testing.T) {
 		s.settle(100 * time.Millisecond)
 		s.save("empty-" + suffix)
 
-		doc, _, err := openFile(pdf)
+		doc, _, err := openFile(pdf, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

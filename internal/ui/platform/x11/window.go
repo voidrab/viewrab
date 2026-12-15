@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"viewrab/internal/ui/platform"
+	"viewrab/internal/ui/platform/desktop"
 )
 
 // frameInterval is the shortest time between two frames. The server gives
@@ -34,7 +35,7 @@ type window struct {
 	events chan platform.Event
 
 	mu        sync.Mutex
-	size      platform.Size
+	size      platform.Size       // in device pixels
 	state     platform.StateEvent // the state last reported
 	cursor    platform.Cursor
 	mapped    bool
@@ -59,12 +60,12 @@ type window struct {
 // the window manager has mapped it.
 func (b *Backend) NewWindow(opts platform.WindowOptions) (platform.Window, error) {
 	c := b.c
-	w := &window{b: b, id: c.NewID(), gc: c.NewID(), events: make(chan platform.Event, eventQueue), size: opts.Size}
-	w.decorated = !b.clientDecorated()
+	w := &window{b: b, id: c.NewID(), gc: c.NewID(), events: make(chan platform.Event, eventQueue), size: desktop.Device(opts.Size, b.scale)}
+	w.decorated = !b.noWM
 	a := (&windowAttrs{}).set(cwBackPixmap, 0).set(cwBorderPixel, 0).set(cwBitGravity, 1).
 		set(cwEventMask, windowEvents).set(cwColormap, b.colormap)
 	r := newReq(opCreateWindow, b.depth).u32(w.id).u32(b.root).i16(0).i16(0).
-		u16(uint16(opts.Size.W)).u16(uint16(opts.Size.H)).u16(0).u16(1).u32(b.visual)
+		u16(uint16(w.size.W)).u16(uint16(w.size.H)).u16(0).u16(1).u32(b.visual)
 	a.put(r)
 	if err := c.Send(r); err != nil {
 		return nil, err
@@ -97,7 +98,8 @@ func (w *window) setProperties(opts platform.WindowOptions) error {
 	host, _ := hostname()
 	class := []byte(opts.AppID + "\x00" + opts.AppID + "\x00")
 	// WM_NORMAL_HINTS: the minimum size, flagged PMinSize.
-	hints := propU32(1<<4, 0, 0, 0, 0, uint32(opts.MinSize.W), uint32(opts.MinSize.H), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	least := desktop.Device(opts.MinSize, b.scale)
+	hints := propU32(1<<4, 0, 0, 0, 0, uint32(least.W), uint32(least.H), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 	errs := []error{
 		w.setTitle(opts.Title),
 		b.c.Send(changeProperty(propReplace, id, atomWMClass, atomString, 8, class)),
@@ -109,10 +111,6 @@ func (w *window) setProperties(opts platform.WindowOptions) error {
 		prop("_NET_WM_PID", atomCardinal, 32, propU32(uint32(os.Getpid()))),
 		prop("_NET_WM_WINDOW_TYPE", atomAtom, 32, propU32(b.atom("_NET_WM_WINDOW_TYPE_NORMAL"))),
 		prop("XdndAware", atomAtom, 32, propU32(xdndVersion)),
-	}
-	if !w.decorated {
-		// _MOTIF_WM_HINTS with only the decorations flag, and none of them.
-		errs = append(errs, prop("_MOTIF_WM_HINTS", b.atom("_MOTIF_WM_HINTS"), 32, propU32(2, 0, 0, 0, 0)))
 	}
 	if opts.Icon != nil {
 		errs = append(errs, prop("_NET_WM_ICON", atomCardinal, 32, iconData(opts.Icon)))
@@ -178,20 +176,35 @@ func (w *window) send(ev platform.Event) bool {
 // window's state and size and asks for the first frame.
 func (w *window) onMap() {
 	w.mu.Lock()
-	first := !w.mapped
-	w.mapped = true
+	mapped := w.mapped
 	w.mu.Unlock()
-	if !first {
+	if mapped {
 		return
 	}
 	w.b.endStartup()
 	w.readState()
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// Only now may frames go out: one asked for on the state alone would reach
+	// the application before it knows the size, and it would not answer.
+	w.mapped = true
 	if !w.closed {
-		w.send(platform.ResizeEvent{Size: w.size, Scale: 1})
+		w.send(w.resized())
 	}
 	w.requestFrame()
+}
+
+// resized returns the event that reports the window's size. The caller holds
+// w.mu.
+func (w *window) resized() platform.ResizeEvent {
+	return platform.ResizeEvent{Size: desktop.Logical(w.size, w.b.scale), Scale: w.b.scale}
+}
+
+// frameSize returns the size of the window's frames, in device pixels: that
+// of its canvas, which may reach past the window by part of a window pixel.
+// The caller holds w.mu.
+func (w *window) frameSize() platform.Size {
+	return desktop.Device(desktop.Logical(w.size, w.b.scale), w.b.scale)
 }
 
 // onConfigure records the window's size, reporting a change once the window
@@ -205,7 +218,7 @@ func (w *window) onConfigure(width, height int) {
 	}
 	w.size = size
 	if w.mapped && !w.closed {
-		w.send(platform.ResizeEvent{Size: size, Scale: 1})
+		w.send(w.resized())
 		w.requestFrame()
 	}
 }
@@ -220,10 +233,11 @@ func (w *window) readState() {
 	}
 	states := p.u32s()
 	has := func(name string) bool { return slices.Contains(states, b.atom(name)) }
+	full := has("_NET_WM_STATE_FULLSCREEN")
 	state := platform.StateEvent{
-		Maximized: has("_NET_WM_STATE_FULLSCREEN") ||
+		Maximized: full ||
 			has("_NET_WM_STATE_MAXIMIZED_VERT") && has("_NET_WM_STATE_MAXIMIZED_HORZ"),
-		Decorated: w.decorated,
+		Decorated: w.decorated, Fullscreen: full,
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -264,7 +278,7 @@ func (w *window) Present(img *image.RGBA) {
 	size := platform.Size{W: img.Rect.Dx(), H: img.Rect.Dy()}
 	w.mu.Lock()
 	w.frameQueued = false
-	if w.closed || !w.mapped || w.busy || size != w.size || size.W == 0 || size.H == 0 || !w.buffer(size) {
+	if w.closed || !w.mapped || w.busy || size != w.frameSize() || size.W == 0 || size.H == 0 || !w.buffer(size) {
 		if w.frameWanted {
 			w.requestFrame()
 		}

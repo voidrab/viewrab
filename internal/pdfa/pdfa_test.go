@@ -314,3 +314,20 @@ func TestExplain(t *testing.T) {
 		}
 	}
 }
+
+// TestAPasswordOpensAProtectedDocument verifies that checks and conversions
+// take the document's password from their context.
+func TestAPasswordOpensAProtectedDocument(t *testing.T) {
+	path := filepath.Join("testdata", "protected.pdf") // whose password is "u"
+	ctx := context.Background()
+	if _, err := Verify(ctx, path, "pdfa1b"); !errors.Is(err, gopdfrab.ErrPasswordRequired) {
+		t.Errorf("without the password: %v", err)
+	}
+	ctx = WithPassword(ctx, []byte("u"))
+	if _, err := Verify(ctx, path, "pdfa1b"); err != nil {
+		t.Errorf("with the password: %v", err)
+	}
+	if _, err := Convert(ctx, path, filepath.Join(t.TempDir(), "out.pdf"), "pdfa1b"); err != nil {
+		t.Errorf("converting with the password: %v", err)
+	}
+}

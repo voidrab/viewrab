@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"viewrab/internal/pdfa"
@@ -20,9 +19,6 @@ const panelScrollSpeed = 5
 type job struct {
 	doc    *document
 	cancel context.CancelFunc
-	// auto marks the check run on opening the document, whose outcome the
-	// PDF/A control shows without a message.
-	auto bool
 }
 
 // ownsJob reports whether the job running is d's.
@@ -105,7 +101,7 @@ func (a *App) begin(busy string) (*document, context.Context) {
 	if d == nil || a.job != nil {
 		return nil, nil
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(pdfa.WithPassword(context.Background(), d.password))
 	a.job = &job{doc: d, cancel: cancel}
 	d.result = &widget.PanelResult{Busy: busy}
 	a.panel.ScrollToTop()
@@ -121,7 +117,6 @@ func (a *App) finish(d *document, res *widget.PanelResult, err error, summary st
 		return // d was dropped, and its job with it
 	}
 	// A job belongs to the document shown: replacing it drops the job.
-	auto := a.job.auto
 	a.job.cancel()
 	a.job = nil
 	if err != nil {
@@ -129,7 +124,7 @@ func (a *App) finish(d *document, res *widget.PanelResult, err error, summary st
 		summary = err.Error()
 	}
 	d.result = res
-	if a.side != sidePDFA && !auto {
+	if a.side != sidePDFA {
 		kind := widget.MessageOK
 		if err != nil || !resultValid(res) {
 			kind = widget.MessageBad
@@ -146,22 +141,24 @@ func resultValid(res *widget.PanelResult) bool {
 	return res.Report.Valid
 }
 
-// autoProfile is the profile a document is checked against when it is
-// opened.
-const autoProfile = "pdfa1b"
-
-// autoVerify checks the document just opened against autoProfile, which it
-// chooses in the card, so that the PDF/A control shows the outcome without
-// being asked.
-func (a *App) autoVerify() {
-	i := slices.IndexFunc(a.profiles, func(p pdfa.Profile) bool { return p.Name == autoProfile })
-	if a.opts.NoCheckOnOpen || i < 0 || a.job != nil {
-		return
+// claimedProfile returns the profile to check d against first: one of the part
+// of PDF/A it claims to conform to, if there is one, or else the first.
+func (a *App) claimedProfile(d *document) int {
+	const part = len("PDF/A-1")
+	for i, p := range a.profiles {
+		if len(d.claimed) >= part && strings.HasPrefix(p.Label, d.claimed[:part]) {
+			return i
+		}
 	}
-	a.panel.Profile = i
-	a.verify()
-	if a.job != nil {
-		a.job.auto = true
+	return 0
+}
+
+// checkPDFA shows the PDF/A card, and checks the document if it has not been
+// checked yet.
+func (a *App) checkPDFA() {
+	a.setSide(sidePDFA)
+	if d := a.current(); d != nil && d.result == nil {
+		a.verify()
 	}
 }
 

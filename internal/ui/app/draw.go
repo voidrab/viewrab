@@ -3,10 +3,7 @@ package app
 import (
 	"fmt"
 	"image"
-	"image/color"
-	"strings"
 
-	"viewrab/internal/pdfa"
 	"viewrab/internal/ui/icon"
 	"viewrab/internal/ui/layout"
 	"viewrab/internal/ui/pageview"
@@ -77,13 +74,11 @@ func (a *App) chrome() {
 	tb.On[widget.ButtonFit] = d != nil && fitting(d)
 	tb.On[widget.ButtonZoomMode] = a.menu.Open && a.menuKind == menuZoom
 	tb.On[widget.ButtonMenu] = a.menu.Open && a.menuKind == menuApp
-	tb.On[widget.ButtonPDFA] = a.side == sidePDFA
+	tb.NoBar = a.noBar()
 	tb.Controls, tb.Maximized = !a.decorated, a.maximized
 	a.panelChrome(d)
-	a.pdfaChrome(d)
 	a.sigChrome(d) // which shows or hides a control, before the layout
 	tb.Layout(image.Pt(a.size.W, a.size.H))
-	a.scrubChrome(d)
 	if d != nil {
 		lit := -1
 		if a.certs.Open {
@@ -103,111 +98,6 @@ func (a *App) chrome() {
 func fitting(d *document) bool {
 	i := d.view.ZoomPresetIndex()
 	return i >= 0 && pageview.ZoomPresets[i].Mode != layout.ZoomFixed
-}
-
-// Scrubber geometry, in pixels: the room it keeps from the window's top and
-// bottom edges, which leaves it clear of the controls there, and from a card.
-const (
-	scrubTop    = widget.BarHeight + 12
-	scrubBottom = 96
-	scrubGap    = 12
-)
-
-// scrubChrome brings the scrubber in line with the document d, or nil: its
-// pages, the marks of those with issues or signatures on them, and its place,
-// left of the card if one shows.
-func (a *App) scrubChrome(d *document) {
-	s := a.scrub
-	s.Pages, s.Page, s.Marks, s.Note = 0, 0, nil, nil
-	if d != nil {
-		s.Pages, s.Page = d.view.Pages(), d.view.Page()
-		s.Marks, s.Note = a.pageMarks(d)
-	}
-	right := a.size.W - cardMargin
-	if r := a.panelRect(); !r.Empty() {
-		right = r.Min.X - scrubGap
-	}
-	s.Layout(right, scrubTop, a.size.H-scrubBottom, image.Pt(a.size.W, a.size.H))
-}
-
-// pageMarks returns the marks of d's pages that have something to look at,
-// counting from zero: the Bad colour for issues from the last PDF/A check,
-// and the colour of its status for a signature; and what each such page has.
-func (a *App) pageMarks(d *document) (map[int]color.NRGBA, func(int) string) {
-	p := a.opts.Palette
-	marks := map[int]color.NRGBA{}
-	issues := map[int]int{}
-	if res := d.result; res != nil && res.Busy == "" {
-		var list []pdfa.Issue
-		switch {
-		case res.Conversion != nil:
-			list = res.Conversion.Report.Issues
-		case res.Report != nil:
-			list = res.Report.Issues
-		}
-		for _, is := range list {
-			for _, pg := range is.Pages {
-				if pg > 0 {
-					issues[pg-1]++
-					marks[pg-1] = p.Bad
-				}
-			}
-		}
-	}
-	signed := map[int]string{}
-	for _, s := range d.sigs {
-		for _, w := range s.Widgets {
-			if !widget.SignatureShown(w) {
-				continue
-			}
-			signed[w.Page] = widget.SignerName(s)
-			if _, bad := marks[w.Page]; !bad {
-				marks[w.Page] = widget.StatusColor(p, s.Status)
-			}
-		}
-	}
-	note := func(page int) string {
-		var parts []string
-		if n := issues[page]; n > 0 {
-			parts = append(parts, plural(n, "issue", "issues"))
-		}
-		if who, ok := signed[page]; ok {
-			parts = append(parts, "signed by "+who)
-		}
-		return strings.Join(parts, " · ")
-	}
-	return marks, note
-}
-
-// plural returns n followed by one or many, as n calls for.
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
-}
-
-// pdfaChrome brings the PDF/A control in line with the document d, or nil: it
-// names the conformance the document claims, or PDF/A, with a dot in the
-// colour of the last check's outcome.
-func (a *App) pdfaChrome(d *document) {
-	tb := a.toolbar
-	tb.Labels[widget.ButtonPDFA] = "PDF/A"
-	delete(tb.Badges, widget.ButtonPDFA)
-	if d == nil {
-		return
-	}
-	if d.claimed != "" {
-		tb.Labels[widget.ButtonPDFA] = d.claimed
-	}
-	if res := d.result; res != nil && res.Busy == "" {
-		switch {
-		case res.Error != "" || !resultValid(res):
-			tb.Badges[widget.ButtonPDFA] = a.opts.Palette.Bad
-		default:
-			tb.Badges[widget.ButtonPDFA] = a.opts.Palette.OK
-		}
-	}
 }
 
 // syncFind brings the find field's count in line with its search.
@@ -279,9 +169,6 @@ func (a *App) paint() {
 	if a.dropTint {
 		tint(c, content, a.opts.Palette.Accent)
 	}
-	if d != nil {
-		a.scrub.Draw(c)
-	}
 	a.toolbar.Draw(c)
 	if d != nil {
 		if a.findBar.Open {
@@ -295,10 +182,26 @@ func (a *App) paint() {
 			a.panel.Draw(c, r)
 		}
 	}
+	a.drawPageTip()
 	a.toast.Draw(c, a.toolbar.DockRect(), a.size.W)
 	a.menu.Draw(c)
 	a.certs.Draw(c, a.bounds())
 	a.about.Draw(c, a.bounds())
+	a.password.Draw(c, a.bounds())
+}
+
+// drawPageTip shows which page the pages are scrolled to beside the
+// scrollbar's thumb while it is dragged.
+func (a *App) drawPageTip() {
+	d := a.current()
+	if d == nil {
+		return
+	}
+	if thumb, ok := d.view.DraggedThumb(); ok {
+		thumb = thumb.Add(a.content().Min)
+		label := fmt.Sprintf("Page %d of %d", d.view.Page()+1, d.view.Pages())
+		widget.DrawTip(a.canvas, a.opts.Palette, a.faces.Small, label, thumb.Min.X-8, (thumb.Min.Y+thumb.Max.Y)/2, a.content())
+	}
 }
 
 // findRect returns where the find field is, in window coordinates.

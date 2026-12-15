@@ -14,6 +14,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"runtime/debug"
@@ -99,6 +100,12 @@ func run() error {
 			}
 		},
 		Open: open,
+		Print: func(path string, password []byte) error {
+			if password != nil {
+				return errors.New("the browser cannot print a password-protected file")
+			}
+			return web.Print(path)
+		},
 		Verify: func(ctx context.Context, path, profile string) (pdfa.Report, error) {
 			data, err := web.ReadFile(path)
 			if err != nil {
@@ -119,12 +126,12 @@ func run() error {
 }
 
 // open opens the document at path in the store, for app.Options.Open.
-func open(path string) (*gopdfrab.Document, int64, error) {
+func open(path string, password []byte) (*gopdfrab.Document, int64, error) {
 	data, err := web.ReadFile(path)
 	if err != nil {
 		return nil, 0, err
 	}
-	doc, err := gopdfrab.OpenBytes(data)
+	doc, err := gopdfrab.OpenBytesWithPassword(data, password)
 	if err != nil {
 		return nil, 0, err
 	}

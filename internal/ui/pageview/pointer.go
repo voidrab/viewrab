@@ -15,8 +15,8 @@ import (
 // the thumb there and drags it; any other left press selects text. A middle
 // press drags the page.
 const (
-	barThin  = 6  // width of a thumb at rest
-	barWide  = 12 // width of a thumb, and of the strip that takes clicks
+	barThin  = 8  // width of a thumb at rest
+	barWide  = 16 // width of a thumb, and of the strip that takes clicks
 	barInset = 2  // gap between a thumb at rest and the view's edge
 	minThumb = 28 // shortest thumb, so that it can still be grabbed
 )
@@ -51,7 +51,7 @@ type bar struct {
 // along it and there is none.
 func (v *View) bar(a axis) (bar, bool) {
 	vp, doc, scroll := v.lay.Viewport(), v.lay.DocumentSize(), v.lay.Scroll()
-	needV, needH := doc.Y > vp.Y && !v.opts.NoVerticalBar, doc.X > vp.X
+	needV, needH := doc.Y > vp.Y, doc.X > vp.X
 	var size, total, offset int
 	var b bar
 	switch a {
@@ -80,6 +80,16 @@ func (v *View) bar(a axis) (bar, bool) {
 	b.length = min(max(b.span*size/total, minThumb), b.span)
 	b.start = (b.span - b.length) * offset / b.max
 	return b, true
+}
+
+// DraggedThumb returns where the thumb of the vertical scrollbar is, in the
+// viewport's coordinates, while it is being dragged.
+func (v *View) DraggedThumb() (image.Rectangle, bool) {
+	b, ok := v.bar(vertical)
+	if !ok || v.ptr.drag != vertical {
+		return image.Rectangle{}, false
+	}
+	return image.Rect(b.strip.Min.X, b.start, b.strip.Max.X, b.start+b.length), true
 }
 
 // barAt returns the scrollbar whose strip holds p.
@@ -232,7 +242,7 @@ func (v *View) drawBars(c *paint.Canvas, origin image.Point) {
 		}
 		col := v.opts.Scrollbar
 		col.A = alpha
-		c.Fill(thumb.Add(origin), col)
+		c.FillRound(thumb.Add(origin), width/2, col)
 	}
 }
 

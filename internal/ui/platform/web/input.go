@@ -26,6 +26,7 @@ var namedKeys = map[string]platform.Key{
 	"ArrowUp": platform.KeyUp, "ArrowDown": platform.KeyDown,
 	"PageUp": platform.KeyPageUp, "PageDown": platform.KeyPageDown,
 	"Home": platform.KeyHome, "End": platform.KeyEnd,
+	"F3": platform.KeyF3, "F11": platform.KeyF11,
 }
 
 // Modifiers returns the modifiers a DOM event reports held. AltGr, which

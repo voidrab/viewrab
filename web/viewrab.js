@@ -22,8 +22,8 @@
 	// the browser's, such as reloading, keep working. Ctrl+V is left to the
 	// browser too, so that it fires the paste event the text arrives in.
 	const namedKeys = new Set(["Enter", "Escape", "Tab", "Backspace", "Delete", "ArrowLeft",
-		"ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
-	const shortcuts = "acfnoqtw0123456789=-+";
+		"ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "F3", "F11"]);
+	const shortcuts = "acfnopqtw0123456789=-+";
 	const altGraph = (e) => !!e.getModifierState?.("AltGraph");
 	const prevents = (e) => {
 		if (namedKeys.has(e.key)) return true;
@@ -75,6 +75,29 @@
 		a.click();
 		a.remove();
 		setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+	};
+
+	// print opens the browser's print dialog for the PDF in bytes, which the
+	// browser's own viewer loads in a hidden frame. The frame stays until the
+	// next is printed, as the dialog may outlive the call.
+	let printing = null;
+	const print = (bytes) => {
+		if (printing) {
+			URL.revokeObjectURL(printing.src);
+			printing.remove();
+		}
+		const frame = printing = document.createElement("iframe");
+		frame.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
+		frame.src = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+		frame.addEventListener("load", () => {
+			try {
+				frame.contentWindow.focus();
+				frame.contentWindow.print();
+			} catch { // a viewer that cannot be reached: the user prints from it
+				window.open(frame.src, "_blank");
+			}
+		});
+		document.body.append(frame);
 	};
 
 	// touchGestures turns the touches on the canvas into what the viewer
@@ -295,9 +318,14 @@
 			switch (op) {
 			case "status": loading = false; status(arg.text, arg.failed); break;
 			case "setTitle": document.title = arg; break;
+			case "setFullscreen":
+				if (arg) document.documentElement.requestFullscreen?.().catch(() => {});
+				else if (document.fullscreenElement) document.exitFullscreen();
+				break;
 			case "setCursor": canvas.style.cursor = arg; break;
 			case "open": window.open(arg, "_blank", "noopener"); break;
 			case "download": download(arg); break;
+			case "print": print(arg); break;
 			case "pickFiles": reply(id, pickFiles()); break;
 			case "writeClipboard": navigator.clipboard?.writeText(arg).catch(() => {}); break;
 			case "readClipboard":
@@ -377,6 +405,8 @@
 				send({ type: t, key: e.key, code: e.code, ...mods(e) });
 			});
 		}
+		document.addEventListener("fullscreenchange", () =>
+			send({ type: "fullscreen", on: !!document.fullscreenElement }));
 		on("focus", () => send({ type: "focus" }), true);
 		on("blur", () => send({ type: "blur" }), true);
 		document.addEventListener("paste", (e) => {

@@ -11,43 +11,6 @@ import (
 	"viewrab/internal/ui/platform"
 )
 
-// TestScrubberEdges verifies the scrubber at its limits: drawing and taking
-// the pointer before it has pages, a page beyond the last, ticks too close
-// for their usual height, a tooltip kept inside the window, and a pointer
-// leaving it.
-func TestScrubberEdges(t *testing.T) {
-	s := NewScrubber(palette, newFaces(t).Small)
-	c := paint.New(300, 300)
-	s.Draw(c)
-	if !anyInk(c, c.Bounds()).Empty() || s.HandlePointer(ptr(platform.Press, platform.Left, 5, 5)) != -1 {
-		t.Error("a scrubber with no pages drew or took the pointer")
-	}
-	// Many pages in a short column: hairline ticks, the current one the
-	// last when the page is past the end.
-	s.Pages, s.Page = 500, 999
-	s.Layout(60, 20, 120, image.Pt(60, 140))
-	if got := s.slotOf(s.Page); got != s.slots-1 {
-		t.Errorf("a page past the end is at tick %d of %d", got, s.slots)
-	}
-	// Hovering at the left edge of a narrow window keeps the tip inside it.
-	r := s.Rect()
-	x, y := mid(r)
-	s.HandlePointer(ptr(platform.Move, platform.None, x, y))
-	c = paint.New(60, 140)
-	s.Draw(c)
-	if anyInk(c, image.Rect(0, 0, 4, 140)).Empty() {
-		t.Error("the tooltip was not kept inside the window")
-	}
-	// Moving off the column, or out of the window, ends the hover.
-	for _, ev := range []platform.PointerEvent{ptr(platform.Move, platform.None, 2, y), ptr(platform.Leave, platform.None, 0, 0)} {
-		s.HandlePointer(ptr(platform.Move, platform.None, x, y))
-		s.HandlePointer(ev)
-		if s.hover != -1 {
-			t.Errorf("hover %d after %v", s.hover, ev.Kind)
-		}
-	}
-}
-
 // TestToastWithNoMessageDrawsNothing verifies that a toast with no message
 // leaves the canvas as it is.
 func TestToastWithNoMessageDrawsNothing(t *testing.T) {
@@ -170,14 +133,14 @@ func TestCertDialogEdges(t *testing.T) {
 // its card is open.
 func TestToolbarStatusChips(t *testing.T) {
 	tb := newToolbar(t)
-	r := tb.rects[ButtonPDFA]
+	r := tb.rects[ButtonSignatures]
 	idle := draw(tb)
-	tb.On[ButtonPDFA] = true
+	tb.On[ButtonSignatures] = true
 	open := draw(tb)
 	if inkIn(open, r, palette.Text).Empty() || !inkIn(idle, r, palette.Text).Empty() {
 		t.Error("an open card's control does not show its label in the text colour")
 	}
-	tb.On[ButtonPDFA] = false
+	tb.On[ButtonSignatures] = false
 	x, y := mid(r)
 	tb.HandleEvent(ptr(platform.Move, platform.None, x, y))
 	if hovered := draw(tb); pixel(hovered, r.Min.X+r.Dy()/2, r.Min.Y+2) == pixel(idle, r.Min.X+r.Dy()/2, r.Min.Y+2) {

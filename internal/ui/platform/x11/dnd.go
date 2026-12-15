@@ -104,7 +104,7 @@ func (t *xdndTarget) onPosition(b *Backend, w *window, source uint32, rootX, roo
 		t.origin, t.originKnown = origin, true
 		t.mu.Unlock()
 	}
-	x, y := rootX-origin.X, rootY-origin.Y
+	x, y := float64(rootX-origin.X)/b.scale, float64(rootY-origin.Y)/b.scale
 	action := uint32(0)
 	if accept {
 		action = b.atom("XdndActionCopy")
@@ -113,9 +113,9 @@ func (t *xdndTarget) onPosition(b *Backend, w *window, source uint32, rootX, roo
 		if !t.entered {
 			kind, t.entered = platform.DragEnter, true
 		}
-		t.x, t.y = float64(x), float64(y)
+		t.x, t.y = x, y
 		t.mu.Unlock()
-		w.emit(platform.DragEvent{Kind: kind, X: float64(x), Y: float64(y)})
+		w.emit(platform.DragEvent{Kind: kind, X: x, Y: y})
 	}
 	// Flags: whether the drop is taken, and that every move should be told.
 	flags := uint32(2)

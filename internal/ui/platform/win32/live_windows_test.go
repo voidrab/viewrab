@@ -8,17 +8,24 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"path/filepath"
 	"testing"
 	"time"
 	"unicode/utf16"
 	"unsafe"
 
+	"github.com/voidrab/gopdfrab"
+
+	"viewrab/internal/testpdf"
 	"viewrab/internal/ui/platform"
 )
 
 var (
 	procGetPixel      = gdi32.NewProc("GetPixel")
 	procGetWindowText = user32.NewProc("GetWindowTextW")
+
+	procCreateCompatibleDC = gdi32.NewProc("CreateCompatibleDC")
+	procCreateDC           = gdi32.NewProc("CreateDCW")
 )
 
 // liveBackend starts a backend for the test, closed at its end.
@@ -93,7 +100,7 @@ func TestLiveWindowShowsItsFrames(t *testing.T) {
 	size := w.size
 	w.mu.Unlock()
 	if size != (platform.Size{W: 320, H: 240}) {
-		t.Errorf("the client area is %v, want the whole window of 320x240", size)
+		t.Errorf("the client area is %v, want the 320x240 asked for", size)
 	}
 	// The frame shows once it has been blitted.
 	deadline := time.Now().Add(2 * time.Second)
@@ -238,7 +245,7 @@ func TestLiveCloseAndMaximize(t *testing.T) {
 	waitFor(t, w, func(ev platform.Event) bool { _, ok := ev.(platform.CloseEvent); return ok })
 	w.SetMaximized(true)
 	ev := waitFor(t, w, func(ev platform.Event) bool { _, ok := ev.(platform.StateEvent); return ok })
-	if s := ev.(platform.StateEvent); !s.Maximized || s.Decorated {
+	if s := ev.(platform.StateEvent); !s.Maximized || !s.Decorated || s.Fullscreen {
 		t.Errorf("maximising reported %+v", s)
 	}
 	w.Close()
@@ -260,5 +267,99 @@ func TestLiveSecondBackendIsRefused(t *testing.T) {
 	liveBackend(t)
 	if _, err := New(); err != ErrRunning {
 		t.Errorf("a second New returned %v, want ErrRunning", err)
+	}
+}
+
+// TestLiveFullscreen verifies that a window covers its monitor in full screen
+// and afterwards has the size it had, and its frame.
+func TestLiveFullscreen(t *testing.T) {
+	b := liveBackend(t)
+	w := open(t, b, 50, 50, platform.Size{W: 300, H: 200})
+	isState := func(ev platform.Event) bool { _, ok := ev.(platform.StateEvent); return ok }
+	isResize := func(ev platform.Event) bool { _, ok := ev.(platform.ResizeEvent); return ok }
+	w.SetFullscreen(true)
+	w.SetFullscreen(true) // again, which changes nothing
+	if s := waitFor(t, w, isState).(platform.StateEvent); !s.Fullscreen || !s.Maximized {
+		t.Errorf("full screen reported %+v", s)
+	}
+	if r := waitFor(t, w, isResize).(platform.ResizeEvent); r.Size.W <= 300 || r.Size.H <= 200 {
+		t.Errorf("full screen is %v", r.Size)
+	}
+	w.SetFullscreen(false)
+	if s := waitFor(t, w, isState).(platform.StateEvent); s != (platform.StateEvent{Decorated: true}) {
+		t.Errorf("leaving it reported %+v", s)
+	}
+	b.call(func() {})
+	w.mu.Lock()
+	size := w.size
+	w.mu.Unlock()
+	if size != (platform.Size{W: 300, H: 200}) {
+		t.Errorf("afterwards the client area is %v", size)
+	}
+	w.SetDark(true)
+	w.SetDark(false)
+	b.call(func() {})
+}
+
+// TestLiveDensityChangeScalesTheEvents verifies that a window told of another
+// density takes the place suggested, and reports its size and the pointer in
+// window pixels.
+func TestLiveDensityChangeScalesTheEvents(t *testing.T) {
+	b := liveBackend(t)
+	w := open(t, b, 50, 50, platform.Size{W: 300, H: 200})
+	b.call(func() {
+		r := rect{Left: 60, Top: 60, Right: 760, Bottom: 560}
+		procSendMessage.Call(w.hwnd, wmDpiChanged, 192|192<<16, uintptr(unsafe.Pointer(&r)))
+	})
+	ev := waitFor(t, w, func(ev platform.Event) bool { r, ok := ev.(platform.ResizeEvent); return ok && r.Scale == 2 })
+	w.mu.Lock()
+	size := w.size
+	w.mu.Unlock()
+	if got := ev.(platform.ResizeEvent).Size; got.W != (size.W+1)/2 || got.H != (size.H+1)/2 {
+		t.Errorf("reported %v for %v device pixels at scale 2", got, size)
+	}
+	post(w, wmMouseMove, 0, packPoint(30, 40))
+	p := waitFor(t, w, func(ev platform.Event) bool { _, ok := ev.(platform.PointerEvent); return ok }).(platform.PointerEvent)
+	if p.X != 15 || p.Y != 20 {
+		t.Errorf("the pointer at (30, 40) is reported at (%v, %v)", p.X, p.Y)
+	}
+}
+
+// TestLivePrint prints two pages to a file with Windows' own PDF printer,
+// where there is one, as on Windows itself but not on Wine.
+func TestLivePrint(t *testing.T) {
+	path := testpdf.Write(t, t.TempDir(), "a.pdf", testpdf.BuildPages([][2]int{{200, 300}, {300, 200}}))
+	doc, err := gopdfrab.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+	// Something that is not a printer takes no job.
+	dc, _, _ := procCreateCompatibleDC.Call(0)
+	defer procDeleteDC.Call(dc)
+	if err := printPages(dc, doc, "a.pdf", "", 0, 2); err == nil {
+		t.Error("a bitmap took a print job")
+	}
+	printer, _, _ := procCreateDC.Call(uintptr(unsafe.Pointer(utf16Ptr("WINSPOOL"))),
+		uintptr(unsafe.Pointer(utf16Ptr("Microsoft Print to PDF"))), 0, 0)
+	if printer == 0 {
+		t.Skip("no PDF printer")
+	}
+	defer procDeleteDC.Call(printer)
+	out := filepath.Join(t.TempDir(), "out.pdf")
+	if err := printPages(printer, doc, "a.pdf", out, 0, 2); err != nil {
+		t.Fatal(err)
+	}
+	// The spooler writes the file after the job.
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if got, err := gopdfrab.Open(out); err == nil {
+			defer got.Close()
+			if n, err := got.Pages(); n != 2 || err != nil {
+				t.Errorf("printed %d pages, %v", n, err)
+			}
+			return
+		} else if time.Now().After(deadline) {
+			t.Fatalf("the printed file: %v", err)
+		}
 	}
 }

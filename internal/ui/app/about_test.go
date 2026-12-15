@@ -13,11 +13,11 @@ func (f *fixture) openAbout() {
 	f.t.Helper()
 	f.clickButton(widget.ButtonMenu)
 	f.a.Handle(platform.FrameEvent{})
-	if !f.a.menu.Open || len(f.a.menu.Items) != 1 || !f.a.toolbar.On[widget.ButtonMenu] {
+	if !f.a.menu.Open || !f.a.toolbar.On[widget.ButtonMenu] {
 		f.t.Fatalf("menu open %v, items %v", f.a.menu.Open, f.a.menu.Items)
 	}
-	// Nothing is highlighted at first; Down then Enter chooses the item.
-	f.special(platform.KeyDown, 0)
+	// Nothing is highlighted at first; End then Enter chooses the last item.
+	f.special(platform.KeyEnd, 0)
 	f.special(platform.KeyEnter, 0)
 	if !f.a.about.Open {
 		f.t.Fatal("choosing About did not open the dialog")
