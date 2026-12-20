@@ -27,6 +27,11 @@ var shotScenarios = []struct {
 			s.a.Handle(platform.KeyEvent{Rune: r, Down: true})
 		}
 	}},
+	// The dock, faint, as a move of the pointer away from it shows it.
+	{"faint", 300 * time.Millisecond, func(s *shooter) {
+		s.a.closeFind()
+		s.a.dock = dockState{target: dockFaint, from: dockFaint, at: dockFaint, moved: s.a.opts.Now().Add(time.Hour)}
+	}},
 }
 
 func init() {

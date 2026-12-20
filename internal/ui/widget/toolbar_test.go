@@ -631,3 +631,41 @@ func TestToolbarWithoutABarMovesItsControlsToTheDock(t *testing.T) {
 		t.Error("an empty window's dock lacks Open or the menu")
 	}
 }
+
+func TestDockFade(t *testing.T) {
+	tb := newToolbar(t)
+	dock := tb.DockRect()
+	area, reveal := tb.DockArea(), tb.RevealRect()
+	if !dock.In(area) || !dock.In(reveal) || reveal.Max.Y != win.Y || reveal.Min.Y >= dock.Min.Y || reveal.Min.X >= dock.Min.X {
+		t.Errorf("the dock at %v is not within its area %v and reach %v", dock, area, reveal)
+	}
+	draw := func(hide float64) *paint.Canvas {
+		c := paint.New(win.X, win.Y)
+		c.Fill(c.Bounds(), color.NRGBA{255, 0, 0, 255})
+		tb.DockHide = hide
+		tb.Draw(c)
+		return c
+	}
+	x, y := mid(dock)
+	shown, faint, gone := draw(0).Img.RGBAAt(x, y), draw(0.5).Img.RGBAAt(x, y), draw(1).Img.RGBAAt(x, y)
+	if gone != (color.RGBA{255, 0, 0, 255}) || shown == gone || faint.G >= shown.G || faint.G <= gone.G {
+		t.Errorf("the dock drawn %v shown, %v faint and %v gone", shown, faint, gone)
+	}
+	// The bar is drawn whatever the fade.
+	if c := draw(1); c.Img.RGBAAt(win.X/2, BarHeight/2) == gone {
+		t.Error("the bar faded with the dock")
+	}
+	// Faded out, it takes no pointer and its controls are not shown; the
+	// bar's are.
+	if tb.Over(image.Pt(x, y)) || !tb.ButtonRect(ButtonOpen).Empty() || tb.ButtonRect(ButtonMenu).Empty() {
+		t.Error("the faded dock is still there")
+	}
+	// A frame that redraws none of it leaves it alone.
+	tb.DockHide = 0.5
+	c := paint.New(win.X, win.Y)
+	c.PushClip(image.Rect(0, 0, 10, 10))
+	tb.Draw(c)
+	if c.Img.RGBAAt(x, y) != (color.RGBA{}) {
+		t.Error("drew the dock outside the clip")
+	}
+}

@@ -500,16 +500,17 @@ func TestControlQQuits(t *testing.T) {
 func TestMessagesExpire(t *testing.T) {
 	f := newFixture(t)
 	f.open(f.pdf("a.pdf", 1))
+	before := len(f.timers) // the dock's, as the document opens
 	f.a.say(widget.MessageOK, "hello")
-	if len(f.timers) != 1 {
-		t.Fatalf("%d timers scheduled", len(f.timers))
+	if len(f.timers) != before+1 {
+		t.Fatalf("%d timers scheduled", len(f.timers)-before)
 	}
 	f.a.Handle(platform.FrameEvent{})
 	if f.a.toast.Message != "hello" {
 		t.Errorf("message not shown: %q", f.a.toast.Message)
 	}
 	f.now = f.now.Add(messageTime + time.Second)
-	f.timers[0]() // the timer asks for a redraw
+	f.timers[before]() // the timer asks for a redraw
 	f.a.Handle(platform.FrameEvent{})
 	if f.a.toast.Message != "" || f.a.message != "" {
 		t.Errorf("message still shown: %q", f.a.toast.Message)

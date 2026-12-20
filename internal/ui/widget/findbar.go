@@ -27,7 +27,7 @@ const (
 // Find field geometry, in pixels.
 const (
 	findPad    = 12
-	findButton = 32
+	findButton = 28
 )
 
 // findPart is what the pointer is over in a FindBar.
