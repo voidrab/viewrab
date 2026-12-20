@@ -694,16 +694,19 @@ func (a *App) shows(path string) bool {
 func (a *App) empty() bool { return a.doc == nil && a.locked == "" && len(a.pending) == 0 }
 
 // openFile opens the document at path in the file system, for Options.Open.
+// It reads the whole file first: a document mapped from its file would fault
+// once the file is written over in place, as a program rebuilding it may do,
+// while a copy stays whole until the document reloads.
 func openFile(path string, password []byte) (*gopdfrab.Document, int64, error) {
-	st, err := os.Stat(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, 0, errors.Unwrap(err)
 	}
-	doc, err := gopdfrab.OpenWithPassword(path, password)
+	doc, err := gopdfrab.OpenBytesWithPassword(data, password)
 	if err != nil {
 		return nil, 0, err
 	}
-	return doc, st.Size(), nil
+	return doc, int64(len(data)), nil
 }
 
 // load opens path with password, or nil, and builds its view, at the place
