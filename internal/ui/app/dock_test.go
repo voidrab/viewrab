@@ -8,11 +8,22 @@ import (
 	"viewrab/internal/ui/platform"
 )
 
-// settle lets time pass by d and draws a frame for each step of a fade, as
-// the dock's timers would ask for.
+// settle lets time pass by d, and one step more, and draws the frames the
+// dock's timers would ask for: one a step during a fade, and else one when
+// the timer set for its next change fires.
 func (f *fixture) settle(d time.Duration) {
-	for step := time.Duration(0); step < d+dockTick; step += dockTick {
-		f.now = f.now.Add(dockTick)
+	end := f.now.Add(d + dockTick)
+	for f.now.Before(end) {
+		f.a.Handle(platform.FrameEvent{}) // which sees what changed, and sets out
+		step := end.Sub(f.now)
+		s := f.a.dock
+		switch {
+		case s.at != s.target:
+			step = min(step, dockTick)
+		case s.wake.After(f.now):
+			step = min(step, s.wake.Sub(f.now))
+		}
+		f.now = f.now.Add(step)
 		f.a.Handle(platform.FrameEvent{})
 	}
 	f.a.Handle(platform.FrameEvent{})
