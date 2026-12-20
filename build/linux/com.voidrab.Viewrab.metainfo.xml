@@ -59,6 +59,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.6.0" date="2026-12-20">
+      <description>
+        <p>New in this release:</p>
+        <ul>
+          <li>The controls at the bottom are slimmer and fade away while reading; moving the pointer brings them back</li>
+          <li>A document reloads when its file changes on disk, at the same place</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-15">
       <description>
         <p>New in this release:</p>

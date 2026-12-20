@@ -52,17 +52,24 @@ const (
 	barGap      = 4  // between the controls in the bar
 	hudMargin   = 16 // from the window's edges to the floating controls
 	titleLogo   = 26 // the logo in the title
-	dockHeight  = 56
-	dockMargin  = 20 // below the dock
-	dockPad     = 8  // inside the dock's ends
-	dockButton  = 40
+	dockHeight  = 44
+	dockMargin  = 14 // below the dock
+	dockPad     = 6  // inside the dock's ends
+	dockButton  = 32
 	dockGap     = 2  // between the dock's controls
-	dockDivider = 13 // a group divider: a hairline with room either side
+	dockDivider = 11 // a group divider: a hairline with room either side
+	dockRule    = 12 // from the dock's top and bottom to its dividers' ends
 	toolIcon    = 18
+	dockIcon    = 16
 	dotSize     = 9 // the status dot of a status control
-	pageWidth   = 40
-	winButton   = 36 // a window control
-	winIcon     = 16
+	pageWidth   = 36
+	// dockShadow is how far the dock's shadow reaches beyond it.
+	dockShadow = 28
+	// dockReach is how far beyond the resting dock the pointer shows it: to
+	// either side, and above it.
+	dockReachX, dockReachY = 64, 48
+	winButton              = 36 // a window control
+	winIcon                = 16
 	// FindWidth is the width of the find field in the dock; FindMinWidth is
 	// the narrowest it shrinks to in a narrow window.
 	FindWidth    = 340
@@ -119,14 +126,19 @@ type Toolbar struct {
 	// not decorate. Maximized shows the maximise control as one that
 	// restores.
 	Controls, Maximized bool
+	// DockHide fades the dock out: at 0 it shows, at 1 it is gone and takes
+	// no pointer, and between it is translucent.
+	DockHide float64
 
 	rects    [buttonCount]image.Rectangle
 	bar      image.Rectangle // the bar along the top, which moves the window
 	title    image.Rectangle // the title, in the bar
 	dock     image.Rectangle
-	dividers []int           // where the dock's dividers are
-	pagesBox image.Rectangle // where "/ Pages" is drawn
-	find     image.Rectangle // where the find field goes, while Finding
+	inDock   [buttonCount]bool // the controls laid out in the dock
+	snap     *image.RGBA       // what lies under the dock, while it fades
+	dividers []int             // where the dock's dividers are
+	pagesBox image.Rectangle   // where "/ Pages" is drawn
+	find     image.Rectangle   // where the find field goes, while Finding
 	size     image.Point
 	laid     bool
 	hover    ButtonID // -1 when none
@@ -176,7 +188,7 @@ func (t *Toolbar) statusWidth(id ButtonID) int {
 
 // shown reports whether control id is laid out and on view.
 func (t *Toolbar) shown(id ButtonID) bool {
-	return !t.rects[id].Empty() && !(t.NoDocument && docOnly[id])
+	return !t.rects[id].Empty() && !(t.NoDocument && docOnly[id]) && !(t.inDock[id] && t.dockGone())
 }
 
 // Layout places the controls in a window of size: the bar along the top, and
@@ -317,6 +329,7 @@ func (t *Toolbar) layoutDock(hidden map[ButtonID]bool) bool {
 	w -= dockGap
 	x := (t.size.X - w) / 2
 	t.dock = image.Rect(x, t.size.Y-dockMargin-dockHeight, x+w, t.size.Y-dockMargin)
+	t.inDock = [buttonCount]bool{}
 	x += dockPad
 	cy := t.dock.Min.Y + dockHeight/2
 	for _, it := range kept {
@@ -329,7 +342,7 @@ func (t *Toolbar) layoutDock(hidden map[ButtonID]bool) bool {
 		case -3:
 			t.pagesBox = r
 		default:
-			t.rects[it.id] = r
+			t.rects[it.id], t.inDock[it.id] = r, true
 		}
 		x += it.w + dockGap
 	}
@@ -340,8 +353,11 @@ func (t *Toolbar) layoutDock(hidden map[ButtonID]bool) bool {
 // from the pages beneath.
 func (t *Toolbar) Over(p image.Point) bool {
 	t.ensureLaid()
-	return p.In(t.bar) || p.In(t.dock)
+	return p.In(t.bar) || p.In(t.dock) && !t.dockGone()
 }
+
+// dockGone reports whether the dock has faded out.
+func (t *Toolbar) dockGone() bool { return t.DockHide >= 1 }
 
 // ensureLaid lays the toolbar out at its last size, if it has not been.
 func (t *Toolbar) ensureLaid() {
@@ -430,75 +446,106 @@ func dim(col color.NRGBA) color.NRGBA {
 // is left for its owner to draw.
 func (t *Toolbar) Draw(c *paint.Canvas) {
 	t.ensureLaid()
-	p := t.Palette
 	if !t.NoBar {
 		t.drawBar(c)
 		t.drawTitle(c)
 	}
+	for id := range buttonCount {
+		if t.shown(id) && !t.inDock[id] {
+			t.drawControl(c, id)
+		}
+	}
+	if t.dockGone() {
+		return
+	}
+	area := t.DockArea()
+	if !area.Overlaps(c.Clip()) {
+		return
+	}
+	fade := t.DockHide > 0
+	if fade {
+		t.snap = c.Snapshot(area, t.snap)
+	}
+	t.drawDock(c)
+	if fade {
+		c.Fade(t.snap, 1-t.DockHide)
+	}
+}
+
+// drawDock draws the dock and its controls.
+func (t *Toolbar) drawDock(c *paint.Canvas) {
+	p := t.Palette
 	Glass(c, t.dock, dockHeight/2, p)
 	for _, x := range t.dividers {
-		c.Fill(image.Rect(x, t.dock.Min.Y+16, x+1, t.dock.Max.Y-16), p.Border)
+		c.Fill(image.Rect(x, t.dock.Min.Y+dockRule, x+1, t.dock.Max.Y-dockRule), p.Border)
 	}
-
 	for id := range buttonCount {
-		if !t.shown(id) {
-			continue
-		}
-		r := t.rects[id]
-		radius := r.Dy() / 2
-		fg := p.Muted
-		switch {
-		case isStatus(id) && !t.Disabled[id]:
-			// A status control is a chip, so that it reads as a button.
-			bg := p.Chip
-			if t.hover == id {
-				bg = p.ChipHover
-			}
-			c.FillRound(r, radius, bg)
-			if t.hover == id || t.On[id] {
-				fg = p.Text
-			}
-		case id == ButtonCloseWindow && t.hover == id:
-			c.FillRound(r, radius, theme.CloseHover)
-			fg = color.NRGBA{255, 255, 255, 255}
-		case t.Disabled[id]:
-			fg = dim(p.Muted)
-		case t.On[id] && !isStatus(id):
-			c.FillRound(r, radius, p.Accent)
-			fg = p.OnAccent
-		case t.press == id && t.hover == id:
-			c.FillRound(r, radius, p.Active)
-			fg = p.Text
-		case t.hover == id:
-			c.FillRound(r, radius, p.Hover)
-			fg = p.Text
-		}
-		switch {
-		case id == ButtonPage:
-			t.drawPage(c, r)
-		case id == ButtonZoomMode:
-			t.drawZoom(c, r, fg)
-		case isStatus(id):
-			t.drawStatus(c, id, r, fg)
-		case id == ButtonTheme:
-			ic := icon.Moon
-			if p.Dark {
-				ic = icon.Sun
-			}
-			drawIcon(c, r, ic, fg, toolIcon)
-		case isControl(id):
-			ic := icons[id]
-			if id == ButtonMaximize && t.Maximized {
-				ic = icon.WinRestore
-			}
-			drawIcon(c, r, ic, fg, winIcon)
-		default:
-			drawIcon(c, r, icons[id], fg, toolIcon)
+		if t.shown(id) && t.inDock[id] {
+			t.drawControl(c, id)
 		}
 	}
 	if t.shown(ButtonPage) && !t.pagesBox.Empty() {
 		r := t.pagesBox
 		t.Face.Draw(c, r.Min.X+4, r.Min.Y+(r.Dy()-t.Face.Height())/2, t.pagesText(), p.Muted)
+	}
+}
+
+// drawControl draws control id: its background for its state, and its icon
+// or text.
+func (t *Toolbar) drawControl(c *paint.Canvas, id ButtonID) {
+	p := t.Palette
+	r := t.rects[id]
+	radius := r.Dy() / 2
+	fg := p.Muted
+	switch {
+	case isStatus(id) && !t.Disabled[id]:
+		// A status control is a chip, so that it reads as a button.
+		bg := p.Chip
+		if t.hover == id {
+			bg = p.ChipHover
+		}
+		c.FillRound(r, radius, bg)
+		if t.hover == id || t.On[id] {
+			fg = p.Text
+		}
+	case id == ButtonCloseWindow && t.hover == id:
+		c.FillRound(r, radius, theme.CloseHover)
+		fg = color.NRGBA{255, 255, 255, 255}
+	case t.Disabled[id]:
+		fg = dim(p.Muted)
+	case t.On[id] && !isStatus(id):
+		c.FillRound(r, radius, p.Accent)
+		fg = p.OnAccent
+	case t.press == id && t.hover == id:
+		c.FillRound(r, radius, p.Active)
+		fg = p.Text
+	case t.hover == id:
+		c.FillRound(r, radius, p.Hover)
+		fg = p.Text
+	}
+	switch {
+	case id == ButtonPage:
+		t.drawPage(c, r)
+	case id == ButtonZoomMode:
+		t.drawZoom(c, r, fg)
+	case isStatus(id):
+		t.drawStatus(c, id, r, fg)
+	case id == ButtonTheme:
+		ic := icon.Moon
+		if p.Dark {
+			ic = icon.Sun
+		}
+		drawIcon(c, r, ic, fg, toolIcon)
+	case isControl(id):
+		ic := icons[id]
+		if id == ButtonMaximize && t.Maximized {
+			ic = icon.WinRestore
+		}
+		drawIcon(c, r, ic, fg, winIcon)
+	case t.inDock[id]:
+		drawIcon(c, r, icons[id], fg, dockIcon)
+	default:
+		drawIcon(c, r, icons[id], fg, toolIcon)
 	}
 }
 
@@ -612,6 +659,20 @@ func (t *Toolbar) FindRect() image.Rectangle {
 func (t *Toolbar) DockRect() image.Rectangle {
 	t.ensureLaid()
 	return t.dock
+}
+
+// DockArea returns what the dock covers, its shadow included.
+func (t *Toolbar) DockArea() image.Rectangle {
+	t.ensureLaid()
+	return t.dock.Inset(-dockShadow)
+}
+
+// RevealRect returns where the pointer shows the dock wholly: around it, down
+// to the window's bottom edge.
+func (t *Toolbar) RevealRect() image.Rectangle {
+	t.ensureLaid()
+	r := t.dock
+	return image.Rect(r.Min.X-dockReachX, r.Min.Y-dockReachY, r.Max.X+dockReachX, t.size.Y)
 }
 
 // TitleRect returns where the title is in the bar, or an empty rectangle.

@@ -20,6 +20,9 @@ Check out out the live demo at [voidrab.github.io/viewrab](https://voidrab.githu
   find, and links
 - Password-protected files, printing, and full screen
 - Opens a file at the page and zoom it was left at
+- Reloads a document when its file changes on disk, at the same place
+- Floating controls that fade away while reading, come back faintly when the
+  pointer moves and wholly when it nears them
 - The desktop's own title bar, where it offers one
 - PDF/A on request, from the menu: verify against PDF/A-1b, PDF/A-2b or plain
   PDF structure, jump to the pages an issue is on, and convert to a conformant

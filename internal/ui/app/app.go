@@ -92,6 +92,9 @@ type Options struct {
 	// platforms that render in other workers, such as the browser.
 	Render        func(ctx context.Context, path string, page int, scale float64, region image.Rectangle) (*image.RGBA, error)
 	RenderWorkers int
+	// Stamp, if not nil, returns what changes when the file at path does,
+	// such as FileStamp, and the document shown is reloaded when it changes.
+	Stamp func(path string) (string, error)
 }
 
 // Places keeps where in each file the user was when it was last closed. Its
@@ -134,6 +137,9 @@ func (opts Options) withDefaults() Options {
 
 // close releases the document's view and file.
 func (d *document) close() {
+	if d.unwatch != nil {
+		close(d.unwatch)
+	}
 	d.stopSignatures()
 	d.view.Close()
 	d.doc.Close()
@@ -167,6 +173,8 @@ type document struct {
 	sigsReady bool
 	sigErr    string
 	sigCheck  *sigCheck
+	// unwatch, closed when the document closes, ends the watch of its file.
+	unwatch chan struct{}
 }
 
 // section is the part of the window the pointer works on.
@@ -214,6 +222,11 @@ type App struct {
 	// page view's renders finish; dirty only from the window's.
 	whole atomic.Bool
 	dirty []image.Rectangle
+
+	// dock is how far the dock has faded. dockDirty asks the next frame to
+	// redraw it; it may be set from any goroutine.
+	dock      dockState
+	dockDirty atomic.Bool
 
 	// glow is the backdrop behind the pages, made for the canvas's size and
 	// the palette it was made in.
@@ -661,6 +674,7 @@ func (a *App) unlock(path string, password []byte) {
 	}
 	a.doc = d
 	a.panel.Profile = a.claimedProfile(d)
+	a.lingerDock(dockPeek) // so that the dock is seen
 }
 
 // keepPlace keeps where the document's view is, for when its file is next
@@ -680,16 +694,19 @@ func (a *App) shows(path string) bool {
 func (a *App) empty() bool { return a.doc == nil && a.locked == "" && len(a.pending) == 0 }
 
 // openFile opens the document at path in the file system, for Options.Open.
+// It reads the whole file first: a document mapped from its file would fault
+// once the file is written over in place, as a program rebuilding it may do,
+// while a copy stays whole until the document reloads.
 func openFile(path string, password []byte) (*gopdfrab.Document, int64, error) {
-	st, err := os.Stat(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, 0, errors.Unwrap(err)
 	}
-	doc, err := gopdfrab.OpenWithPassword(path, password)
+	doc, err := gopdfrab.OpenBytesWithPassword(data, password)
 	if err != nil {
 		return nil, 0, err
 	}
-	return doc, st.Size(), nil
+	return doc, int64(len(data)), nil
 }
 
 // load opens path with password, or nil, and builds its view, at the place
@@ -735,6 +752,7 @@ func (a *App) load(path string, password []byte) (*document, error) {
 	// still shows what it showed.
 	d.view.Prefetch()
 	a.checkSignatures(d)
+	a.watch(d)
 	return d, nil
 }
 

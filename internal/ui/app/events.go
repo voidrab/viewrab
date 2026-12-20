@@ -44,6 +44,7 @@ func (a *App) origin(s section) image.Point {
 // is held, every event goes to the section the press began in, so a drag can
 // go beyond it.
 func (a *App) pointer(ev platform.PointerEvent) {
+	a.dockPointer(image.Pt(int(ev.X), int(ev.Y)), ev.Kind != platform.Leave)
 	if act, taken := a.password.HandlePointer(ev, a.bounds()); taken {
 		a.capture = sectionNone
 		a.passwordAction(act)

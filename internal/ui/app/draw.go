@@ -139,6 +139,9 @@ func (a *App) draw() {
 	// moving, and else what the moves changed, if anything.
 	clips := a.dirty
 	a.dirty = nil
+	if a.stepDock() || a.dockDirty.Swap(false) {
+		clips = addDirty(clips, a.toolbar.DockArea())
+	}
 	if a.whole.Swap(false) {
 		clips = []image.Rectangle{a.bounds()}
 	}
